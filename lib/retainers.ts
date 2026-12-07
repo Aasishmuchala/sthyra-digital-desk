@@ -77,13 +77,20 @@ async function setStatus(actor: User, workstreamId: string, to: RetainerStatus, 
   const found = await retainer(actor, workstreamId)
   if (!found.ok) return found
   const { row: w, project } = found.data
-  const was = w.retainer_status ?? 'running'
-  if (was === 'ended' && to !== 'ended') return fail(ENDED)
-  if (was === to) return ok(null)
-  await tx(async () => {
+  // Decided on the row read again under a lock, so "End retainer" and "Resume" pressed at once cannot leave an ended
+  // Retainer running: whichever comes second sees what the first wrote.
+  const decided = await tx(async (): Promise<Result<RetainerStatus | null>> => {
+    const now = await get<{ retainer_status: RetainerStatus | null }>('SELECT retainer_status FROM workstreams WHERE id = ? FOR UPDATE', w.id)
+    const was = now?.retainer_status ?? 'running'
+    if (was === 'ended' && to !== 'ended') return fail(ENDED)
+    if (was === to) return ok(null)
     if (to === 'ended') await run('UPDATE workstreams SET retainer_status = ?, retainer_ended_on = ? WHERE id = ?', to, on, w.id)
     else await run('UPDATE workstreams SET retainer_status = ? WHERE id = ?', to, w.id)
+    return ok(was)
   })
+  if (!decided.ok) return decided
+  const was = decided.data
+  if (!was) return ok(null)
   const what = { running: 'Resumed the retainer', paused: 'Paused the retainer', ended: 'Ended the retainer' }[to]
   await record(actor, {
     kind: 'status',

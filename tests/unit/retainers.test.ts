@@ -381,6 +381,23 @@ describe('startNextCycle when this month has no Cycle', () => {
   })
 })
 
+describe('pause, resume and end at the same moment', () => {
+  it('"End retainer" and "Resume" pressed together, twenty rounds: an ended Retainer is never running afterwards', async () => {
+    const id = await retainer(w.B.id, 'performance_marketing', '2027-01-04')
+    const failed: number[] = []
+    for (let i = 0; i < 20; i++) {
+      await run("UPDATE workstreams SET retainer_status = 'paused', retainer_ended_on = NULL WHERE id = ?", id)
+      const [ended] = await Promise.all([rt.endRetainer(w.manager, id, '2027-01-10'), rt.resumeRetainer(w.admin, id)])
+      const now = await get<{ retainer_status: string; retainer_ended_on: string | null }>('SELECT retainer_status, retainer_ended_on FROM workstreams WHERE id = ?', id)
+      if (JSON.stringify(ended) !== JSON.stringify(OK) || now?.retainer_status !== 'ended' || now.retainer_ended_on !== '2027-01-10') failed.push(i)
+    }
+    // Ended for good: a resume afterwards is refused.
+    expect(await rt.resumeRetainer(w.admin, id)).toEqual(ENDED)
+    await run('UPDATE workstreams SET archived_at = ? WHERE id = ?', AT, id)
+    expect(failed, 'the rounds that left the Retainer running or not ended on its day').toEqual([])
+  })
+})
+
 describe('nextCycleMadeOn', () => {
   it('the first day of the month after the day, less CYCLE_LEAD_DAYS', () => {
     expect(rt.CYCLE_LEAD_DAYS).toBe(5)
