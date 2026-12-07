@@ -1,0 +1,202 @@
+STHYRA DIGITAL
+Digital Desk
+Platform Brief & Functional Requirements
+
+PROJECT PURPOSE Create a central agency operating platform for Sthyra Digital to manage the complete client and project lifecycle—from enquiry and onboarding through strategy, creative execution, reviews, approvals, delivery and billing.
+
+1. Project Overview
+Sthyra Digital requires a dedicated web-based workspace similar in structure to the existing Sthyra Studios Desk, but tailored to the workflows of a design and creative agency. The platform should bring internal operations and client-facing project information into one organised system.
+The platform should support different user roles, give the internal team visibility over work and deadlines, and provide each client with a secure portal to review progress, access files, share feedback and approve deliverables.
+2. Objectives
+Centralise client information, project briefs, communication history and commercial details.
+Manage projects, tasks, timelines, team assignments and milestones in one place.
+Create repeatable workflows for different types of digital and creative projects.
+Make creative review, feedback, revision tracking and approvals easier to manage.
+Give clients controlled visibility into their own projects and deliverables.
+Improve team accountability, workload visibility and project reporting.
+Track quotations, invoices, payments and project profitability.
+3. User Roles & Access
+The platform should provide separate internal and client-facing access, with permissions controlled by role.
+ROLE
+ACCESS / RESPONSIBILITY
+Administrator / Founder
+Full access to settings, users, clients, projects, finances, reports and permissions.
+Project Manager / Account Manager
+Manage assigned clients and projects, timelines, tasks, team allocation, client updates and approvals.
+Creative Team
+Access assigned projects and tasks, upload work, update progress, collaborate internally and respond to feedback.
+Marketing / Performance Team
+Manage relevant social media, campaign and performance marketing tasks, schedules and reports.
+Developer
+Access assigned website and technical tasks, project assets, milestones and handover information.
+Client
+Access only their own organisation's projects, shared files, progress, review items, approvals and invoices where enabled.
+4. Project Categories
+When creating a project, the team should be able to select from the following official Sthyra Digital categories. Each category should support its own relevant workflow, task templates, milestones and deliverables.
+Branding
+Brand identity development, logo design, visual identity systems, brand guidelines and related brand assets.
+Website
+Website strategy, information architecture, wireframes, UI/UX, visual design, development, testing, launch and maintenance.
+Social Media
+Social media strategy, content calendars, copy, creative production, publishing coordination, community and account management.
+Campaigns
+Campaign concepts, creative direction, storytelling, campaign assets, rollout planning and execution.
+Performance Marketing
+Paid media planning, advertising setup, audience targeting, campaign optimisation, reporting and performance analysis.
+Branding Strategy
+Research, discovery, audience insights, positioning, purpose, proposition, messaging, brand architecture and strategic direction.
+Brand Experience
+Brand touchpoints, customer journey, digital and physical experience concepts, interaction design and experience consistency.
+Category selection: Allow multiple categories to be linked to one project where the scope combines services—for example, Branding Strategy + Branding + Website + Social Media.
+5. Core Platform Modules
+5.1 Internal Dashboard
+Overview of active, upcoming, completed and delayed projects.
+New client enquiries and recently onboarded clients.
+Tasks due today, overdue tasks and upcoming deadlines.
+Projects awaiting internal review or client approval.
+Team workload, task ownership and availability.
+Recent activity and important notifications.
+5.2 Client Management (CRM)
+Client and company name, primary contacts and contact details.
+Onboarding information, requirements and discovery notes.
+Client communication history, meeting notes and decisions.
+Linked projects, proposals, contracts and commercial records.
+Assigned account manager and internal relationship owner.
+Client status, such as lead, active, paused or completed.
+5.3 Project Management
+Create projects and link them to one or more clients.
+Select one or multiple project categories.
+Record the brief, objectives, scope of work, assumptions and agreed deliverables.
+Set project owner, team members, start date, target completion date and priority.
+Create milestones, phases and dependencies.
+Track project status, progress, blockers and changes to scope.
+Store references, meeting notes, decisions and project-specific information.
+5.4 Task Management
+Create tasks and subtasks and assign owners or collaborators.
+Set due dates, priority, estimated effort and task dependencies.
+Add descriptions, comments, checklists and attachments.
+Track task progress and maintain an activity history.
+Filter tasks by project, category, assignee, status and due date.
+Provide personal task views for each team member.
+5.5 Creative Review, Feedback & Approvals
+Upload previews and work-in-progress files for internal or client review.
+Allow feedback and comments against a specific item or version.
+Record revision requests and their status.
+Maintain version history so the team and client can identify the latest file.
+Support internal review before work is shared with a client.
+Record client approval, rejection or request for changes.
+Keep a clear record of who approved what and when.
+5.6 File & Asset Management
+Organise files by client, project, category and deliverable.
+Store briefs, references, brand assets, design files, documents, images and videos.
+Separate working files, review files and approved final deliverables.
+Control who can view, upload, edit or download files.
+Provide clear naming, versioning and archive conventions.
+5.7 Client Portal
+Give each client a secure account and access only to their own information.
+Show project status, timelines, milestones and next steps.
+Allow clients to view shared presentations, previews and deliverables.
+Enable feedback, revision requests and approvals.
+Provide access to approved files and final downloads.
+Show relevant invoices and payment status where enabled.
+Provide a project communication or update area.
+5.8 Team Management
+Maintain team profiles, roles, departments and contact information.
+Assign team members to projects and tasks.
+View individual workloads and upcoming commitments.
+Record availability and leave, if required.
+Restrict sensitive client, financial and administrative information by role.
+5.9 Finance & Billing
+Create and store proposals, quotations and scopes of work.
+Generate or record invoices and payment schedules.
+Track advances, received payments, outstanding balances and due dates.
+Record approved additional work and out-of-scope charges.
+Associate costs and team effort with projects where feasible.
+Provide client-wise and project-wise financial summaries.
+5.10 Calendar & Scheduling
+Display project timelines, milestones and deadlines.
+Schedule internal and client meetings.
+Show task due dates and key campaign or publishing dates.
+Allow authorised users to view relevant team availability.
+Provide reminders for upcoming meetings and deadlines.
+5.11 Notifications & Communication
+Notify users about new task assignments and changes.
+Send reminders for approaching or missed deadlines.
+Notify the team when client feedback or approvals arrive.
+Notify clients when new work is ready for review or a project milestone changes.
+Notify relevant users when files or deliverables are uploaded.
+Keep internal-only discussions separate from client-visible updates.
+5.12 Reports & Analytics
+Project status and delivery reports.
+Task completion, overdue work and workload reports.
+Client and project summaries.
+Time or effort tracking, if enabled.
+Revenue, outstanding payments and project profitability summaries.
+Performance marketing and campaign reporting links or uploads, where relevant.
+6. Recommended Project Workflow
+The system should support a configurable workflow. The exact stages may vary by project category, but the following provides a common baseline:
+Enquiry / Lead  →  Discovery & Brief  →  Proposal / Scope Approval  →  Project Onboarding  →  Strategy & Planning  →  In Progress  →  Internal Review  →  Client Review  →  Revisions  →  Approved  →  Final Delivery  →  Completed
+Project managers should be able to customise stages and statuses for specific project types. For example, a website project may require design approval, development, QA and launch stages, while a branding project may require strategy, identity exploration, refinement and brand guideline delivery.
+7. Important Functional Requirements
+Multi-category projects: a single project can include more than one of the seven service categories.
+Reusable project templates: create standard task lists, milestones and workflows for recurring project types.
+Revision tracking: record revision rounds and relate them to the agreed scope of work.
+Internal and client-facing visibility: mark notes, files, comments and updates as internal-only or client-visible.
+Audit trail: retain a record of important changes, approvals, status updates and file versions.
+Role-based permissions: users should only see the clients, projects, files and financial information they are authorised to access.
+Search and filters: make it easy to find clients, projects, tasks, files and updates.
+Responsive interface: ensure the platform works well on desktop, tablet and mobile.
+8. Difference Between Sthyra Studios Desk & Sthyra Digital Desk
+The two platforms can share common foundations—such as authentication, role permissions, client records, notifications and file access—but their project structures and workflows should reflect their different business operations.
+AREA
+STHYRA STUDIOS
+STHYRA DIGITAL
+Primary work
+Real estate visualisation and production
+Branding, digital, creative and marketing services
+Teams
+3D artists, producers and visualisation teams
+Strategists, designers, developers and marketers
+Project tracking
+Production stages and render milestones
+Creative, strategy, website and campaign milestones
+Review process
+Render and visual output reviews
+Design, content, website and campaign reviews
+Deliverables
+Renders, visualisations and production assets
+Brand assets, websites, campaigns, content and reports
+Workflow focus
+Production and delivery
+Client lifecycle, creative collaboration and delivery
+9. Suggested Development Phases
+Phase 1 – Core Platform
+Login and role permissions; internal dashboard; client management; project creation and categories; project and task management; team management.
+Phase 2 – Creative & Client Workflow
+Client portal; file and asset management; creative review and approvals; revision tracking; project timelines; notifications and client-visible updates.
+Phase 3 – Business Operations & Reporting
+Proposals and quotations; invoices and payment tracking; reports and analytics; workload reporting; profitability tracking; automated reminders.
+10. Suggested Main Navigation
+Dashboard
+Clients
+Projects
+Tasks
+Team
+Creative Review
+Files & Assets
+Calendar
+Finance & Billing
+Reports
+Notifications
+Settings
+11. Overall Recommendation
+Sthyra Digital Desk should be developed as a complete agency operating system rather than only a project tracker. It should connect the full journey of a client—from the first enquiry and onboarding, through strategy, creative execution, reviews, revisions and approvals, to final delivery and billing.
+The first release should prioritise client management, project management, task assignment and team visibility. Creative review and a secure client portal should follow as core workflow capabilities. Finance, automation and advanced reporting can be introduced in later phases.
+12. Items to Confirm During Technical Planning
+Whether Digital Desk will use a separate database and login system or share selected foundations with Studios Desk.
+Which roles and permission levels are required at launch.
+Whether clients can communicate directly within the portal or whether updates are managed by the account manager.
+Which file types and maximum file sizes should be supported.
+Whether invoices and quotations will be generated inside the platform or integrated with an existing accounting tool.
+Whether time tracking, leave management and performance reporting are required in the first release.
+Which project categories need unique workflows and templates at launch.

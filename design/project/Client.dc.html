@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northlight Clinics</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 1940px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html" aria-current="page">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav aria-label="Breadcrumb" class="small" style="margin-bottom: 22px"><a href="Clients.dc.html">Clients</a> · Northlight Clinics</nav>
+
+    <div class="split">
+      <div>
+        <p class="eyebrow">Client · Healthcare · Bengaluru</p>
+        <h1 class="h1">Northlight Clinics</h1>
+        <p class="lead">Who to speak to at Northlight, the work we are doing for them, what they have asked for, and what the team has noted.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn">Edit client</button>
+        <a class="btn solid" href="Enquiries.dc.html">New enquiry</a>
+      </div>
+    </div>
+
+    <dl class="facts" style="padding: 22px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 32px">
+      <div><dt>Client status</dt><dd><span class="chip">Active</span><span class="small" style="display: block; margin-top: 6px">Worked out from its Projects</span></dd></div>
+      <div><dt>Sector and city</dt><dd>Healthcare · Bengaluru</dd></div>
+      <div><dt>Client since</dt><dd>Jun 2026</dd></div>
+      <div><dt>Manager</dt><dd>Meera Pillai</dd></div>
+      <div><dt>Primary Contact</dt><dd>Dr. Shalini Kamath<span class="small" style="display: block">Director</span></dd></div>
+    </dl>
+
+    <div class="cols">
+      <div class="main-col">
+        <section class="panel" aria-labelledby="projects">
+          <div class="panel-head">
+            <h2 class="h2" id="projects">Projects</h2>
+            <span class="small">1 Active · 1 Completed</span>
+          </div>
+          <div class="scroll">
+            <table class="tbl" style="min-width: 720px">
+              <thead>
+                <tr><th scope="col">Project</th><th scope="col">Workstream and stage</th><th scope="col">Next milestone</th><th scope="col">Agreed value</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="Project.dc.html"><span class="code">SD-26-009</span> <b>Northlight website</b></a><span class="sub"><span class="chip">Active</span></span><span class="sub">Manager Meera Pillai · started 14 Sep 2026</span></td>
+                  <td><b>Website</b> · stage QA<span class="sub"><span class="chip risk">Delayed 4 days</span></span><span class="sub">6 QA tasks open · Home page design with client, round 2 of 2</span></td>
+                  <td>Website launch<span class="sub"><span class="late">3 Dec · 4 days late</span></span></td>
+                  <td class="num" style="white-space: nowrap">₹7,50,000</td>
+                </tr>
+                <tr>
+                  <td style="color: var(--ink3)"><a href="Project.dc.html"><span class="code" style="color: var(--ink3)">SD-26-004</span> <b>Northlight brand refresh</b></a><span class="sub"><span class="chip mute">Completed</span></span><span class="sub">Manager Kabir Sethi · completed 28 Aug 2026</span></td>
+                  <td style="color: var(--ink3)">Branding<span class="sub">Every Deliverable handed over</span></td>
+                  <td style="color: var(--ink3)">None</td>
+                  <td class="num" style="white-space: nowrap; color: var(--ink3)">₹3,80,000</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="enquiries">
+          <div class="panel-head">
+            <h2 class="h2" id="enquiries">Enquiries</h2>
+            <span class="small">None open · 2 Won · 1 Lost</span>
+          </div>
+          <div class="scroll">
+            <table class="tbl" style="min-width: 720px">
+              <thead>
+                <tr><th scope="col">Enquiry</th><th scope="col">Stage</th><th scope="col">Expected value</th><th scope="col">What came of it</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="Enquiries.dc.html"><b>Patient app design</b></a><span class="sub">Brand Experience · owner Meera Pillai</span></td>
+                  <td><span class="chip mute">Lost 20 Nov</span></td>
+                  <td class="num" style="white-space: nowrap">₹8,00,000</td>
+                  <td>Reason: budget moved to next year</td>
+                </tr>
+                <tr>
+                  <td><a href="Enquiries.dc.html"><b>Website</b></a><span class="sub">Website</span></td>
+                  <td><span class="chip gold">Won</span></td>
+                  <td class="num" style="white-space: nowrap">₹7,50,000</td>
+                  <td>Became <a href="Project.dc.html"><span class="code">SD-26-009</span> Northlight website</a></td>
+                </tr>
+                <tr>
+                  <td><a href="Enquiries.dc.html"><b>Brand refresh</b></a><span class="sub">Branding</span></td>
+                  <td><span class="chip gold">Won</span></td>
+                  <td class="num" style="white-space: nowrap">₹3,80,000</td>
+                  <td>Became <a href="Project.dc.html"><span class="code">SD-26-004</span> Northlight brand refresh</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small" style="margin-top: 16px">Lost enquiries stay on the client record. Members do not see values.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="activity">
+          <div class="panel-head">
+            <h2 class="h2" id="activity">Recent activity</h2>
+            <span class="small">From the audit log</span>
+          </div>
+          <table class="tbl" aria-label="Recent changes for Northlight Clinics">
+            <tbody>
+              <tr><td class="code" style="white-space: nowrap">1 Dec</td><td>Meera Pillai set <b>Home page design</b> to With client<span class="sub">Northlight website · Website · Revision round 2 of 2</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">30 Nov</td><td>Meera Pillai assigned <b>Fix form validation on the enquiry page</b> to Nikhil Verma<span class="sub">Northlight website · Website · due 4 Dec</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">20 Nov</td><td>Meera Pillai moved the enquiry <b>Patient app design</b> to Lost<span class="sub">Reason: budget moved to next year</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">14 Sep</td><td>Meera Pillai started <b>Northlight website</b> from the Won enquiry<span class="sub">Agreed value set to ₹7,50,000</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">28 Aug</td><td>Kabir Sethi set <b>Northlight brand refresh</b> to Completed<span class="sub">Project status</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 360px; min-width: 0">
+        <section class="panel" aria-labelledby="contacts">
+          <div class="panel-head">
+            <h2 class="h2" id="contacts">Contacts</h2>
+            <button type="button" class="btn sm quiet">Add contact</button>
+          </div>
+          <div class="note">
+            <div class="row" style="gap: 8px 12px"><b>Dr. Shalini Kamath</b><span class="chip">Primary</span></div>
+            <p class="small" style="margin-top: 4px">Director</p>
+            <p style="margin: 10px 0 0; font-size: 14px">shalini@northlight.example<span class="num" style="display: block; color: var(--ink2)">+91 90000 00011</span></p>
+          </div>
+          <div class="note">
+            <b>Arvind Bhat</b>
+            <p class="small" style="margin-top: 4px">Operations head</p>
+            <p style="margin: 10px 0 0; font-size: 14px">arvind@northlight.example<span class="num" style="display: block; color: var(--ink2)">+91 90000 00012</span></p>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="notes">
+          <div class="panel-head">
+            <h2 class="h2" id="notes">Notes</h2>
+            <button type="button" class="btn sm quiet">Add note</button>
+          </div>
+          <p class="small" style="margin-top: 14px">Written by the team. Never Shared with the Client.</p>
+          <div class="note">
+            <span class="small">Today · Meera Pillai</span>
+            <p>Launch slipped past 3 Dec because QA is still open. We give Dr. Kamath a new date once the QA tasks close.</p>
+          </div>
+          <div class="note">
+            <span class="small">Fri 4 Dec · Meera Pillai</span>
+            <p>Their front desk says the enquiry form rejects landline numbers. Nikhil is fixing it so landlines with an STD code pass.</p>
+          </div>
+          <div class="note">
+            <span class="small">20 Nov · Meera Pillai</span>
+            <p>Patient app design is off for now: their budget moved to next year. Ask again in January.</p>
+          </div>
+          <div class="note">
+            <span class="small">28 Aug · Kabir Sethi</span>
+            <p>Brand refresh handed over. Arvind handles day-to-day questions; Dr. Kamath signs off.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":1940}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

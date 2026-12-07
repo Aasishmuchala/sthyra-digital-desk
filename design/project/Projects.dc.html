@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 2040px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html" aria-current="page">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · 10 projects</p>
+        <h1 class="h1">Projects</h1>
+        <p class="lead">Every agreed engagement. Project status is set by hand; Stage belongs to each Workstream inside it.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+        <p class="small">A project starts when an enquiry is Won.</p>
+        <a class="btn" href="Enquiries.dc.html">Go to Enquiries</a>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>06</b><span>Active</span></div>
+      <div class="count"><b>01</b><span>Paused</span></div>
+      <div class="count"><b>02</b><span>Completed</span></div>
+      <div class="count"><b>01</b><span>Cancelled</span></div>
+      <div class="count risk"><b>02</b><span>Delayed</span></div>
+      <div class="count"><b>01</b><span>Blocked</span></div>
+    </div>
+
+    <div class="row" style="margin-top: 32px; align-items: flex-end; gap: 16px 24px">
+      <div class="field">
+        <span class="lbl" id="f-status">Project status</span>
+        <div class="row" role="group" aria-labelledby="f-status" style="gap: 8px">
+          <button type="button" class="btn sm" aria-pressed="true">All</button>
+          <button type="button" class="btn sm" aria-pressed="false">Active</button>
+          <button type="button" class="btn sm" aria-pressed="false">Paused</button>
+          <button type="button" class="btn sm" aria-pressed="false">Completed</button>
+          <button type="button" class="btn sm" aria-pressed="false">Cancelled</button>
+        </div>
+      </div>
+      <div class="field" style="width: 210px">
+        <label for="f-cat">Category</label>
+        <select id="f-cat">
+          <option selected>All categories</option>
+          <option>Branding Strategy</option>
+          <option>Branding</option>
+          <option>Website</option>
+          <option>Social Media</option>
+          <option>Campaigns</option>
+          <option>Performance Marketing</option>
+          <option>Brand Experience</option>
+        </select>
+      </div>
+      <div class="field" style="width: 190px">
+        <label for="f-mgr">Manager</label>
+        <select id="f-mgr">
+          <option selected>All managers</option>
+          <option>Meera Pillai</option>
+          <option>Kabir Sethi</option>
+        </select>
+      </div>
+      <div class="field" style="width: 210px">
+        <label for="f-client">Client</label>
+        <select id="f-client">
+          <option selected>All clients</option>
+          <option>Aranya Living</option>
+          <option>Cinder Coffee</option>
+          <option>Indus Freight</option>
+          <option>Kokum Kitchens</option>
+          <option>Lumen Opticals</option>
+          <option>Meridian Cowork</option>
+          <option>Northlight Clinics</option>
+          <option>Tessera Tiles</option>
+          <option>Vayu Air Purifiers</option>
+        </select>
+      </div>
+    </div>
+
+    <section class="panel" style="margin-top: 28px" aria-labelledby="all">
+      <div class="panel-head">
+        <h2 class="h2" id="all">All projects</h2>
+        <p class="small">Active first, by code. One line per Workstream, with its current Stage.</p>
+      </div>
+      <div class="scroll">
+        <table class="tbl" style="min-width: 1200px">
+          <thead>
+            <tr>
+              <th scope="col">Project</th>
+              <th scope="col">Project status</th>
+              <th scope="col">Workstreams and Stage</th>
+              <th scope="col">Manager</th>
+              <th scope="col">Next milestone</th>
+              <th scope="col">Deliverables approved</th>
+              <th scope="col" style="text-align: right">Agreed value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="width: 230px"><span class="code">SD-26-009</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Northlight website</b></a><span class="sub"><a href="Client.dc.html">Northlight Clinics</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Website</b><span>QA</span><span class="chip risk">Delayed 4 days</span></div>
+              </td>
+              <td>Meera Pillai</td>
+              <td class="num"><span class="late">3 Dec · Website launch</span><span class="sub late">4 days late</span></td>
+              <td class="num" style="width: 150px">2 of 5<span class="meter gold" aria-hidden="true"><span style="width: 40%"></span></span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹7,50,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-011</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Brand and launch</b></a><span class="sub"><a href="Client.dc.html">Aranya Living</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Branding Strategy</b><span>Handover</span></div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px"><b>Branding</b><span>Concepts</span><span class="chip risk">Delayed 2 days</span></div>
+                <span class="sub late">Brand guidelines was due 5 Dec</span>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px"><b>Website</b><span>Design</span></div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px"><b>Social Media</b><span>December cycle · Production</span></div>
+              </td>
+              <td>Meera Pillai</td>
+              <td class="num">9 Dec · Identity sign-off<span class="sub">Branding</span></td>
+              <td class="num">3 of 11<span class="meter gold" aria-hidden="true"><span style="width: 27%"></span></span><span class="sub">Social Media counts this cycle</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹14,00,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-012</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Meridian monthly marketing</b></a><span class="sub"><a href="Client.dc.html">Meridian Cowork</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Social Media</b><span>December cycle · Production</span></div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px"><b>Performance Marketing</b><span>December cycle · Setup</span></div>
+              </td>
+              <td>Kabir Sethi</td>
+              <td class="num">10 Dec · Batch 1 approved<span class="sub">Social Media</span></td>
+              <td class="num">1 of 3<span class="meter gold" aria-hidden="true"><span style="width: 33%"></span></span><span class="sub">This cycle</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹2,10,000 a month</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-013</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Indus investor site</b></a><span class="sub"><a href="Client.dc.html">Indus Freight</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Website</b><span>Development</span><span class="small">On time</span></div>
+              </td>
+              <td>Kabir Sethi</td>
+              <td class="num">22 Dec · Staging review<span class="sub">Website</span></td>
+              <td><span class="small">None recorded yet</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹5,50,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-014</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Kokum rebrand</b></a><span class="sub"><a href="Client.dc.html">Kokum Kitchens</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Branding</b><span>Guidelines</span><span class="chip">1 Out of scope</span></div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px"><b>Brand Experience</b><span>Concepts</span></div>
+              </td>
+              <td>Kabir Sethi</td>
+              <td class="num">18 Dec · Guidelines delivered<span class="sub">Branding</span></td>
+              <td class="num">1 of 5<span class="meter gold" aria-hidden="true"><span style="width: 20%"></span></span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹9,50,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-015</span><a href="Project.dc.html" style="display: block; margin-top: 2px"><b>Festive campaign</b></a><span class="sub"><a href="Client.dc.html">Tessera Tiles</a></span></td>
+              <td><span class="chip">Active</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Campaigns</b><span>Production</span><span class="chip">Blocked</span></div>
+                <span class="sub">Waiting for product photographs from the client since 2 Dec</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td class="num">15 Dec · Campaign goes live<span class="sub">Campaigns</span></td>
+              <td class="num">1 of 3<span class="meter gold" aria-hidden="true"><span style="width: 33%"></span></span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹4,50,000</td>
+            </tr>
+          </tbody>
+          <tbody style="color: var(--ink3)">
+            <tr><th scope="colgroup" colspan="7" style="padding-top: 28px">Paused, completed and cancelled</th></tr>
+            <tr>
+              <td><span class="code">SD-26-010</span><a href="Project.dc.html" style="display: block; margin-top: 2px; color: var(--ink2)"><b>Lumen store experience</b></a><span class="sub"><a href="Client.dc.html">Lumen Opticals</a></span></td>
+              <td><span class="chip mute">Paused</span><span class="sub">Since 12 Nov</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><b>Brand Experience</b><span>Concepts</span></div>
+                <span class="sub">The client moved its store fit-out to February</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td><span class="small">None while paused</span></td>
+              <td><span class="small">·</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹5,00,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-004</span><a href="Project.dc.html" style="display: block; margin-top: 2px; color: var(--ink2)"><b>Northlight brand refresh</b></a><span class="sub"><a href="Client.dc.html">Northlight Clinics</a></span></td>
+              <td><span class="chip mute">Completed</span><span class="sub">28 Aug 2026</span></td>
+              <td><b>Branding</b></td>
+              <td>Kabir Sethi</td>
+              <td><span class="small">·</span></td>
+              <td><span class="small">·</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹3,80,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-006</span><a href="Project.dc.html" style="display: block; margin-top: 2px; color: var(--ink2)"><b>Vayu launch film</b></a><span class="sub"><a href="Client.dc.html">Vayu Air Purifiers</a></span></td>
+              <td><span class="chip mute">Completed</span><span class="sub">16 Oct 2026</span></td>
+              <td><b>Campaigns</b></td>
+              <td>Meera Pillai</td>
+              <td><span class="small">·</span></td>
+              <td><span class="small">·</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹6,20,000</td>
+            </tr>
+            <tr>
+              <td><span class="code">SD-26-008</span><a href="Project.dc.html" style="display: block; margin-top: 2px; color: var(--ink2)"><b>Cinder packaging</b></a><span class="sub"><a href="Client.dc.html">Cinder Coffee</a></span></td>
+              <td><span class="chip mute">Cancelled</span><span class="sub">3 Nov 2026</span></td>
+              <td><b>Branding</b></td>
+              <td>Kabir Sethi</td>
+              <td><span class="small">·</span></td>
+              <td><span class="small">·</span></td>
+              <td class="num" style="text-align: right; white-space: nowrap">₹2,40,000</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small" style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line)">Deliverables approved counts those the client has Approved or that were Delivered. Members see only the projects they are on and never see values.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":2040}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

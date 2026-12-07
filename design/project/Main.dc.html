@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 2720px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html" aria-current="page">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · Monday 7 Dec 2026</p>
+        <h1 class="h1">Dashboard</h1>
+        <p class="lead">What needs a decision today: late work, work waiting on a client, and who is carrying what.</p>
+      </div>
+      <div class="row">
+        <a class="btn" href="Tasks.dc.html">New task</a>
+        <a class="btn solid" href="Enquiries.dc.html">New enquiry</a>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>06</b><span>Active projects</span></div>
+      <div class="count risk"><b>02</b><span>Delayed</span></div>
+      <div class="count"><b>01</b><span>Blocked</span></div>
+      <div class="count"><b>05</b><span>Deliverables with client</span></div>
+      <div class="count"><b>04</b><span>Open enquiries</span></div>
+      <div class="count risk"><b>03</b><span>Tasks overdue</span></div>
+    </div>
+
+    <section class="panel" style="margin-top: 36px" aria-labelledby="attn">
+      <div class="panel-head">
+        <h2 class="h2" id="attn">Needs attention</h2>
+        <p class="small">Late, stuck, or past the agreed revision rounds.</p>
+      </div>
+      <div class="scroll">
+        <table class="tbl" style="min-width: 980px">
+          <thead>
+            <tr><th scope="col">What</th><th scope="col">Client and project</th><th scope="col">Why it is here</th><th scope="col">Owner</th><th scope="col">Next step</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="Project.dc.html"><b>Website</b></a><span class="sub">Workstream · stage QA</span></td>
+              <td>Northlight Clinics<span class="sub">Northlight website · <span class="code">SD-26-009</span></span></td>
+              <td><span class="chip risk">Delayed 4 days</span><span class="sub">Launch milestone was 3 Dec</span></td>
+              <td>Nikhil Verma</td>
+              <td>Close 6 open QA tasks</td>
+            </tr>
+            <tr>
+              <td><a href="Project.dc.html"><b>Campaigns</b></a><span class="sub">Workstream · stage Production</span></td>
+              <td>Tessera Tiles<span class="sub">Festive campaign · <span class="code">SD-26-015</span></span></td>
+              <td><span class="chip">Blocked</span><span class="sub">Waiting for product photographs from the client since 2 Dec</span></td>
+              <td>Meera Pillai</td>
+              <td>Chase Tessera's marketing head</td>
+            </tr>
+            <tr>
+              <td><a href="Project.dc.html"><b>Brand guidelines</b></a><span class="sub">Deliverable · In progress</span></td>
+              <td>Aranya Living<span class="sub">Brand and launch · <span class="code">SD-26-011</span></span></td>
+              <td><span class="chip risk">Delayed 2 days</span><span class="sub">Was due 5 Dec</span></td>
+              <td>Ananya Iyer</td>
+              <td>Finish the type and colour pages</td>
+            </tr>
+            <tr>
+              <td><a href="Project.dc.html"><b>Menu system</b></a><span class="sub">Deliverable · Changes requested</span></td>
+              <td>Kokum Kitchens<span class="sub">Kokum rebrand · <span class="code">SD-26-014</span></span></td>
+              <td><span class="chip">Out of scope</span><span class="sub">Revision round 3, 2 agreed</span></td>
+              <td>Kabir Sethi</td>
+              <td>Agree an extra charge with the client</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="tiles">
+      <section class="panel" aria-labelledby="withclient">
+        <div class="panel-head"><h2 class="h2" id="withclient">With client</h2><span class="code">5</span></div>
+        <table class="tbl" aria-label="Deliverables waiting for the client">
+          <tbody>
+            <tr><td><b>Home page design</b><span class="sub">Northlight Clinics · Website · round 2 of 2</span></td><td class="num" style="text-align: right; white-space: nowrap">6 days</td></tr>
+            <tr><td><b>Logo options</b><span class="sub">Aranya Living · Branding · round 1 of 2</span></td><td class="num" style="text-align: right; white-space: nowrap">3 days</td></tr>
+            <tr><td><b>Campaign key visual</b><span class="sub">Tessera Tiles · Campaigns · round 1 of 2</span></td><td class="num" style="text-align: right; white-space: nowrap">2 days</td></tr>
+            <tr><td><b>Static posts, set 1</b><span class="sub">Meridian Cowork · Social Media · December cycle</span></td><td class="num" style="text-align: right; white-space: nowrap">1 day</td></tr>
+            <tr><td><b>Packaging concepts</b><span class="sub">Kokum Kitchens · Brand Experience · first review</span></td><td class="num" style="text-align: right; white-space: nowrap">Today</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel" aria-labelledby="internal">
+        <div class="panel-head"><h2 class="h2" id="internal">Internal review</h2><span class="code">3</span></div>
+        <table class="tbl" aria-label="Deliverables waiting for internal review">
+          <tbody>
+            <tr><td><b>Reel 03 edit</b><span class="sub">Aranya Living · Social Media</span><span class="sub">Rohan Das, for Meera Pillai</span></td><td class="num" style="text-align: right; white-space: nowrap">Today</td></tr>
+            <tr><td><b>Landing page copy</b><span class="sub">Meridian Cowork · Performance Marketing</span><span class="sub">Tara Menon, for Kabir Sethi</span></td><td class="num" style="text-align: right; white-space: nowrap">1 day</td></tr>
+            <tr><td><b>Guidelines draft</b><span class="sub">Kokum Kitchens · Branding</span><span class="sub">Ananya Iyer, for Kabir Sethi</span></td><td class="num" style="text-align: right; white-space: nowrap">2 days</td></tr>
+          </tbody>
+        </table>
+        <p class="small" style="margin-top: 16px">Nothing goes to a client before it passes here.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="enq">
+        <div class="panel-head"><h2 class="h2" id="enq">Enquiries</h2><a class="small" href="Enquiries.dc.html">All 4 open</a></div>
+        <table class="tbl" aria-label="Open enquiries">
+          <tbody>
+            <tr><td><b>Halcyon Hotels</b><span class="sub">Website, Branding</span></td><td style="text-align: right"><span class="chip solid">New</span><span class="sub num">₹9,00,000</span></td></tr>
+            <tr><td><b>Banyan Schools</b><span class="sub">Branding Strategy, Website</span></td><td style="text-align: right"><span class="chip">Discovery</span><span class="sub num">₹6,50,000</span></td></tr>
+            <tr><td><b>Loom &amp; Leaf</b><span class="sub">Social Media</span></td><td style="text-align: right"><span class="chip">Proposal sent</span><span class="sub num">₹1,20,000 a month</span></td></tr>
+            <tr><td><b>Saffron Finance</b><span class="sub">Performance Marketing</span></td><td style="text-align: right"><span class="chip">Proposal sent</span><span class="sub num">₹2,00,000 a month</span></td></tr>
+          </tbody>
+        </table>
+        <p class="small" style="margin-top: 16px">Last won: Tessera Tiles, 28 Nov.</p>
+      </section>
+    </div>
+
+    <div class="tiles" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr))">
+      <section class="panel" aria-labelledby="due">
+        <div class="panel-head"><h2 class="h2" id="due">Due today and overdue</h2><a class="small" href="Tasks.dc.html">All tasks</a></div>
+        <div class="scroll">
+          <table class="tbl" style="min-width: 560px">
+            <thead><tr><th scope="col">Task</th><th scope="col">Who</th><th scope="col">Due</th><th scope="col">Priority</th></tr></thead>
+            <tbody>
+              <tr><td><b>Fix form validation on the enquiry page</b><span class="sub"><span class="code">SD-26-009</span> · Website</span></td><td>Nikhil Verma</td><td><span class="late">3 days late</span></td><td><span class="chip">High</span></td></tr>
+              <tr><td><b>Chase product photographs</b><span class="sub"><span class="code">SD-26-015</span> · Campaigns</span></td><td>Meera Pillai</td><td><span class="late">2 days late</span></td><td><span class="chip solid">Urgent</span></td></tr>
+              <tr><td><b>Export logo files for review</b><span class="sub"><span class="code">SD-26-011</span> · Branding</span></td><td>Ananya Iyer</td><td><span class="late">1 day late</span></td><td><span class="chip mute">Normal</span></td></tr>
+              <tr><td><b>Set up December ad sets</b><span class="sub"><span class="code">SD-26-012</span> · Performance Marketing</span></td><td>Dev Malhotra</td><td>Today</td><td><span class="chip">High</span></td></tr>
+              <tr><td><b>Write captions for week 2</b><span class="sub"><span class="code">SD-26-012</span> · Social Media</span></td><td>Tara Menon</td><td>Today</td><td><span class="chip mute">Normal</span></td></tr>
+              <tr><td><b>Storyboard for reel 04</b><span class="sub"><span class="code">SD-26-011</span> · Social Media</span></td><td>Rohan Das</td><td>Today</td><td><span class="chip mute">Normal</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="load">
+        <div class="panel-head"><h2 class="h2" id="load">Team workload</h2><a class="small" href="Team.dc.html">Team</a></div>
+        <p class="small" style="margin-top: 14px">Open tasks per person. Not hours.</p>
+        <div class="bars">
+          <span>Ananya Iyer<span class="small" style="display: block">Creative</span></span><span class="bar-track"><span class="bar-fill" style="width: 92%"></span></span><span class="num">11 open · <span class="late">1 late</span></span>
+          <span>Nikhil Verma<span class="small" style="display: block">Development</span></span><span class="bar-track"><span class="bar-fill" style="width: 75%"></span></span><span class="num">9 open · <span class="late">1 late</span></span>
+          <span>Tara Menon<span class="small" style="display: block">Creative, Marketing</span></span><span class="bar-track"><span class="bar-fill" style="width: 67%"></span></span><span class="num">8 open</span>
+          <span>Rohan Das<span class="small" style="display: block">Creative</span></span><span class="bar-track"><span class="bar-fill" style="width: 50%"></span></span><span class="num">6 open</span>
+          <span>Dev Malhotra<span class="small" style="display: block">Marketing</span></span><span class="bar-track"><span class="bar-fill" style="width: 42%"></span></span><span class="num">5 open</span>
+          <span>Farah Khan<span class="small" style="display: block">Marketing</span></span><span class="bar-track"><span class="bar-fill" style="width: 33%"></span></span><span class="num">4 open</span>
+          <span>Zoya Fernandes<span class="small" style="display: block">Creative · freelance</span></span><span class="bar-track"><span class="bar-fill" style="width: 17%"></span></span><span class="num">2 open</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="tiles" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr))">
+      <section class="panel" aria-labelledby="miles">
+        <div class="panel-head"><h2 class="h2" id="miles">Milestones, next 14 days</h2><a class="small" href="#calendar">Calendar</a></div>
+        <table class="tbl" aria-label="Upcoming milestones">
+          <tbody>
+            <tr><td class="num" style="white-space: nowrap"><span class="late">3 Dec</span></td><td><b>Website launch</b><span class="sub">Northlight Clinics · Website · <span class="late">4 days late</span></span></td></tr>
+            <tr><td class="num" style="white-space: nowrap">9 Dec</td><td><b>Identity sign-off</b><span class="sub">Aranya Living · Branding</span></td></tr>
+            <tr><td class="num" style="white-space: nowrap">10 Dec</td><td><b>Batch 1 approved</b><span class="sub">Meridian Cowork · Social Media</span></td></tr>
+            <tr><td class="num" style="white-space: nowrap">15 Dec</td><td><b>Campaign goes live</b><span class="sub">Tessera Tiles · Campaigns</span></td></tr>
+            <tr><td class="num" style="white-space: nowrap">18 Dec</td><td><b>Guidelines delivered</b><span class="sub">Kokum Kitchens · Branding</span></td></tr>
+            <tr><td class="num" style="white-space: nowrap">27 Dec</td><td><b>January cycle starts for retainers</b><span class="sub">Tasks for 3 retainers are created, 5 days before the month</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel" aria-labelledby="recent">
+        <div class="panel-head"><h2 class="h2" id="recent">Recent activity</h2><span class="small">Everyone</span></div>
+        <table class="tbl" aria-label="Recent activity">
+          <tbody>
+            <tr><td class="code" style="white-space: nowrap">09:42</td><td>Meera Pillai moved <b>Website</b> to stage Design<span class="sub">Aranya Living · Brand and launch</span></td></tr>
+            <tr><td class="code" style="white-space: nowrap">09:10</td><td>Kabir Sethi set <b>Packaging concepts</b> to With client<span class="sub">Kokum Kitchens · Kokum rebrand</span></td></tr>
+            <tr><td class="code" style="white-space: nowrap">Sat</td><td>Ishaan Rao added the enquiry <b>Halcyon Hotels</b><span class="sub">Website, Branding</span></td></tr>
+            <tr><td class="code" style="white-space: nowrap">Fri</td><td>Meera Pillai recorded <b>Brand strategy deck</b> as <span class="chip gold">Approved</span><span class="sub">Aranya Living · Branding Strategy</span></td></tr>
+            <tr><td class="code" style="white-space: nowrap">Fri</td><td>Ananya Iyer set <b>Logo options</b> to With client<span class="sub">Aranya Living · Branding</span></td></tr>
+            <tr><td class="code" style="white-space: nowrap">Wed</td><td>Meera Pillai marked <b>Campaigns</b> as Blocked<span class="sub">Tessera Tiles · Festive campaign</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":2720}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand and launch · Aranya Living</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 3380px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html" aria-current="page">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="small" aria-label="Breadcrumb" style="margin-bottom: 22px"><a href="Projects.dc.html">Projects</a> · <span aria-current="page">Brand and launch</span></nav>
+
+    <div class="split">
+      <div>
+        <p class="eyebrow"><a href="Client.dc.html">Aranya Living</a> · <span class="code">SD-26-011</span></p>
+        <h1 class="h1">Brand and launch</h1>
+        <p class="lead">One engagement, four Workstreams. Each Category moves through its own Stages, and the project's progress is where each one stands.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+        <div class="row" style="align-items: flex-end">
+          <div class="field" style="width: 180px">
+            <label for="p-status">Project status</label>
+            <select id="p-status">
+              <option selected>Active</option>
+              <option>Paused</option>
+              <option>Completed</option>
+              <option>Cancelled</option>
+            </select>
+          </div>
+          <button type="button" class="btn">Edit project</button>
+          <button type="button" class="btn solid">Add workstream</button>
+        </div>
+        <p class="small">Admins and Managers set the Project status by hand. It says nothing about where the work stands.</p>
+      </div>
+    </div>
+
+    <section aria-labelledby="rollup" style="margin-top: 36px">
+      <div class="split" style="align-items: baseline">
+        <h2 class="lbl" id="rollup" style="margin: 0">Progress · one Workstream per Category</h2>
+        <p class="small">Not on this project: Campaigns, Performance Marketing, Brand Experience.</p>
+      </div>
+      <div class="stages" style="margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))">
+        <a class="stage" href="#ws-branding-strategy">
+          <span class="code" style="color: var(--ink3)">01 · Fixed-scope</span>
+          <b>Branding Strategy</b>
+          <i>Handover · last Stage</i>
+          <span class="small" style="display: block; margin-top: 12px">1 of 1 Deliverable approved</span>
+          <span class="meter gold" aria-hidden="true"><span style="width: 100%"></span></span>
+        </a>
+        <a class="stage" href="#ws-branding">
+          <span class="code" style="color: var(--ink3)">02 · Fixed-scope</span>
+          <b>Branding</b>
+          <i>Concepts · Stage 3 of 6</i>
+          <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px"><span class="chip risk">Delayed 2 days</span><span class="small late">Brand guidelines</span></span>
+          <span class="small" style="display: block; margin-top: 10px">0 of 3 Deliverables approved</span>
+          <span class="meter gold" aria-hidden="true"><span style="width: 0%"></span></span>
+        </a>
+        <a class="stage" href="#ws-website">
+          <span class="code" style="color: var(--ink3)">03 · Fixed-scope</span>
+          <b>Website</b>
+          <i>Design · Stage 4 of 7 · moved today 09:42</i>
+          <span class="small" style="display: block; margin-top: 12px">1 of 3 Deliverables approved</span>
+          <span class="meter gold" aria-hidden="true"><span style="width: 33%"></span></span>
+        </a>
+        <a class="stage" href="#ws-social-media">
+          <span class="code" style="color: var(--ink3)">04 · Retainer</span>
+          <b>Social Media</b>
+          <i>December cycle · Production</i>
+          <span class="small" style="display: block; margin-top: 12px">1 of 4 approved this cycle</span>
+          <span class="meter gold" aria-hidden="true"><span style="width: 25%"></span></span>
+        </a>
+      </div>
+    </section>
+
+    <div class="cols">
+      <div class="main-col">
+
+        <section class="panel" id="ws-branding-strategy" aria-labelledby="ws-branding-strategy-h" style="padding: 20px 28px">
+          <div class="split" style="align-items: center">
+            <div class="row" style="gap: 8px 14px">
+              <h2 class="h2" id="ws-branding-strategy-h"><span class="idx">01</span>Branding Strategy</h2>
+              <span class="chip mute">Fixed-scope</span>
+              <span class="small">Stage Handover · every Deliverable done</span>
+            </div>
+            <a class="small" href="Tasks.dc.html">No open tasks · last done Fri 4 Dec</a>
+          </div>
+          <ol class="stages" aria-label="Branding Strategy stages" style="margin: 16px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr))">
+            <li class="stage" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Onboarding</b></li>
+            <li class="stage" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Research</b></li>
+            <li class="stage" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Insights</b></li>
+            <li class="stage" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Positioning</b></li>
+            <li class="stage" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Messaging</b></li>
+            <li class="stage" aria-current="step" style="padding: 8px 12px"><b style="font-size: 13px; margin-top: 0">Handover</b></li>
+          </ol>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; font-size: 14px">
+            <b style="font-weight: 600">Brand strategy deck</b>
+            <span class="chip gold">Approved</span>
+            <span class="small">4 Dec · Tara Menon</span>
+            <a class="small" href="#file-aranya-strategy" style="margin-left: auto">Drive · Aranya strategy</a>
+          </div>
+        </section>
+
+        <section class="panel" id="ws-branding" aria-labelledby="ws-branding-h">
+          <div class="panel-head" style="align-items: center">
+            <div class="row" style="gap: 8px 14px">
+              <h2 class="h2" id="ws-branding-h"><span class="idx">02</span>Branding</h2>
+              <span class="chip mute">Fixed-scope</span>
+              <span class="chip risk">1 Deliverable delayed</span>
+            </div>
+            <div class="row" style="gap: 8px">
+              <button type="button" class="btn sm quiet">Move to next stage</button>
+              <button type="button" class="btn sm quiet" aria-haspopup="dialog">Mark as Blocked…</button>
+              <button type="button" class="btn sm quiet">Add milestone</button>
+            </div>
+          </div>
+          <ol class="stages" aria-label="Branding stages" style="margin: 22px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr))">
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">01</span><b>Onboarding</b><i>Done</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">02</span><b>Discovery</b><i>Done</i></li>
+            <li class="stage" aria-current="step" style="padding: 14px"><span class="code" style="color: var(--ink3)">03</span><b>Concepts</b><i>Now</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">04</span><b style="color: var(--ink3); font-weight: 500">Refinement</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">05</span><b style="color: var(--ink3); font-weight: 500">Guidelines</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">06</span><b style="color: var(--ink3); font-weight: 500">Handover</b></li>
+          </ol>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px 56px; margin-top: 22px">
+            <div><span class="lbl" style="display: block">Milestone</span><p style="margin: 6px 0 0"><span class="num">9 Dec</span> · Identity sign-off</p></div>
+            <div><span class="lbl" style="display: block">Tasks</span><p style="margin: 6px 0 0"><a href="Tasks.dc.html">3 open tasks due by 14 Dec · <span class="late">1 overdue</span></a></p></div>
+          </div>
+
+          <h3 class="h3" style="margin-top: 28px">Deliverables</h3>
+          <div class="scroll">
+            <table class="tbl" style="min-width: 820px" aria-label="Branding deliverables">
+              <thead>
+                <tr><th scope="col">Deliverable</th><th scope="col">Deliverable state</th><th scope="col">Revision round</th><th scope="col">Who</th><th scope="col">Due or waiting</th><th scope="col">Working file</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>Logo options</b></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: With client. Change">With client</button></td>
+                  <td class="num">1 of 2</td>
+                  <td>Ananya Iyer</td>
+                  <td class="num">3 days with client<span class="sub">Sent 4 Dec</span></td>
+                  <td><a class="small" href="#file-aranya-identity">Figma · Aranya identity</a></td>
+                </tr>
+                <tr>
+                  <td><b>Brand guidelines</b><span class="sub"><span class="chip risk">Delayed 2 days</span></span></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: In progress. Change">In progress</button></td>
+                  <td class="num">0 of 2</td>
+                  <td>Ananya Iyer</td>
+                  <td class="num"><span class="late">Was due 5 Dec</span><span class="sub">Type and colour pages due 8 Dec</span></td>
+                  <td><a class="small" href="#file-aranya-identity">Figma · Aranya identity</a></td>
+                </tr>
+                <tr>
+                  <td><b>Stationery set</b></td>
+                  <td><button type="button" class="chip mute" style="background: transparent; cursor: pointer" aria-label="Deliverable state: Not started. Change">Not started</button></td>
+                  <td class="num">0 of 2</td>
+                  <td><span class="small">Not assigned yet</span></td>
+                  <td><span class="small">No date yet</span></td>
+                  <td><a class="small" href="#file-aranya-identity">Figma · Aranya identity</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="ws-website" aria-labelledby="ws-website-h">
+          <div class="panel-head" style="align-items: center">
+            <div class="row" style="gap: 8px 14px">
+              <h2 class="h2" id="ws-website-h"><span class="idx">03</span>Website</h2>
+              <span class="chip mute">Fixed-scope</span>
+              <span class="small">Moved to Design today at 09:42 by Meera Pillai</span>
+            </div>
+            <div class="row" style="gap: 8px">
+              <button type="button" class="btn sm quiet">Move to next stage</button>
+              <button type="button" class="btn sm quiet" aria-haspopup="dialog">Mark as Blocked…</button>
+              <button type="button" class="btn sm quiet">Add milestone</button>
+            </div>
+          </div>
+          <ol class="stages" aria-label="Website stages" style="margin: 22px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr))">
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">01</span><b>Onboarding</b><i>Done</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">02</span><b>Discovery</b><i>Done</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">03</span><b>Wireframes</b><i>Done</i></li>
+            <li class="stage" aria-current="step" style="padding: 14px"><span class="code" style="color: var(--ink3)">04</span><b>Design</b><i>Now</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">05</span><b style="color: var(--ink3); font-weight: 500">Development</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">06</span><b style="color: var(--ink3); font-weight: 500">QA</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">07</span><b style="color: var(--ink3); font-weight: 500">Launch</b></li>
+          </ol>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px 56px; margin-top: 22px">
+            <div><span class="lbl" style="display: block">Milestone</span><p style="margin: 6px 0 0"><span class="num">23 Dec</span> · Designs to client</p></div>
+            <div><span class="lbl" style="display: block">Tasks</span><p style="margin: 6px 0 0"><a href="Tasks.dc.html">2 open tasks due by 14 Dec · none overdue</a></p></div>
+          </div>
+
+          <h3 class="h3" style="margin-top: 28px">Deliverables</h3>
+          <div class="scroll">
+            <table class="tbl" style="min-width: 820px" aria-label="Website deliverables">
+              <thead>
+                <tr><th scope="col">Deliverable</th><th scope="col">Deliverable state</th><th scope="col">Revision round</th><th scope="col">Who</th><th scope="col">Due or waiting</th><th scope="col">Working file</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>Sitemap and wireframes</b></td>
+                  <td><button type="button" class="chip gold" style="background: transparent; cursor: pointer" aria-label="Deliverable state: Approved. Change">Approved</button></td>
+                  <td><span class="small">·</span></td>
+                  <td>Ananya Iyer</td>
+                  <td><span class="small">·</span></td>
+                  <td><a class="small" href="#file-aranya-website">Figma · Aranya website</a></td>
+                </tr>
+                <tr>
+                  <td><b>Home page design</b></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: In progress. Change">In progress</button></td>
+                  <td class="num">0 of 2</td>
+                  <td>Ananya Iyer</td>
+                  <td class="num">To client by 23 Dec<span class="sub">First pass due 11 Dec</span></td>
+                  <td><a class="small" href="#file-aranya-website">Figma · Aranya website</a></td>
+                </tr>
+                <tr>
+                  <td><b>Inner page designs</b></td>
+                  <td><button type="button" class="chip mute" style="background: transparent; cursor: pointer" aria-label="Deliverable state: Not started. Change">Not started</button></td>
+                  <td class="num">0 of 2</td>
+                  <td><span class="small">Not assigned yet</span></td>
+                  <td class="num">To client by 23 Dec</td>
+                  <td><a class="small" href="#file-aranya-website">Figma · Aranya website</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="ws-social-media" aria-labelledby="ws-social-media-h">
+          <div class="panel-head" style="align-items: center">
+            <div class="row" style="gap: 8px 14px">
+              <h2 class="h2" id="ws-social-media-h"><span class="idx">04</span>Social Media</h2>
+              <span class="chip mute">Retainer</span>
+              <span class="small">Repeats every month · no end date</span>
+            </div>
+            <div class="row" style="gap: 8px">
+              <button type="button" class="btn sm quiet">Move to next stage</button>
+              <button type="button" class="btn sm quiet" aria-haspopup="dialog">Mark as Blocked…</button>
+              <button type="button" class="btn sm quiet">Add milestone</button>
+            </div>
+          </div>
+
+          <div class="split" style="align-items: baseline; margin-top: 22px">
+            <h3 class="h3">December cycle</h3>
+            <span class="small">1 Dec to 31 Dec</span>
+          </div>
+          <ol class="stages" aria-label="December cycle stages" style="margin: 12px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr))">
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">01</span><b>Planning</b><i>Done</i></li>
+            <li class="stage" aria-current="step" style="padding: 14px"><span class="code" style="color: var(--ink3)">02</span><b>Production</b><i>Now</i></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">03</span><b style="color: var(--ink3); font-weight: 500">Scheduling</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">04</span><b style="color: var(--ink3); font-weight: 500">Publishing</b></li>
+            <li class="stage" style="padding: 14px"><span class="code" style="color: var(--ink3)">05</span><b style="color: var(--ink3); font-weight: 500">Reporting</b></li>
+          </ol>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px 56px; margin-top: 22px">
+            <div><span class="lbl" style="display: block">Milestone</span><p style="margin: 6px 0 0"><span class="small">None set for this cycle</span></p></div>
+            <div><span class="lbl" style="display: block">Tasks</span><p style="margin: 6px 0 0"><a href="Tasks.dc.html">2 open tasks due by 14 Dec · 1 in review</a></p></div>
+          </div>
+
+          <h3 class="h3" style="margin-top: 28px">Deliverables this cycle</h3>
+          <div class="scroll">
+            <table class="tbl" style="min-width: 820px" aria-label="Social Media deliverables, December cycle">
+              <thead>
+                <tr><th scope="col">Deliverable</th><th scope="col">Deliverable state</th><th scope="col">Revision round</th><th scope="col">Who</th><th scope="col">Due or waiting</th><th scope="col">Working file</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>December content calendar</b></td>
+                  <td><button type="button" class="chip gold" style="background: transparent; cursor: pointer" aria-label="Deliverable state: Approved. Change">Approved</button></td>
+                  <td><span class="small">·</span></td>
+                  <td>Farah Khan</td>
+                  <td><span class="small">·</span></td>
+                  <td><a class="small" href="#file-aranya-social">Drive · Aranya social December</a></td>
+                </tr>
+                <tr>
+                  <td><b>Reel 03 edit</b></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: Internal review. Change">Internal review</button></td>
+                  <td class="num">0 of 2</td>
+                  <td>Rohan Das<span class="sub">Reviewer Meera Pillai</span></td>
+                  <td class="num">In review since today<span class="sub">Review due 8 Dec</span></td>
+                  <td><a class="small" href="#file-aranya-social">Drive · Aranya social December</a></td>
+                </tr>
+                <tr>
+                  <td><b>Reel 04</b></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: In progress. Change">In progress</button></td>
+                  <td class="num">0 of 2</td>
+                  <td>Rohan Das</td>
+                  <td class="num">Storyboard due today</td>
+                  <td><a class="small" href="#file-aranya-social">Drive · Aranya social December</a></td>
+                </tr>
+                <tr>
+                  <td><b>Static posts, set 2</b></td>
+                  <td><button type="button" class="chip" style="background: transparent; cursor: pointer" aria-label="Deliverable state: In progress. Change">In progress</button></td>
+                  <td class="num">0 of 2</td>
+                  <td>Tara Menon</td>
+                  <td><span class="small">No date yet</span></td>
+                  <td><a class="small" href="#file-aranya-social">Drive · Aranya social December</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line)">
+            <p class="small">November cycle · closed · every Deliverable <span class="ok">Delivered</span></p>
+            <p class="small" style="margin-top: 6px">January cycle · its tasks are created on 27 Dec, five days before the month starts.</p>
+          </div>
+          <div class="row" style="gap: 8px; margin-top: 16px">
+            <button type="button" class="btn sm quiet">Pause retainer</button>
+            <button type="button" class="btn sm quiet">End retainer</button>
+            <span class="small">Managers only. Ending stops new cycles; nothing is deleted.</span>
+          </div>
+        </section>
+
+        <p class="small" style="margin-top: 18px">Deliverable state is set by hand for now: select a state to change it. Revision rounds count the client's requests for changes, two agreed by default. Internal review is not a round.</p>
+      </div>
+
+      <aside style="flex: 1 1 300px; min-width: 0; max-width: 400px" aria-label="About this project">
+        <section class="panel" aria-labelledby="about">
+          <div class="panel-head"><h2 class="h2" id="about">About</h2><button type="button" class="btn sm quiet">Edit</button></div>
+          <dl class="facts" style="grid-template-columns: 1fr; gap: 18px">
+            <div><dt>Client</dt><dd><a href="Client.dc.html">Aranya Living</a><span class="small" style="display: block">Home furnishings, Bengaluru</span></dd></div>
+            <div><dt>Manager</dt><dd>Meera Pillai</dd></div>
+            <div><dt>Started</dt><dd class="num">5 Oct 2026</dd></div>
+            <div><dt>Agreed value</dt><dd class="num">₹14,00,000<span class="small" style="display: block">Admins and Managers only. Members never see values.</span></dd></div>
+            <div>
+              <dt>Contacts</dt>
+              <dd>Vikram Nair, Founder <span class="chip mute">Primary</span><span class="small" style="display: block; margin-top: 6px">Sana Kapoor, Marketing lead</span></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="people">
+          <div class="panel-head"><h2 class="h2" id="people">People</h2><span class="code">6</span></div>
+          <ul style="list-style: none; margin: 0; padding: 0">
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><span class="avatar" aria-hidden="true">AI</span><span>Ananya Iyer<span class="small" style="display: block">Creative</span></span></li>
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><span class="avatar" aria-hidden="true">NV</span><span>Nikhil Verma<span class="small" style="display: block">Development</span></span></li>
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><span class="avatar" aria-hidden="true">TM</span><span>Tara Menon<span class="small" style="display: block">Creative, Marketing</span></span></li>
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><span class="avatar" aria-hidden="true">RD</span><span>Rohan Das<span class="small" style="display: block">Creative</span></span></li>
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line)"><span class="avatar" aria-hidden="true">FK</span><span>Farah Khan<span class="small" style="display: block">Marketing</span></span></li>
+            <li style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><span class="avatar" aria-hidden="true">ZF</span><span>Zoya Fernandes<span class="small" style="display: block">Creative · this project only</span></span><span class="chip mute" style="margin-left: auto">Freelance</span></li>
+          </ul>
+          <p class="small" style="margin-top: 12px">Members see this project because they are on it.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="files">
+          <div class="panel-head"><h2 class="h2" id="files">Working files</h2><button type="button" class="btn sm quiet">Add link</button></div>
+          <table class="tbl" aria-label="Working file links">
+            <tbody>
+              <tr><td><a id="file-aranya-identity" href="#file-aranya-identity"><b>Aranya identity</b></a><span class="sub">Figma · Branding</span></td></tr>
+              <tr><td><a id="file-aranya-strategy" href="#file-aranya-strategy"><b>Aranya strategy</b></a><span class="sub">Google Drive · Branding Strategy</span></td></tr>
+              <tr><td><a id="file-aranya-website" href="#file-aranya-website"><b>Aranya website</b></a><span class="sub">Figma · Website</span></td></tr>
+              <tr><td><a id="file-aranya-social" href="#file-aranya-social"><b>Aranya social December</b></a><span class="sub">Google Drive · Social Media</span></td></tr>
+            </tbody>
+          </table>
+          <p class="small" style="margin-top: 12px">Links only. The files stay in Figma and Google Drive; the Desk stores no files yet.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="activity">
+          <div class="panel-head"><h2 class="h2" id="activity">Recent activity</h2><span class="small">Audit log</span></div>
+          <table class="tbl" aria-label="Recent activity on this project">
+            <tbody>
+              <tr><td class="code" style="white-space: nowrap">09:42</td><td>Meera Pillai moved <b>Website</b> from Wireframes to stage Design</td></tr>
+              <tr><td class="code" style="white-space: nowrap">Fri 4 Dec</td><td>Meera Pillai recorded <b>Brand strategy deck</b> as <span class="chip gold">Approved</span><span class="sub">Branding Strategy</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">Fri 4 Dec</td><td>Ananya Iyer set <b>Logo options</b> to With client<span class="sub">Branding · Revision round 1 of 2</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="panel" aria-labelledby="notes">
+          <div class="panel-head"><h2 class="h2" id="notes">Notes</h2><button type="button" class="btn sm quiet">Add note</button></div>
+          <div class="note">
+            <b>Meera Pillai</b> <span class="small">· today 09:50</span>
+            <p>Brand guidelines slipped past 5 Dec. Ananya finishes the type and colour pages by 8 Dec, and Zoya's pattern illustrations follow on 10 Dec.</p>
+          </div>
+          <div class="note">
+            <b>Meera Pillai</b> <span class="small">· Fri 4 Dec</span>
+            <p>Vikram wants to choose the logo before the 9 Dec sign-off so the home page design can use it. Sana is collecting her team's comments for him.</p>
+          </div>
+          <p class="small" style="margin-top: 4px">Internal. The client never sees these.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":3380}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

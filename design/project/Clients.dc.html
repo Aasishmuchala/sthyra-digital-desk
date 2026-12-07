@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clients</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 2100px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html" aria-current="page">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · 13 clients</p>
+        <h1 class="h1">Clients</h1>
+        <p class="lead">Every organisation we work for or are courting. Client status is worked out from each Client's Projects, never typed.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn solid">New client</button>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>07</b><span>Active</span></div>
+      <div class="count"><b>04</b><span>Prospect</span></div>
+      <div class="count"><b>02</b><span>Past</span></div>
+      <div class="count"><b>04</b><span>Open enquiries</span></div>
+    </div>
+
+    <div class="split" style="margin-top: 28px">
+      <div class="field">
+        <span class="lbl" id="status-label">Client status</span>
+        <div class="row" role="group" aria-labelledby="status-label" style="gap: 8px">
+          <button type="button" class="btn sm" aria-pressed="true">All · 13</button>
+          <button type="button" class="btn sm" aria-pressed="false">Active · 7</button>
+          <button type="button" class="btn sm" aria-pressed="false">Prospect · 4</button>
+          <button type="button" class="btn sm" aria-pressed="false">Past · 2</button>
+        </div>
+      </div>
+      <div class="row" style="align-items: flex-end">
+        <div class="field" style="width: 200px">
+          <label for="manager">Manager</label>
+          <select id="manager">
+            <option>All managers</option>
+            <option>Meera Pillai</option>
+            <option>Kabir Sethi</option>
+            <option>Ishaan Rao</option>
+          </select>
+        </div>
+        <div class="field" style="width: 280px">
+          <label for="find">Search clients</label>
+          <input id="find" type="search" placeholder="Name, Contact or city">
+        </div>
+      </div>
+    </div>
+
+    <section class="panel" style="margin-top: 24px" aria-labelledby="list">
+      <div class="panel-head">
+        <h2 class="h2" id="list">All clients</h2>
+        <p class="small">Active first, then Prospect, then Past.</p>
+      </div>
+      <div class="scroll">
+        <table class="tbl" style="min-width: 1120px">
+          <thead>
+            <tr><th scope="col">Client</th><th scope="col">Primary Contact</th><th scope="col">Projects and open enquiries</th><th scope="col">Manager</th><th scope="col">Last change</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="colgroup" colspan="5" style="padding-top: 22px; color: var(--ink2)">Active · 7 · a Project is under way</th></tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Northlight Clinics</b></a><span class="sub">Healthcare · Bengaluru</span></td>
+              <td>Dr. Shalini Kamath<span class="sub">Director</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-009</span> Northlight website</a> <span class="chip risk">Delayed 4 days</span>
+                <span class="sub">Website · stage QA · launch was 3 Dec</span>
+                <span class="sub">Also <span class="code">SD-26-004</span> Northlight brand refresh, completed 28 Aug</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Home page design set to With client<span class="sub">1 Dec · Meera Pillai · round 2 of 2</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Aranya Living</b></a><span class="sub">Home furnishings · Bengaluru</span></td>
+              <td>Vikram Nair<span class="sub">Founder</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-011</span> Brand and launch</a> <span class="chip risk">Delayed 2 days</span>
+                <span class="sub">Brand guidelines was due 5 Dec</span>
+                <span class="sub">4 Workstreams · one a Retainer</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Website moved to stage Design<span class="sub">Today 09:42 · Meera Pillai</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Meridian Cowork</b></a><span class="sub">Co-working · Hyderabad</span></td>
+              <td>Priya Deshmukh<span class="sub">Marketing manager</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-012</span> Meridian monthly marketing</a>
+                <span class="sub">2 Retainers · Social Media, Performance Marketing</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Static posts, set 1 now With client<span class="sub">6 Dec · Kabir Sethi</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Indus Freight</b></a><span class="sub">Logistics · Mumbai</span></td>
+              <td>Rajat Oberoi<span class="sub">CFO</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-013</span> Indus investor site</a>
+                <span class="sub">Website · stage Development · on time</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Project started<span class="sub">2 Nov · Kabir Sethi</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Kokum Kitchens</b></a><span class="sub">Restaurants · Pune</span></td>
+              <td>Naina Shetty<span class="sub">Co-founder</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-014</span> Kokum rebrand</a>
+                <span class="sub">Branding · stage Guidelines</span>
+                <span class="sub">Brand Experience · stage Concepts</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Packaging concepts set to With client<span class="sub">Today 09:10 · Kabir Sethi</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Tessera Tiles</b></a><span class="sub">Building materials · Ahmedabad</span></td>
+              <td>Harish Agarwal<span class="sub">Marketing head</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-015</span> Festive campaign</a> <span class="chip">Blocked</span>
+                <span class="sub">Campaigns · stage Production</span>
+                <span class="sub">Waiting for product photographs since 2 Dec</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Campaigns marked Blocked<span class="sub">Wed 2 Dec · Meera Pillai</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Lumen Opticals</b></a><span class="sub">Retail · Chennai</span></td>
+              <td>Joseph Mathew<span class="sub">Owner</span></td>
+              <td>
+                <a href="Project.dc.html"><span class="code">SD-26-010</span> Lumen store experience</a> <span class="chip mute">Paused</span>
+                <span class="sub">Since 12 Nov · their store fit-out moved to February</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Lumen store experience set to Paused<span class="sub">12 Nov · Kabir Sethi</span></td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr><th scope="colgroup" colspan="5" style="padding-top: 32px; color: var(--ink2)">Prospect · 4 · no Project yet</th></tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Halcyon Hotels</b></a><span class="sub">Hospitality · Kochi</span></td>
+              <td>Anjali Menon<span class="sub">General manager</span></td>
+              <td>
+                <a href="Enquiries.dc.html">New website and identity</a> <span class="chip solid">New</span>
+                <span class="sub num">₹9,00,000 · Website, Branding</span>
+                <span class="sub">Referral from Aranya Living</span>
+              </td>
+              <td>Ishaan Rao</td>
+              <td>Enquiry added<span class="sub">Sat 5 Dec · Ishaan Rao</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Banyan Schools</b></a><span class="sub">Education · Chennai</span></td>
+              <td>Suresh Raman<span class="sub">Trustee</span></td>
+              <td>
+                <a href="Enquiries.dc.html">Positioning and website</a> <span class="chip">Discovery</span>
+                <span class="sub num">₹6,50,000 · Branding Strategy, Website</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Discovery call set<span class="sub">For 9 Dec · Meera Pillai</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Loom &amp; Leaf</b></a><span class="sub">Apparel · Jaipur</span></td>
+              <td>Ira Singhania<span class="sub">Founder</span></td>
+              <td>
+                <a href="Enquiries.dc.html">Monthly social media</a> <span class="chip">Proposal sent</span>
+                <span class="sub num">₹1,20,000 a month · Social Media</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Moved to Proposal sent<span class="sub">1 Dec · Kabir Sethi</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Saffron Finance</b></a><span class="sub">Financial services · Mumbai</span></td>
+              <td>Karan Mehta<span class="sub">Growth head</span></td>
+              <td>
+                <a href="Enquiries.dc.html">Lead generation ads</a> <span class="chip">Proposal sent</span>
+                <span class="sub num">₹2,00,000 a month · Performance Marketing</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Moved to Proposal sent<span class="sub">3 Dec · Meera Pillai</span></td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr><th scope="colgroup" colspan="5" style="padding-top: 32px; color: var(--ink2)">Past · 2 · every Project finished</th></tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Vayu Air Purifiers</b></a><span class="sub">Consumer appliances · Delhi</span></td>
+              <td>Rhea Bansal<span class="sub">Brand manager</span></td>
+              <td style="color: var(--ink3)">
+                <a href="Project.dc.html"><span class="code" style="color: var(--ink3)">SD-26-006</span> Vayu launch film</a> <span class="chip mute">Completed</span>
+                <span class="sub">Campaigns · completed 16 Oct</span>
+              </td>
+              <td>Meera Pillai</td>
+              <td>Vayu launch film set to Completed<span class="sub">16 Oct · Meera Pillai</span></td>
+            </tr>
+            <tr>
+              <td><a href="Client.dc.html"><b>Cinder Coffee</b></a><span class="sub">Cafés · Bengaluru</span></td>
+              <td>Dhruv Hegde<span class="sub">Owner</span></td>
+              <td style="color: var(--ink3)">
+                <a href="Project.dc.html"><span class="code" style="color: var(--ink3)">SD-26-008</span> Cinder packaging</a> <span class="chip mute">Cancelled</span>
+                <span class="sub">Branding · cancelled 3 Nov</span>
+              </td>
+              <td>Kabir Sethi</td>
+              <td>Cinder packaging set to Cancelled<span class="sub">3 Nov · Kabir Sethi</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="small" style="margin-top: 20px">Nothing is deleted, only archived. Archived clients are hidden from this list. <a href="#archived">Show archived</a>. Members do not see values.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

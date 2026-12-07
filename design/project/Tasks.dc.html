@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tasks</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 3440px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html" aria-current="page">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · Monday 7 Dec 2026</p>
+        <h1 class="h1">Tasks</h1>
+        <p class="lead">Every task assigned across the team, laid out by state, so late and waiting work is easy to see.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn solid">New task</button>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>55</b><span>Open tasks</span></div>
+      <div class="count risk"><b>03</b><span>Overdue</span></div>
+      <div class="count"><b>03</b><span>Due today</span></div>
+      <div class="count"><b>03</b><span>In review</span></div>
+    </div>
+
+    <form aria-label="Filter tasks" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 28px; margin-top: 28px">
+      <div class="field">
+        <span class="lbl" id="f-show">Show</span>
+        <div class="row" role="group" aria-labelledby="f-show" style="gap: 6px">
+          <button type="button" class="btn sm quiet" aria-pressed="false">My tasks</button>
+          <button type="button" class="btn sm" aria-pressed="true">Everyone</button>
+        </div>
+      </div>
+      <div class="field" style="width: 230px">
+        <label for="f-project">Project</label>
+        <select id="f-project" style="min-height: 36px; padding: 6px 10px; font-size: 14px">
+          <option selected>All projects</option>
+          <option>SD-26-009 · Northlight website</option>
+          <option>SD-26-011 · Brand and launch</option>
+          <option>SD-26-012 · Meridian monthly marketing</option>
+          <option>SD-26-013 · Indus investor site</option>
+          <option>SD-26-014 · Kokum rebrand</option>
+          <option>SD-26-015 · Festive campaign</option>
+        </select>
+      </div>
+      <div class="field" style="width: 170px">
+        <label for="f-person">Person</label>
+        <select id="f-person" style="min-height: 36px; padding: 6px 10px; font-size: 14px">
+          <option selected>Anyone</option>
+          <option>Ishaan Rao</option>
+          <option>Meera Pillai</option>
+          <option>Kabir Sethi</option>
+          <option>Ananya Iyer</option>
+          <option>Nikhil Verma</option>
+          <option>Tara Menon</option>
+          <option>Rohan Das</option>
+          <option>Dev Malhotra</option>
+          <option>Farah Khan</option>
+          <option>Zoya Fernandes</option>
+        </select>
+      </div>
+      <div class="field" style="width: 140px">
+        <label for="f-priority">Priority</label>
+        <select id="f-priority" style="min-height: 36px; padding: 6px 10px; font-size: 14px">
+          <option selected>Any</option>
+          <option>Urgent</option>
+          <option>High</option>
+          <option>Normal</option>
+          <option>Low</option>
+        </select>
+      </div>
+      <div class="field">
+        <span class="lbl" id="f-due">Due</span>
+        <div class="row" role="group" aria-labelledby="f-due" style="gap: 6px">
+          <button type="button" class="btn sm quiet" aria-pressed="false">Overdue</button>
+          <button type="button" class="btn sm quiet" aria-pressed="false">Today</button>
+          <button type="button" class="btn sm" aria-pressed="true">Due by 14 Dec</button>
+          <button type="button" class="btn sm quiet" aria-pressed="false">All</button>
+        </div>
+      </div>
+      <div class="field" style="margin-left: auto">
+        <span class="lbl" id="f-view">View</span>
+        <div class="row" role="group" aria-labelledby="f-view" style="gap: 6px">
+          <button type="button" class="btn sm" aria-pressed="true">Board</button>
+          <button type="button" class="btn sm quiet" aria-pressed="false">List</button>
+        </div>
+      </div>
+    </form>
+    <p class="small" style="margin-top: 14px; max-width: 90ch">Members see only tasks on their own projects. Assigning a task sends that person an email and an in-app notice. Each morning everyone gets a digest of what is due and overdue.</p>
+
+    <section aria-labelledby="board-h" style="margin-top: 32px">
+      <div class="split" style="align-items: baseline; padding-bottom: 4px">
+        <h2 class="sr" id="board-h">Board</h2>
+        <p class="small">Showing 22 tasks: everything due by 14 Dec, and what was done in the last 7 days. Drag a card to change its state.</p>
+      </div>
+      <div class="board" style="margin-top: 12px">
+
+        <section class="lane" aria-labelledby="lane-todo">
+          <div class="lane-head"><h3 class="h3" id="lane-todo">To do</h3><span class="code">7</span></div>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Write captions for week 2</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Social Media</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">TM</span><span style="font-size: 13px">Tara Menon</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due today</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Cross-browser check on Safari and Firefox</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-009</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span><span style="font-size: 13px">Nikhil Verma</span><span class="chip" style="margin-left: auto">High</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 8 Dec</span><span class="chip" style="margin-left: auto">Blocked by 1</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Community replies, week 1</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Social Media</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">FK</span><span style="font-size: 13px">Farah Khan</span><span class="chip mute" style="margin-left: auto">Low</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 8 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Approve the extra-charge note for the menu system</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-014</span> · Branding</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">IR</span><span style="font-size: 13px">Ishaan Rao</span><span class="chip" style="margin-left: auto">High</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 9 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Schedule week 2 posts</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Social Media</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">FK</span><span style="font-size: 13px">Farah Khan</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 9 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Home page design, first pass</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">AI</span><span style="font-size: 13px">Ananya Iyer</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 11 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Icon set for the website</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">ZF</span><span style="font-size: 13px">Zoya Fernandes</span><span class="chip mute" style="margin-left: auto">Low</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 14 Dec</span></div>
+          </article>
+        </section>
+
+        <section class="lane" aria-labelledby="lane-doing">
+          <div class="lane-head"><h3 class="h3" id="lane-doing">In progress</h3><span class="code">8</span></div>
+
+          <article class="card" aria-current="true" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" aria-expanded="true" aria-controls="task-detail" style="font-size: 14px">Fix form validation on the enquiry page</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-009</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span><span style="font-size: 13px">Nikhil Verma</span><span class="chip" style="margin-left: auto">High</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px"><span class="late">4 Dec · 3 days late</span><span class="chip mute" style="margin-left: auto">2 of 4<span class="sr"> subtasks done</span></span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Chase product photographs</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-015</span> · Campaigns</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">MP</span><span style="font-size: 13px">Meera Pillai</span><span class="chip solid" style="margin-left: auto">Urgent</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px"><span class="late">5 Dec · 2 days late</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Export logo files for review</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Branding</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">AI</span><span style="font-size: 13px">Ananya Iyer</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px"><span class="late">6 Dec · 1 day late</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Set up December ad sets</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Performance Marketing</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">DM</span><span style="font-size: 13px">Dev Malhotra</span><span class="chip" style="margin-left: auto">High</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due today</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Storyboard for reel 04</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Social Media</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">RD</span><span style="font-size: 13px">Rohan Das</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due today</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Finish the type and colour pages</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Branding</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">AI</span><span style="font-size: 13px">Ananya Iyer</span><span class="chip" style="margin-left: auto">High</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 8 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Illustrations for the brand pattern</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Branding</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">ZF</span><span style="font-size: 13px">Zoya Fernandes</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 10 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Build the investor relations pages</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-013</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span><span style="font-size: 13px">Nikhil Verma</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <div class="row" style="margin-top: 8px; font-size: 13px; color: var(--ink2)"><span>Due 12 Dec</span></div>
+          </article>
+        </section>
+
+        <section class="lane" aria-labelledby="lane-review">
+          <div class="lane-head"><h3 class="h3" id="lane-review">In review</h3><span class="code">3</span></div>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Reel 03 edit</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Social Media</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">RD</span><span style="font-size: 13px">Rohan Das</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <p class="card-meta" style="margin-top: 6px">Reviewer: Meera Pillai</p>
+            <div class="row" style="margin-top: 6px; font-size: 13px; color: var(--ink2)"><span>Due 8 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Landing page copy</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Performance Marketing</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">TM</span><span style="font-size: 13px">Tara Menon</span><span class="chip mute" style="margin-left: auto">Normal</span></div>
+            <p class="card-meta" style="margin-top: 6px">Reviewer: Kabir Sethi</p>
+            <div class="row" style="margin-top: 6px; font-size: 13px; color: var(--ink2)"><span>Due 8 Dec</span></div>
+          </article>
+
+          <article class="card" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open" style="font-size: 14px">Guidelines draft</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-014</span> · Branding</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">AI</span><span style="font-size: 13px">Ananya Iyer</span><span class="chip" style="margin-left: auto">High</span></div>
+            <p class="card-meta" style="margin-top: 6px">Reviewer: Kabir Sethi</p>
+            <div class="row" style="margin-top: 6px; font-size: 13px; color: var(--ink2)"><span>Due 9 Dec</span></div>
+          </article>
+        </section>
+
+        <section class="lane" aria-labelledby="lane-done">
+          <div class="lane-head"><h3 class="h3" id="lane-done">Done</h3><span class="code">4</span></div>
+
+          <article class="card done" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open card-title" style="font-size: 14px">Brand strategy deck, final export</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Branding Strategy</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">TM</span><span style="font-size: 13px">Tara Menon</span><span class="small" style="margin-left: auto">Done Fri 4 Dec</span></div>
+          </article>
+
+          <article class="card done" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open card-title" style="font-size: 14px">Wireframes for the Aranya website</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-011</span> · Website</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">AI</span><span style="font-size: 13px">Ananya Iyer</span><span class="small" style="margin-left: auto">Done Thu 3 Dec</span></div>
+          </article>
+
+          <article class="card done" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open card-title" style="font-size: 14px">November performance report</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-012</span> · Performance Marketing</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">DM</span><span style="font-size: 13px">Dev Malhotra</span><span class="small" style="margin-left: auto">Done Wed 2 Dec</span></div>
+          </article>
+
+          <article class="card done" style="padding: 12px 14px; margin-top: 8px">
+            <button type="button" class="card-open card-title" style="font-size: 14px">Film script, final</button>
+            <p class="card-meta" style="margin-top: 4px"><span class="code">SD-26-015</span> · Campaigns</p>
+            <div class="row" style="margin-top: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">TM</span><span style="font-size: 13px">Tara Menon</span><span class="small" style="margin-left: auto">Done Wed 2 Dec</span></div>
+          </article>
+          <p class="small" style="margin: 12px 4px 0">Done in the last 7 days. Older ones show under the All filter.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="panel" id="task-detail" aria-labelledby="td-title" style="margin-top: 36px">
+      <div class="panel-head" style="align-items: flex-end">
+        <div>
+          <p class="eyebrow">Open task · <span class="code">SD-26-009</span> · Website</p>
+          <h2 class="h2" id="td-title" style="margin-top: 8px">Fix form validation on the enquiry page</h2>
+          <div class="row" style="margin-top: 12px; gap: 10px 14px">
+            <span class="chip">High</span>
+            <span class="late" style="font-size: 14px; font-weight: 600">3 days late</span>
+          </div>
+        </div>
+        <div class="row" style="align-items: flex-end">
+          <div class="field" style="width: 190px">
+            <label for="td-state">State</label>
+            <select id="td-state" style="min-height: 36px; padding: 6px 10px; font-size: 14px">
+              <option>To do</option>
+              <option selected>In progress</option>
+              <option>In review</option>
+              <option>Done</option>
+            </select>
+          </div>
+          <button type="button" class="btn sm quiet">Close</button>
+        </div>
+      </div>
+      <p class="small" style="margin-top: 10px">The assignee changes the state. A Manager or an Admin can too.</p>
+
+      <dl class="facts">
+        <div><dt>Project</dt><dd><a href="Project.dc.html">Northlight website</a> · <span class="code">SD-26-009</span></dd></div>
+        <div><dt>Workstream</dt><dd>Website · Stage QA</dd></div>
+        <div><dt>Deliverable</dt><dd>Website build</dd></div>
+        <div><dt>Assignee</dt><dd style="display: flex; align-items: center; gap: 8px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span>Nikhil Verma</dd></div>
+        <div><dt>Created</dt><dd>30 Nov by Meera Pillai</dd></div>
+        <div><dt>Due</dt><dd><span class="late">4 Dec · 3 days late</span></dd></div>
+        <div><dt>Estimated effort</dt><dd>4 hours<span class="small" style="display: block; margin-top: 2px">Optional. There is no time tracking.</span></dd></div>
+      </dl>
+
+      <div class="cols">
+        <div class="main-col">
+
+          <section aria-labelledby="td-subs">
+            <div class="panel-head">
+              <h3 class="h3" id="td-subs">Subtasks</h3>
+              <span class="small">2 of 4 done · one level only</span>
+            </div>
+            <span class="meter" aria-hidden="true"><span style="width: 50%"></span></span>
+            <div style="margin-top: 6px">
+              <label style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink3)"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: var(--accent)"><span style="text-decoration: line-through">Phone number accepts 10 digits only</span></label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink3)"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: var(--accent)"><span style="text-decoration: line-through">Show each error next to its field</span></label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: var(--accent)"><span>Check the email format</span></label>
+              <label style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: var(--accent)"><span>Test on mobile Safari</span></label>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px">
+              <div class="field" style="flex: 1 1 260px">
+                <label for="td-newsub">New subtask</label>
+                <input id="td-newsub" type="text" placeholder="What else needs doing" style="min-height: 36px; padding: 6px 10px; font-size: 14px">
+              </div>
+              <button type="button" class="btn sm">Add subtask</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="td-links" style="margin-top: 36px">
+            <div class="panel-head">
+              <h3 class="h3" id="td-links">Blocking</h3>
+              <span class="small">Blocking does not move any dates. Change them by hand if needed.</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; margin-top: 14px">
+              <div>
+                <p class="lbl" style="margin: 0">Blocks</p>
+                <table class="tbl" aria-label="Tasks this task blocks">
+                  <tbody>
+                    <tr><td><b>Cross-browser check on Safari and Firefox</b><span class="sub">Nikhil Verma · due 8 Dec · To do</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <p class="lbl" style="margin: 0">Blocked by</p>
+                <div class="row" style="margin-top: 14px">
+                  <span class="small">Nothing blocks this task.</span>
+                  <button type="button" class="btn sm quiet">Add</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="td-comments" style="margin-top: 36px">
+            <div class="panel-head">
+              <h3 class="h3" id="td-comments">Comments</h3>
+              <span class="small">Only Sthyra Digital's people see these</span>
+            </div>
+            <div class="note">
+              <div class="row" style="gap: 10px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">MP</span><b style="font-size: 14px">Meera Pillai</b><span class="code">Fri 16:10</span></div>
+              <p>Northlight's front desk says the form rejects landline numbers. Please allow them.</p>
+            </div>
+            <div class="note">
+              <div class="row" style="gap: 10px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span><b style="font-size: 14px">Nikhil Verma</b><span class="code">Fri 17:25</span></div>
+              <p>Understood. Landlines with an STD code will pass. Fix goes to staging on Monday.</p>
+            </div>
+            <div class="note">
+              <div class="row" style="gap: 10px"><span class="avatar" aria-hidden="true" style="width: 24px; height: 24px; font-size: 10px">NV</span><b style="font-size: 14px">Nikhil Verma</b><span class="code">Today 09:05</span></div>
+              <p>On staging now. Two subtasks left.</p>
+            </div>
+            <div class="field" style="margin-top: 18px">
+              <label for="td-comment">Your comment</label>
+              <textarea id="td-comment" placeholder="Write to the team on this task"></textarea>
+            </div>
+            <div class="row" style="justify-content: flex-end; margin-top: 12px">
+              <button type="button" class="btn solid sm">Comment</button>
+            </div>
+          </section>
+        </div>
+
+        <aside aria-labelledby="td-activity" style="flex: 1 1 240px; max-width: 320px">
+          <div class="panel-head">
+            <h3 class="h3" id="td-activity">Activity</h3>
+            <span class="small">From the audit log</span>
+          </div>
+          <table class="tbl" aria-label="Activity on this task">
+            <tbody>
+              <tr><td class="code" style="white-space: nowrap">4 Dec</td><td><span class="late">Due date passed</span></td></tr>
+              <tr><td class="code" style="white-space: nowrap">1 Dec</td><td>Nikhil Verma moved it to <b>In progress</b></td></tr>
+              <tr><td class="code" style="white-space: nowrap">30 Nov</td><td>Meera Pillai created it</td></tr>
+            </tbody>
+          </table>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":3440}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

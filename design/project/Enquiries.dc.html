@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enquiries</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 2140px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html" aria-current="page">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · Monday 7 Dec 2026</p>
+        <h1 class="h1">Enquiries</h1>
+        <p class="lead">Requests for work that are not yet agreed. Each one ends as Won, which creates its project, or as Lost.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn solid">New enquiry</button>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>04</b><span>Open enquiries</span></div>
+      <div class="count"><b class="num">₹15,50,000</b><span>Open expected value · one-time</span></div>
+      <div class="count"><b class="num">₹3,20,000</b><span>Open expected value · a month</span></div>
+      <div class="count"><b>02</b><span>Won since October</span></div>
+      <div class="count"><b>02</b><span>Lost since October</span></div>
+    </div>
+    <p class="small" style="margin-top: 14px">Members do not see enquiries or values.</p>
+
+    <div class="split" style="margin-top: 36px">
+      <h2 class="h2" id="board">By stage</h2>
+      <p class="small">Won and Lost show enquiries closed since 1 Oct.</p>
+    </div>
+
+    <div class="board" aria-labelledby="board" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+      <section class="lane" aria-label="New, 1 enquiry">
+        <div class="lane-head"><b>New</b><span class="code">1</span></div>
+        <div class="card">
+          <a class="small" href="Client.dc.html">Halcyon Hotels</a>
+          <button type="button" class="card-open" style="margin-top: 4px">New website and identity</button>
+          <p class="card-meta">Website, Branding</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹9,00,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">IR</span><span class="small">Ishaan Rao</span></span>
+          </div>
+          <p class="card-meta">Added Sat 5 Dec · referral from Aranya Living</p>
+        </div>
+      </section>
+
+      <section class="lane" aria-label="Discovery, 1 enquiry">
+        <div class="lane-head"><b>Discovery</b><span class="code">1</span></div>
+        <div class="card" aria-current="true">
+          <a class="small" href="Client.dc.html">Banyan Schools</a>
+          <button type="button" class="card-open" style="margin-top: 4px" aria-controls="detail">Positioning and website</button>
+          <p class="card-meta">Branding Strategy, Website</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹6,50,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">MP</span><span class="small">Meera Pillai</span></span>
+          </div>
+          <p class="card-meta">Discovery call on 9 Dec</p>
+        </div>
+      </section>
+
+      <section class="lane" aria-label="Proposal sent, 2 enquiries">
+        <div class="lane-head"><b>Proposal sent</b><span class="code">2</span></div>
+        <div class="card">
+          <a class="small" href="Client.dc.html">Loom &amp; Leaf</a>
+          <button type="button" class="card-open" style="margin-top: 4px">Monthly social media</button>
+          <p class="card-meta">Social Media</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹1,20,000 a month</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">KS</span><span class="small">Kabir Sethi</span></span>
+          </div>
+          <p class="card-meta">Proposal sent 1 Dec</p>
+        </div>
+        <div class="card">
+          <a class="small" href="Client.dc.html">Saffron Finance</a>
+          <button type="button" class="card-open" style="margin-top: 4px">Lead generation ads</button>
+          <p class="card-meta">Performance Marketing</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹2,00,000 a month</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">MP</span><span class="small">Meera Pillai</span></span>
+          </div>
+          <p class="card-meta">Proposal sent 3 Dec</p>
+        </div>
+      </section>
+
+      <section class="lane" aria-label="Won, 2 enquiries since October">
+        <div class="lane-head"><b>Won</b><span class="code">2</span></div>
+        <div class="card">
+          <a class="small" href="Client.dc.html">Tessera Tiles</a>
+          <button type="button" class="card-open" style="margin-top: 4px">Festive campaign</button>
+          <p class="card-meta">Campaigns</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹4,50,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">MP</span><span class="small">Meera Pillai</span></span>
+          </div>
+          <div class="row"><span class="chip gold">Won 28 Nov</span></div>
+          <p class="card-meta">Became <a href="Project.dc.html"><span class="code">SD-26-015</span> Festive campaign</a></p>
+        </div>
+        <div class="card">
+          <a class="small" href="Client.dc.html">Indus Freight</a>
+          <button type="button" class="card-open" style="margin-top: 4px">Investor site</button>
+          <p class="card-meta">Website</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num">₹5,50,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">KS</span><span class="small">Kabir Sethi</span></span>
+          </div>
+          <div class="row"><span class="chip gold">Won 30 Oct</span></div>
+          <p class="card-meta">Became <a href="Project.dc.html"><span class="code">SD-26-013</span> Indus investor site</a></p>
+        </div>
+      </section>
+
+      <section class="lane" aria-label="Lost, 2 enquiries since October">
+        <div class="lane-head"><b>Lost</b><span class="code">2</span></div>
+        <div class="card" style="background: transparent">
+          <a class="small" href="Client.dc.html">Northlight Clinics</a>
+          <button type="button" class="card-open" style="margin-top: 4px; color: var(--ink2); font-weight: 600">Patient app design</button>
+          <p class="card-meta">Brand Experience</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num small">₹8,00,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">MP</span><span class="small">Meera Pillai</span></span>
+          </div>
+          <div class="row"><span class="chip mute">Lost 20 Nov</span></div>
+          <p class="card-meta">Reason: budget moved to next year.</p>
+        </div>
+        <div class="card" style="background: transparent">
+          <a class="small" href="Client.dc.html">Vayu Air Purifiers</a>
+          <button type="button" class="card-open" style="margin-top: 4px; color: var(--ink2); font-weight: 600">Diwali campaign</button>
+          <p class="card-meta">Campaigns</p>
+          <div class="row" style="justify-content: space-between">
+            <span class="num small">₹5,00,000</span>
+            <span class="row" style="margin-top: 0; gap: 8px"><span class="avatar" aria-hidden="true">KS</span><span class="small">Kabir Sethi</span></span>
+          </div>
+          <div class="row"><span class="chip mute">Lost 9 Oct</span></div>
+          <p class="card-meta">Reason: they ran it in-house.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="detail" style="margin-top: 36px" aria-labelledby="detail-title">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Enquiry · <a href="Client.dc.html">Banyan Schools</a></p>
+          <h2 class="h2" id="detail-title" style="margin-top: 8px">Positioning and website</h2>
+        </div>
+        <div class="row">
+          <span class="chip">Discovery</span>
+          <button type="button" class="btn sm quiet">Edit</button>
+          <button type="button" class="btn sm">Move to Proposal sent</button>
+        </div>
+      </div>
+
+      <dl class="facts">
+        <div><dt>Client</dt><dd><a href="Client.dc.html">Banyan Schools</a></dd></div>
+        <div><dt>Contact</dt><dd>Suresh Raman · Trustee</dd></div>
+        <div><dt>Categories</dt><dd>Branding Strategy, Website</dd></div>
+        <div><dt>Expected value</dt><dd class="num">₹6,50,000</dd></div>
+        <div><dt>Owner</dt><dd>Meera Pillai</dd></div>
+        <div><dt>Stage</dt><dd>Discovery</dd></div>
+        <div><dt>Added</dt><dd>24 Nov</dd></div>
+        <div><dt>Next step</dt><dd>Discovery call on 9 Dec</dd></div>
+      </dl>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px 40px; margin-top: 32px; padding-top: 8px; border-top: 1px solid var(--line)">
+        <section aria-labelledby="notes">
+          <h3 class="h3" id="notes" style="margin-top: 18px">Discovery notes</h3>
+          <div class="note">
+            <b>Meera Pillai</b> <span class="small">· 26 Nov</span>
+            <p>Suresh says parents find it hard to tell Banyan apart from the newer schools nearby. The trust wants one clear reason to choose Banyan before the next admissions round.</p>
+          </div>
+          <div class="note">
+            <b>Meera Pillai</b> <span class="small">· 2 Dec</span>
+            <p>The current website is old, hard to update and poor on phones. Admission forms go out as PDFs by email.</p>
+          </div>
+          <div class="note">
+            <b>Ishaan Rao</b> <span class="small">· 4 Dec</span>
+            <p>On the call, ask who signs off for the trust, and whether the positioning must be agreed before website work starts.</p>
+          </div>
+          <div class="field" style="margin-top: 8px">
+            <label for="add-note">Add a note</label>
+            <textarea id="add-note" placeholder="What you learned, in a line or two"></textarea>
+          </div>
+          <div class="row" style="margin-top: 12px"><button type="button" class="btn sm">Add note</button></div>
+        </section>
+
+        <section aria-labelledby="close">
+          <h3 class="h3" id="close" style="margin-top: 18px">Close this enquiry</h3>
+          <div class="note">
+            <button type="button" class="btn">Mark as Won</button>
+            <p>Creates the project at Onboarding with one workstream per category, Branding Strategy and Website, each started from its template. The Expected value of ₹6,50,000 becomes the Agreed value.</p>
+          </div>
+          <div class="note">
+            <button type="button" class="btn quiet">Mark as Lost</button>
+            <p>Asks for a reason. The enquiry stays on Banyan Schools' record with that reason.</p>
+          </div>
+          <p class="small" style="margin-top: 8px">Only Admins and Managers can close an enquiry.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":2140}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.router/
+node_modules/
+.next/
+.env*
+!.env.example
+.data/
+.pg/
+.DS_Store

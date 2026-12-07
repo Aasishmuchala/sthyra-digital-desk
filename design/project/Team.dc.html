@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Team</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./desk.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..700&amp;family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@300..700&amp;family=Manrope:wght@200..700&amp;family=Space+Grotesk:wght@400..700&amp;display=swap">
+<style>
+body{margin:0;background:#0d0c16}
+a{color:#f4f2ff}a:hover{color:#f4f2ff}
+</style>
+</helmet>
+<div class="pg" data-theme="{{theme}}" style="min-height: 1920px">
+  <header class="bar">
+    <a class="mark" href="Main.dc.html" style="font-weight: 700; font-size: 12px; letter-spacing: 0.3em">STHYRA DIGITAL</a>
+    <span class="side">Desk</span>
+    <nav class="nav" aria-label="Main">
+      <a href="Main.dc.html">Dashboard</a>
+      <a href="Clients.dc.html">Clients</a>
+      <a href="Enquiries.dc.html">Enquiries</a>
+      <a href="Projects.dc.html">Projects</a>
+      <a href="Tasks.dc.html">Tasks</a>
+      <a href="Team.dc.html" aria-current="page">Team</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <div class="row" style="margin-left: auto">
+      <input type="search" aria-label="Search clients, projects and tasks" placeholder="Search" style="width: 160px; min-height: 36px; padding: 6px 12px; background: var(--well); border: 1px solid var(--line); border-radius: var(--btn-r); color: var(--ink); font-family: var(--sans); font-size: 13px">
+      <a class="chip" href="#notices">3 notices</a>
+      <span class="who" style="margin-left: 0">Ishaan Rao · Admin</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Sthyra Digital · Monday 7 Dec 2026</p>
+        <h1 class="h1">Team</h1>
+        <p class="lead">Who is here, what each person can see, and how much each one is carrying.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn solid">Invite person</button>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="count"><b>10</b><span>People</span></div>
+      <div class="count"><b>01</b><span>Admin</span></div>
+      <div class="count"><b>02</b><span>Managers</span></div>
+      <div class="count"><b>07</b><span>Members</span></div>
+      <div class="count"><b>01</b><span>Invite pending</span></div>
+    </div>
+
+    <section class="panel" style="margin-top: 36px" aria-labelledby="people">
+      <div class="panel-head">
+        <h2 class="h2" id="people">People</h2>
+        <p class="small">Admin and Managers first, then Members by open tasks.</p>
+      </div>
+      <div class="scroll">
+        <table class="tbl" style="min-width: 1120px">
+          <thead>
+            <tr><th scope="col">Person</th><th scope="col">Level</th><th scope="col">Departments</th><th scope="col">Projects</th><th scope="col" style="width: 220px">Open tasks</th><th scope="col">Due this week</th><th scope="col">Overdue</th><th scope="col"><span class="sr">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Ishaan Rao</b></td>
+              <td>Admin</td>
+              <td><span class="small">None</span></td>
+              <td>All projects</td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 8%"></span></span><span class="num" style="text-align: right">1</span></span></td>
+              <td class="num">1</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Ishaan Rao">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Meera Pillai</b></td>
+              <td>Manager</td>
+              <td>Marketing</td>
+              <td>Manages <span class="code">SD-26-009</span> · <span class="code">SD-26-011</span> · <span class="code">SD-26-015</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 42%"></span></span><span class="num" style="text-align: right">5</span></span></td>
+              <td class="num">3</td>
+              <td class="num"><span class="late">1</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Meera Pillai">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Kabir Sethi</b></td>
+              <td>Manager</td>
+              <td>Creative</td>
+              <td>Manages <span class="code">SD-26-012</span> · <span class="code">SD-26-013</span> · <span class="code">SD-26-014</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 33%"></span></span><span class="num" style="text-align: right">4</span></span></td>
+              <td class="num">2</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Kabir Sethi">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Ananya Iyer</b></td>
+              <td>Member</td>
+              <td>Creative</td>
+              <td><span class="code">SD-26-009</span> · <span class="code">SD-26-011</span> · <span class="code">SD-26-014</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 92%"></span></span><span class="num" style="text-align: right">11</span></span></td>
+              <td class="num">6</td>
+              <td class="num"><span class="late">1</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Ananya Iyer">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Nikhil Verma</b></td>
+              <td>Member</td>
+              <td>Development</td>
+              <td><span class="code">SD-26-009</span> · <span class="code">SD-26-011</span> · <span class="code">SD-26-013</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 75%"></span></span><span class="num" style="text-align: right">9</span></span></td>
+              <td class="num">5</td>
+              <td class="num"><span class="late">1</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Nikhil Verma">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Tara Menon</b></td>
+              <td>Member</td>
+              <td>Creative, Marketing</td>
+              <td><span class="code">SD-26-009</span> · <span class="code">SD-26-011</span> · <span class="code">SD-26-012</span> · <span class="code">SD-26-013</span> · <span class="code">SD-26-014</span> · <span class="code">SD-26-015</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 67%"></span></span><span class="num" style="text-align: right">8</span></span></td>
+              <td class="num">4</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Tara Menon">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Rohan Das</b></td>
+              <td>Member</td>
+              <td>Creative</td>
+              <td><span class="code">SD-26-011</span> · <span class="code">SD-26-014</span> · <span class="code">SD-26-015</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 50%"></span></span><span class="num" style="text-align: right">6</span></span></td>
+              <td class="num">3</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Rohan Das">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Dev Malhotra</b></td>
+              <td>Member</td>
+              <td>Marketing</td>
+              <td><span class="code">SD-26-012</span> · <span class="code">SD-26-015</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 42%"></span></span><span class="num" style="text-align: right">5</span></span></td>
+              <td class="num">3</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Dev Malhotra">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Farah Khan</b></td>
+              <td>Member</td>
+              <td>Marketing</td>
+              <td><span class="code">SD-26-011</span> · <span class="code">SD-26-012</span> · <span class="code">SD-26-015</span></td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 33%"></span></span><span class="num" style="text-align: right">4</span></span></td>
+              <td class="num">2</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Farah Khan">Edit</button></td>
+            </tr>
+            <tr>
+              <td><b>Zoya Fernandes</b> <span class="chip mute" style="margin-left: 6px">Freelance</span></td>
+              <td>Member</td>
+              <td>Creative</td>
+              <td><span class="code">SD-26-011</span> only</td>
+              <td><span style="display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center"><span class="bar-track"><span class="bar-fill" style="width: 17%"></span></span><span class="num" style="text-align: right">2</span></span></td>
+              <td class="num">1</td>
+              <td class="num"><span class="small">0</span></td>
+              <td style="text-align: right"><button type="button" class="btn sm quiet" aria-label="Edit Zoya Fernandes">Edit</button></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style="padding: 16px 16px 4px 0; border-top: 1px solid var(--line2)" colspan="4"><b>Whole team</b></td>
+              <td class="num" style="padding: 16px 16px 4px 0; border-top: 1px solid var(--line2); text-align: right"><b>55</b></td>
+              <td class="num" style="padding: 16px 16px 4px 0; border-top: 1px solid var(--line2)"><b>30</b></td>
+              <td class="num" style="padding: 16px 16px 4px 0; border-top: 1px solid var(--line2)"><b class="late">3</b></td>
+              <td style="padding: 16px 0 4px 0; border-top: 1px solid var(--line2)"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="small" style="margin-top: 16px">Workload is open tasks and due dates, not hours. There is no time tracking.</p>
+    </section>
+
+    <div class="tiles" style="grid-template-columns: repeat(auto-fit, minmax(420px, 1fr))">
+      <section class="panel" aria-labelledby="invites">
+        <div class="panel-head"><h2 class="h2" id="invites">Pending invites</h2><span class="code">1</span></div>
+        <table class="tbl" aria-label="Invites not yet accepted">
+          <tbody>
+            <tr>
+              <td><b>Aditi Bose</b><span class="sub">Member · Development</span><span class="sub">Invite sent 5 Dec · not yet accepted</span></td>
+              <td style="text-align: right; padding-right: 0"><span class="row" style="justify-content: flex-end; gap: 8px"><button type="button" class="btn sm">Resend</button><button type="button" class="btn sm quiet">Cancel invite</button></span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small" style="margin-top: 16px">Login is email and password. The invite link sets the password.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="levels">
+        <div class="panel-head"><h2 class="h2" id="levels">What each level sees</h2></div>
+        <dl class="facts" style="grid-template-columns: 1fr; gap: 18px">
+          <div><dt>Admin</dt><dd>Everything a Manager sees, plus settings, users and company-wide figures.</dd></div>
+          <div><dt>Manager</dt><dd>Every client and project, with their values. Creates clients, enquiries, projects and templates, as an Admin can.</dd></div>
+          <div><dt>Member</dt><dd>Only the projects they are on, and never any money. Changes their own tasks and the deliverables they work on.</dd></div>
+        </dl>
+        <p class="small" style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line)">Departments (Creative, Marketing, Development) are labels only. They grant no access, and one person may carry several.</p>
+        <p class="small" style="margin-top: 8px">A freelancer is a Member on one project, as Zoya Fernandes is on <span class="code">SD-26-011</span>.</p>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["lavender","screening","glass","paper","daylight","graphite","blueprint","terracotta","forest","mono","dusk","noir","aurora","oxblood","lagoon","carbon","marble","concrete","sandstone","linen","porcelain","blush"],"default":"lavender"},"$preview":{"width":1440,"height":1920}}'>
+class Component extends DCLogic {
+renderVals() {
+return { theme: this.props.theme ?? 'lavender' };
+}
+}
+</script>
+</body>
+</html>
