@@ -1,0 +1,222 @@
+// lib/templates.ts: reads and edits for Admin and Manager only, and the copy into a Workstream.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Category } from '@/lib/domain'
+import { useTempDb } from './helpers/tempdb'
+import type { World } from './helpers/world'
+
+let temp: { done: () => Promise<void> }
+let db: typeof import('@/lib/db')
+let t: typeof import('@/lib/templates')
+let w: World
+let setTemplate: typeof import('./helpers/world').setTemplate
+
+beforeAll(async () => {
+  temp = useTempDb('ddesk_utemplates')
+  db = await import('@/lib/db')
+  t = await import('@/lib/templates')
+  const world = await import('./helpers/world')
+  setTemplate = world.setTemplate
+  w = await world.makeWorld()
+}, 120_000)
+
+afterAll(async () => {
+  await temp.done()
+})
+
+const NO = { ok: false, error: 'You cannot do that.' }
+
+async function makeWorkstream(category: Category, kind: 'fixed' | 'retainer'): Promise<{ id: string; cycle?: string }> {
+  const id = db.newId()
+  await db.run(
+    `INSERT INTO workstreams (id, project_id, category, kind, retainer_status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+    id, w.A.id, category, kind, kind === 'retainer' ? 'running' : null, '2026-12-01T00:00:00.000Z',
+  )
+  if (kind === 'fixed') return { id }
+  const cycle = db.newId()
+  await db.run(
+    `INSERT INTO cycles (id, workstream_id, month, starts_on, ends_on, made_by, created_at) VALUES (?, ?, '2027-01', '2027-01-01', '2027-01-31', 'job', ?)`,
+    cycle, id, '2026-12-01T00:00:00.000Z',
+  )
+  return { id, cycle }
+}
+
+describe('reading', () => {
+  it('lists seven Templates for a Manager and nothing for a Member', async () => {
+    const list = await t.listTemplates(w.manager)
+    expect(list).toHaveLength(7)
+    expect(list.map((x) => x.category)).toEqual(['branding', 'website', 'social_media', 'campaigns', 'performance_marketing', 'branding_strategy', 'brand_experience'])
+    expect(await t.listTemplates(w.memberA)).toEqual([])
+    expect(await t.getTemplate(w.memberA, 'website')).toBeNull()
+  })
+})
+
+describe('permission', () => {
+  it('refuses every operation to a Member', async () => {
+    const stage = await t.addTemplateStage(w.manager, 'campaigns', { name: 'Plan' })
+    if (!stage.ok) throw new Error(stage.error)
+    const sid = stage.data.id
+    const results = [
+      await t.setTemplateKind(w.memberA, 'campaigns', 'retainer'),
+      await t.addTemplateStage(w.memberA, 'campaigns', { name: 'X' }),
+      await t.updateTemplateStage(w.memberA, sid, { name: 'Y' }),
+      await t.moveTemplateStage(w.memberA, sid, 0),
+      await t.archiveTemplateStage(w.memberA, sid),
+      await t.addTemplateTask(w.memberA, 'campaigns', { title: 'X' }),
+      await t.updateTemplateTask(w.memberA, 'nope', { title: 'X' }),
+      await t.archiveTemplateTask(w.memberA, 'nope'),
+      await t.addTemplateDeliverable(w.memberA, 'campaigns', { name: 'X' }),
+      await t.updateTemplateDeliverable(w.memberA, 'nope', { name: 'X' }),
+      await t.archiveTemplateDeliverable(w.memberA, 'nope'),
+      await t.addTemplateMilestone(w.memberA, 'campaigns', { name: 'X' }),
+      await t.updateTemplateMilestone(w.memberA, 'nope', { name: 'X' }),
+      await t.archiveTemplateMilestone(w.memberA, 'nope'),
+    ]
+    for (const r of results) expect(r).toEqual(NO)
+    const v = (await t.getTemplate(w.manager, 'campaigns'))!
+    expect(v.stages.map((s) => s.name)).toEqual(['Plan'])
+  })
+})
+
+describe('editing', () => {
+  it('adds, edits, reorders and archives', async () => {
+    const cat: Category = 'social_media'
+    const a = await t.addTemplateStage(w.manager, cat, { name: 'One', whatHappens: 'Talk', finishedWhen: 'Done' })
+    const b = await t.addTemplateStage(w.admin, cat, { name: 'Two' })
+    if (!a.ok || !b.ok) throw new Error('stage')
+    expect((await t.addTemplateStage(w.manager, cat, { name: '  ' })).ok).toBe(false)
+    expect((await t.addTemplateStage(w.manager, cat, { name: 'x'.repeat(121) })).ok).toBe(false)
+
+    await t.moveTemplateStage(w.manager, b.data.id, 0)
+    expect((await t.getTemplate(w.manager, cat))!.stages.map((s) => s.name)).toEqual(['Two', 'One'])
+
+    const task = await t.addTemplateTask(w.manager, cat, { title: 'Plan', stageId: a.data.id, due: '4', department: 'marketing', estimateHours: 2.5 })
+    if (!task.ok) throw new Error(task.error)
+    const bad = await t.addTemplateTask(w.manager, cat, { title: 'Bad', due: 'Next 3' })
+    expect(bad).toEqual({ ok: false, error: 'Write the day as a number, or "Next 3" for a retainer.' })
+
+    await t.setTemplateKind(w.manager, cat, 'retainer')
+    expect((await t.addTemplateTask(w.manager, cat, { title: 'Monthly', due: 'Next 3', firstCycleOnly: false })).ok).toBe(true)
+    expect((await t.addTemplateTask(w.manager, cat, { title: 'Setup', due: '', firstCycleOnly: true })).ok).toBe(true)
+    expect((await t.updateTemplateTask(w.manager, task.data.id, { due: '-5' })).ok).toBe(true)
+
+    const del = await t.addTemplateDeliverable(w.manager, cat, { name: 'Calendar', stageId: a.data.id, roundsAgreed: 1 })
+    const ms = await t.addTemplateMilestone(w.manager, cat, { name: 'Live', stageId: a.data.id, whenNote: 'Closes One' })
+    if (!del.ok || !ms.ok) throw new Error('rows')
+
+    let v = (await t.getTemplate(w.manager, cat))!
+    expect(v.default_kind).toBe('retainer')
+    expect(v.tasks.find((k) => k.title === 'Plan')!.due_rule).toBe('before:5')
+    expect(v.tasks.find((k) => k.title === 'Plan')!.estimate_hours).toBe(2.5)
+    expect(v.firstCycleTasks.map((k) => k.title)).toEqual(['Setup'])
+    expect((await t.listTemplates(w.manager)).find((x) => x.category === cat)).toMatchObject({ stages: 2, tasks: 3, deliverables: 1, milestones: 1 })
+
+    // Archiving a Stage keeps its rows, without a Stage.
+    expect((await t.archiveTemplateStage(w.manager, a.data.id)).ok).toBe(true)
+    v = (await t.getTemplate(w.manager, cat))!
+    expect(v.stages.map((s) => s.name)).toEqual(['Two'])
+    expect(v.tasks.find((k) => k.title === 'Plan')!.stage_id).toBeNull()
+    expect(v.deliverables[0].stage_id).toBeNull()
+    expect(v.milestones[0].stage_id).toBeNull()
+    expect((await t.archiveTemplateStage(w.manager, a.data.id)).ok).toBe(false)
+
+    expect((await t.archiveTemplateTask(w.manager, task.data.id)).ok).toBe(true)
+    expect((await t.archiveTemplateDeliverable(w.manager, del.data.id)).ok).toBe(true)
+    expect((await t.archiveTemplateMilestone(w.manager, ms.data.id)).ok).toBe(true)
+    v = (await t.getTemplate(w.manager, cat))!
+    expect(v.deliverables).toEqual([])
+    expect(v.milestones).toEqual([])
+    expect(v.tasks.map((k) => k.title)).toEqual(['Monthly'])
+    const row = await db.get<{ archived_at: string | null }>('SELECT archived_at FROM template_tasks WHERE id = ?', task.data.id)
+    expect(row!.archived_at).not.toBeNull()
+    const touched = await db.get<{ updated_by: string | null }>('SELECT updated_by FROM templates WHERE category = ?', cat)
+    expect(touched!.updated_by).toBe(w.manager.id)
+  })
+})
+
+describe('copyTemplateInto', () => {
+  const seed = {
+    category: 'website' as Category,
+    defaultKind: 'fixed' as const,
+    stages: [{ name: 'Onboarding' }, { name: 'Design' }, { name: 'Build' }],
+    tasks: [
+      { stage: 'Onboarding', title: 'Kick-off call', due: 'stage:1' },
+      { stage: 'Design', title: 'Wireframes', due: 'stage:4' },
+    ],
+    deliverables: [{ name: 'Home page design', madeIn: 'Design', roundsAgreed: 3 }],
+    milestones: [{ name: 'Designs approved', closes: 'Design' }],
+  }
+
+  it('copies a Fixed-scope Template', async () => {
+    await setTemplate('website', seed as never)
+    const ws = await makeWorkstream('website', 'fixed')
+    const out = await t.copyTemplateInto({ workstreamId: ws.id, projectId: w.A.id, category: 'website', createdBy: w.manager.id, startOn: '2026-12-07' })
+    expect(out.stageIds).toHaveLength(3)
+    const stages = await db.all<{ id: string; name: string; started_on: string | null }>('SELECT * FROM workstream_stages WHERE workstream_id = ? ORDER BY sort', ws.id)
+    expect(stages.map((s) => s.name)).toEqual(['Onboarding', 'Design', 'Build'])
+    expect(stages.map((s) => s.id)).toEqual(out.stageIds)
+    expect(stages.map((s) => s.started_on)).toEqual(['2026-12-07', null, null])
+
+    const tasks = await db.all<{ title: string; due_on: string | null; due_rule: string | null; recurring: number; state: string; assignee_id: string | null; stage_id: string }>(
+      'SELECT * FROM tasks WHERE workstream_id = ? ORDER BY title', ws.id)
+    const kick = tasks.find((k) => k.title === 'Kick-off call')!
+    expect(kick).toMatchObject({ due_on: '2026-12-07', due_rule: 'stage:1', state: 'todo', assignee_id: null, stage_id: stages[0].id })
+    const wire = tasks.find((k) => k.title === 'Wireframes')!
+    expect(wire).toMatchObject({ due_on: null, due_rule: 'stage:4', stage_id: stages[1].id })
+    expect(tasks.every((k) => k.recurring === 0)).toBe(true)
+
+    const dels = await db.all<{ stage_id: string; rounds_agreed: number; recurring: number }>('SELECT * FROM deliverables WHERE workstream_id = ?', ws.id)
+    expect(dels).toHaveLength(1)
+    expect(dels[0]).toMatchObject({ stage_id: stages[1].id, rounds_agreed: 3, recurring: 0 })
+    const ms = await db.all<{ due_on: string | null; stage_id: string; recurring: number }>('SELECT * FROM milestones WHERE workstream_id = ?', ws.id)
+    expect(ms).toHaveLength(1)
+    expect(ms[0]).toMatchObject({ due_on: null, stage_id: stages[1].id, recurring: 0 })
+
+    // Renaming a Template Stage afterwards does not touch the Workstream.
+    const first = (await t.getTemplate(w.manager, 'website'))!.stages[0]
+    await t.updateTemplateStage(w.manager, first.id, { name: 'Kick-off' })
+    const again = await db.get<{ name: string }>('SELECT name FROM workstream_stages WHERE id = ?', out.stageIds[0])
+    expect(again!.name).toBe('Onboarding')
+  })
+
+  it('copies a Retainer Cycle, with the first-Cycle tasks only the first time', async () => {
+    await setTemplate('campaigns', {
+      category: 'campaigns',
+      defaultKind: 'retainer',
+      stages: [{ name: 'Plan' }, { name: 'Run' }],
+      tasks: [
+        { stage: 'Plan', title: 'Monthly plan', due: 'before:5' },
+        { stage: 'Run', title: 'Report', due: 'next:3' },
+        { title: 'Set up tracking', due: 'day:10', firstCycleOnly: true },
+      ],
+      deliverables: [{ name: 'Report deck', madeIn: 'Run' }],
+      milestones: [{ name: 'Month closed', closes: 'Run' }],
+    } as never)
+
+    const ws = await makeWorkstream('campaigns', 'retainer')
+    const first = await t.copyTemplateInto({
+      workstreamId: ws.id, projectId: w.A.id, category: 'campaigns', createdBy: w.manager.id, startOn: '2027-01-01',
+      cycle: { id: ws.cycle!, month: '2027-01', first: true },
+    })
+    expect(first.stageIds).toHaveLength(2)
+    const rows = await db.all<{ title: string; cycle_id: string | null; recurring: number; due_on: string | null; stage_id: string | null }>(
+      'SELECT * FROM tasks WHERE workstream_id = ?', ws.id)
+    expect(rows).toHaveLength(3)
+    const plan = rows.find((k) => k.title === 'Monthly plan')!
+    expect(plan).toMatchObject({ cycle_id: ws.cycle, recurring: 1, due_on: '2027-01-01' }) // before:5 is 27 Dec: held to startOn
+    expect(rows.find((k) => k.title === 'Report')).toMatchObject({ cycle_id: ws.cycle, recurring: 1, due_on: '2027-02-03' })
+    expect(rows.find((k) => k.title === 'Set up tracking')).toMatchObject({ recurring: 0, due_on: null, stage_id: null })
+    expect(await db.all('SELECT 1 FROM deliverables WHERE workstream_id = ? AND recurring = 1 AND cycle_id = ?', ws.id, ws.cycle!)).toHaveLength(1)
+    expect(await db.all('SELECT 1 FROM milestones WHERE workstream_id = ? AND recurring = 1 AND cycle_id = ?', ws.id, ws.cycle!)).toHaveLength(1)
+
+    const cycle2 = db.newId()
+    await db.run(`INSERT INTO cycles (id, workstream_id, month, starts_on, ends_on, made_by, created_at) VALUES (?, ?, '2027-02', '2027-02-01', '2027-02-28', 'job', ?)`, cycle2, ws.id, '2027-01-25T00:00:00.000Z')
+    const second = await t.copyTemplateInto({
+      workstreamId: ws.id, projectId: w.A.id, category: 'campaigns', createdBy: w.manager.id, startOn: '2027-02-01',
+      cycle: { id: cycle2, month: '2027-02', first: false },
+    })
+    expect(second.stageIds).toEqual(first.stageIds)
+    const rows2 = await db.all<{ title: string }>('SELECT title FROM tasks WHERE cycle_id = ?', cycle2)
+    expect(rows2.map((k) => k.title).sort()).toEqual(['Monthly plan', 'Report'])
+    expect(await db.all('SELECT 1 FROM workstream_stages WHERE workstream_id = ?', ws.id)).toHaveLength(2)
+  })
+})
