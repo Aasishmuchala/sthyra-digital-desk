@@ -1,12 +1,14 @@
 // The top bar, as the approved mock-up draws it (design/project/Main.dc.html): the mark, 'Desk', the menu for the
 // person's Level, then search, the notices chip and who is signed in. The mock-up has no way to reach your account,
-// pick a design or sign out, which every page needs: the name links to /account, and two quiet buttons follow it.
+// pick a design or sign out, which every page needs: the name opens a small menu with those three (AccountMenu.tsx),
+// so the whole bar fits one line at 1440 px.
 // Server component; every page draws it first: <DeskBar user={user} current="projects" />.
 import Link from 'next/link'
-import { signOutAction } from '@/app/actions'
 import { NoticeLink } from '@/app/notices/NoticeLink'
 import { LEVELS_LABEL } from '@/lib/domain'
 import type { User } from '@/lib/types'
+import { AccountMenu } from './AccountMenu'
+import s from './shell.module.css'
 
 function Mark({ href }: { href: string }) {
   return (
@@ -16,30 +18,7 @@ function Mark({ href }: { href: string }) {
   )
 }
 
-function SignOut() {
-  return (
-    <form action={signOutAction}>
-      <button className="btn quiet sm" type="submit">
-        Sign out
-      </button>
-    </form>
-  )
-}
-
 export type Place = 'dashboard' | 'clients' | 'enquiries' | 'projects' | 'tasks' | 'team' | 'calendar' | 'settings' | 'templates' | 'search' | 'none'
-
-// The search box's look, copied from the mock-up.
-const SEARCH_STYLE = {
-  width: 160,
-  minHeight: 36,
-  padding: '6px 12px',
-  background: 'var(--well)',
-  border: '1px solid var(--line)',
-  borderRadius: 'var(--btn-r)',
-  color: 'var(--ink)',
-  fontFamily: 'var(--sans)',
-  fontSize: 13,
-} as const
 
 /** The menu for a Level, in order. Clients and Enquiries are for Admin and Manager; Settings for Admin, Templates for Manager. */
 export function navFor(level: User['level']): [Place, string, string][] {
@@ -66,25 +45,19 @@ export function DeskBar({ user, current, q }: { user: User; current: Place; q?: 
           </Link>
         ))}
       </nav>
-      <div className="row" style={{ marginLeft: 'auto' }}>
-        <form action="/search" method="get" role="search">
+      <div className={`row ${s.right}`}>
+        <form className={s.searchForm} action="/search" method="get" role="search">
           <input
             type="search"
             name="q"
             defaultValue={q}
             aria-label={staff ? 'Search clients, projects and tasks' : 'Search projects and tasks'}
             placeholder="Search"
-            style={SEARCH_STYLE}
+            className={s.search}
           />
         </form>
         <NoticeLink user={user} />
-        <Link className="who" href="/account" title="Your account" style={{ marginLeft: 0 }}>
-          {user.name} · {LEVELS_LABEL[user.level]}
-        </Link>
-        <Link className="btn quiet sm" href="/design">
-          Design
-        </Link>
-        <SignOut />
+        <AccountMenu name={user.name} level={LEVELS_LABEL[user.level]} />
       </div>
     </header>
   )

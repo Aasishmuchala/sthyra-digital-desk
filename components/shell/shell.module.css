@@ -1,0 +1,91 @@
+/* The top bar's own parts (Bars.tsx, AccountMenu.tsx), beyond desk.css (a byte copy of the approved stylesheet, never
+   edited). Layout and theme variables only: no colour is written here, so every one of the 22 designs works. */
+
+/* The right-hand row: search, the notices chip, the account menu. Its base size is its narrowest (flex-basis 0, so a
+   flex item's automatic minimum, its min-content width, decides), so it stays on the menu's line whenever that fits
+   and otherwise drops under it whole. Wider than a phone it keeps one line and the search box gives way first. */
+:global(.row).right { flex: 1 1 0; justify-content: flex-end; }
+@media (min-width: 641px) {
+  :global(.row).right { flex-wrap: nowrap; }
+}
+
+/* The search box, as the mock-up draws it, but it may shrink from 160 px to 104 px. */
+.searchForm { flex: 0 1 160px; min-width: 104px; margin: 0; }
+.search {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: var(--btn-r);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+/* The account menu: a button that reads like the mock-up's name text, and a panel under its right edge. */
+.menu { position: relative; flex: none; }
+:global(.who).button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:global(.who).button:hover, :global(.who).button[aria-expanded='true'] { color: var(--ink); }
+.caret { flex: none; width: 10px; height: 10px; transition: transform 120ms ease; }
+.button[aria-expanded='true'] .caret { transform: rotate(180deg); }
+
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 184px;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 6px;
+  color: var(--ink);
+  /* The design's surface laid over its room colour, as the Dialog does, so glass designs are not see-through. */
+  background: linear-gradient(var(--raise2), var(--raise2)), var(--room);
+  border: var(--bw) solid var(--edge);
+  border-radius: var(--rp);
+  box-shadow: var(--shadow);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.panel form { margin: 0; }
+.panel .item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--btn-r);
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.panel .item:hover, .panel .item:focus-visible { background: var(--raise); color: var(--ink); text-decoration: none; }
+.panel .item[aria-current='page'] { color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); }
+.rule { height: 1px; margin: 6px 0; background: var(--line); }
+
+/* Phone and tablet: the button is a finger's height. */
+@media (max-width: 1024px) {
+  :global(.who).button { min-height: 40px; }
+}
