@@ -1,9 +1,10 @@
 'use client'
 // The Projects list's three pickers, Category, Manager and Client, drawn and working as the Clients list's
-// (components/clients/ClientFilters.tsx): one GET form to /projects, sent the moment one is picked, so the filters live in
-// the address (?category=<key>, ?manager=<owner_id>, ?client=<id>). The Project status tab and "Show archived" in force ride along as hidden fields.
-//   <ProjectFilters categories={[{ id, name }]} category={c} managers={[{ id, name }]} manager={m} clients={[{ id, name }]}
-//     client={k} status={status} archived={archived} />
+// (components/clients/ClientFilters.tsx): one GET form to /projects, sent the moment one is picked, so the filters
+// live in the address (?category=<key>, ?manager=<owner_id>, ?client=<id>). The Project status tab and "Show
+// archived" in force ride along as hidden fields.
+//   <ProjectFilters categories={[{ id, name }]} category={c} managers={[{ id, name }]} manager={m}
+//     clients={[{ id, name }]} client={k} status={status} archived={archived} />
 import s from './projects.module.css'
 
 type Option = { id: string; name: string }

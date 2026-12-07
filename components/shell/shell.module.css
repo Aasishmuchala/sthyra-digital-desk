@@ -8,9 +8,14 @@
 @media (min-width: 641px) {
   :global(.row).right { flex-wrap: nowrap; }
 }
+/* Between a tablet and a wide screen its three parts sit 12 px apart, not 16 (see app/additions.css: the bar itself
+   tightens there too), so the bar keeps one line at 1440 px for a long name. */
+@media (min-width: 1025px) and (max-width: 1535px) {
+  :global(.row).right { column-gap: 12px; }
+}
 
-/* The search box, as the mock-up draws it, but it may shrink from 160 px to 104 px. */
-.searchForm { flex: 0 1 160px; min-width: 104px; margin: 0; }
+/* The search box, as the mock-up draws it, but it may shrink from 160 px to 80 px (the word "Search" still fits). */
+.searchForm { flex: 0 1 160px; min-width: 80px; margin: 0; }
 .search {
   display: block;
   width: 100%;

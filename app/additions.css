@@ -26,6 +26,14 @@
   .nav a { flex: none; white-space: nowrap; }
 }
 
+/* Between a tablet and a wide screen the top bar's parts sit 20 px apart, not the mock-up's 28 (and the search box
+   may shrink further: components/shell/shell.module.css). At 1440 px the widest menu (a Manager's), a two-digit
+   notices count and a name and Level of 24 characters then share one line. From 1536 px the mock-up's spacing is
+   back. */
+@media (min-width: 1025px) and (max-width: 1535px) {
+  .bar { column-gap: 20px; }
+}
+
 /* A quiet action inside a row (Remove, Archive, Make primary): it reads as small text, not as a button, so a list of
    people or contacts is not a column of outlines. */
 .textbtn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; border: 0; background: transparent; color: var(--ink3); font-family: var(--sans); font-size: 13px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }

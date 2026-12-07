@@ -135,6 +135,37 @@ test('the notices chip carries the unread count, and the bar keeps its two parts
   }
 })
 
+test('at 1440 px the bar is one line for the widest menu, a name and Level of 24 characters and a two-digit count', async ({ as }) => {
+  // The Manager's menu is the widest (it ends in Templates), and "Meera Pillai · Manager" is 22 characters.
+  const page = await as(person('manager', 'Meera'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  const oneLine = async (what: string) => {
+    const now = await page.locator('header.bar').evaluate((bar) => ({
+      parts: [...bar.querySelectorAll(':scope > .mark, :scope > .side, :scope > .nav, :scope > .row > *')].map((el) => {
+        const r = el.getBoundingClientRect()
+        return { mid: Math.round(r.top + r.height / 2), left: Math.round(r.left), right: Math.round(r.right) }
+      }),
+      scroll: document.documentElement.scrollWidth - window.innerWidth,
+    }))
+    expect(now.parts.length, 'the mark, Desk, the menu, search, notices and the account menu').toBe(6)
+    const mids = now.parts.map((p) => p.mid)
+    expect(Math.max(...mids) - Math.min(...mids), `${what}: one line at 1440 px: ${JSON.stringify(now.parts)}`).toBeLessThanOrEqual(12)
+    for (let i = 1; i < now.parts.length; i++) expect(now.parts[i].left, `${what}: no overlap`).toBeGreaterThanOrEqual(now.parts[i - 1].right)
+    expect(now.scroll, `${what}: no sideways scroll`).toBeLessThanOrEqual(0)
+  }
+  await oneLine('Meera as she is')
+
+  // No screen gives her a longer name or 99 unread notices on demand, so the words are swapped in the page itself,
+  // only to measure the layout: a name of 14 characters and " · Manager" make 24.
+  await page.locator('header.bar').evaluate((bar) => {
+    bar.querySelector('a[href="/notices"]')!.textContent = '99 notices'
+    bar.querySelector('button.who')!.firstChild!.textContent = 'Shreya Agarwal'
+  })
+  await expect(page.locator('header.bar button.who')).toContainText('Shreya Agarwal · Manager')
+  await oneLine('a name and Level of 24 characters with 99 notices')
+})
+
 test('a new person wears the Lavender design and has no count on the notices chip', async ({ as, browser, issues }) => {
   const admin = await as(person('admin'))
   const tag = randomBytes(3).toString('hex')

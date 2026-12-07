@@ -13,7 +13,8 @@ import ps from './projects.module.css'
 
 // The Projects list (design/project/Projects.dc.html), from listProjects with the viewer. Filters live in the address:
 // ?status=<active|paused|completed|cancelled>, ?manager=<owner_id>, ?category=<a Category key> and ?client=<a Client's
-// id> (the last three for Admin and Manager; an unknown value is ignored), ?archived=1 (the archived Projects only). A Member sees only the Projects they are on, no values, and each Client as plain text.
+// id> (the last three for Admin and Manager; an unknown value is ignored), ?archived=1 (the archived Projects only).
+// A Member sees only the Projects they are on, no values, and each Client as plain text.
 type Search = { status?: string; manager?: string; category?: string; client?: string; archived?: string }
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Search> }) {
