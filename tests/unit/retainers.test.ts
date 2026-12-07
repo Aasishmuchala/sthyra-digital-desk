@@ -124,6 +124,7 @@ describe('makeDueCycles: when', () => {
       rounds_agreed: 3, rounds_used: 2, recurring: 1, due_on: '2027-01-28', created_by: w.manager.id, created_at: AT,
     })
     await put('deliverables', { id: newId(), workstream_id: social, cycle_id: jan, name: 'Launch film', recurring: 0, created_by: w.manager.id, created_at: AT })
+    await put('deliverables', { id: newId(), workstream_id: social, cycle_id: jan, name: 'Monthly report deck', owner_id: w.inactive.id, recurring: 1, created_by: w.manager.id, created_at: AT })
     await task({ title: 'Design the posts', deliverable_id: posts })
     await put('milestones', { id: newId(), workstream_id: social, cycle_id: jan, stage_id: stages[2], name: 'Posts approved', due_on: '2027-01-25', done_on: '2027-01-24', recurring: 1, created_by: w.manager.id, created_at: AT })
     await put('milestones', { id: newId(), workstream_id: social, cycle_id: jan, name: 'Kick-off', recurring: 0, created_by: w.manager.id, created_at: AT })
@@ -219,13 +220,16 @@ describe('makeDueCycles: the copy into 2027-02', () => {
   })
 
   it('a repeating Deliverable is copied fresh, and its task points at the copy', async () => {
-    const ds = await all<{ id: string; name: string; state: string; rounds_used: number; rounds_agreed: number; owner_id: string; due_on: string; recurring: number }>(
+    const ds = await all<{ id: string; name: string; state: string; rounds_used: number; rounds_agreed: number; owner_id: string | null; due_on: string | null; recurring: number }>(
       'SELECT id, name, state, rounds_used, rounds_agreed, owner_id, due_on, recurring FROM deliverables WHERE cycle_id = ?',
       feb.id,
     )
-    expect(ds).toHaveLength(1)
-    expect(ds[0]).toMatchObject({ name: 'Monthly posts', state: 'not_started', rounds_used: 0, rounds_agreed: 3, owner_id: w.memberA.id, due_on: '2027-02-28', recurring: 1 })
-    expect(by('Design the posts')?.deliverable_id).toBe(ds[0].id)
+    expect(ds).toHaveLength(2)
+    const posts = ds.find((d) => d.name === 'Monthly posts')!
+    expect(posts).toMatchObject({ state: 'not_started', rounds_used: 0, rounds_agreed: 3, owner_id: w.memberA.id, due_on: '2027-02-28', recurring: 1 })
+    expect(by('Design the posts')?.deliverable_id).toBe(posts.id)
+    // An owner who no longer works here does not come with the copy.
+    expect(ds.find((d) => d.name === 'Monthly report deck')).toMatchObject({ state: 'not_started', owner_id: null })
   })
 
   it('a repeating Milestone is copied, not done, dated the same way', async () => {
@@ -281,7 +285,7 @@ describe('startNextCycle and cyclesOf', () => {
     const rows = await rt.cyclesOf(w.memberA, social, '2027-02-10')
     expect(rows.map((r) => r.month)).toEqual(['2027-05', '2027-04', '2027-03', '2027-02', '2027-01'])
     expect(rows.filter((r) => r.current).map((r) => r.month)).toEqual(['2027-02'])
-    expect(rows[3]).toMatchObject({ stage_name: 'Create', tasks_total: 8, tasks_done: 1, deliverables_total: 1, deliverables_delivered: 1 })
+    expect(rows[3]).toMatchObject({ stage_name: 'Create', tasks_total: 8, tasks_done: 1, deliverables_total: 2, deliverables_delivered: 2 })
     expect((await rt.cyclesOf(w.manager, social, '2027-09-01')).filter((r) => r.current).map((r) => r.month)).toEqual(['2027-05'])
     expect(await rt.cyclesOf(w.memberB, social, '2027-02-10')).toEqual([])
     expect(await rt.cyclesOf(w.manager, w.A.workstream, '2027-02-10')).toEqual([])

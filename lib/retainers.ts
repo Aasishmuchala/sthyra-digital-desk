@@ -147,6 +147,16 @@ export async function writeCycle(workstreamId: string, month: string, madeBy: st
     const assignees = new Set<string>()
     let copied = 0
     if (old) {
+      // A task's assignee and a Deliverable's owner stay when still an active Admin, Manager or Member (a Member only
+      // while on the Project); otherwise the copy has nobody, and a Manager sees it needs someone.
+      const keep = new Set(
+        (await all<{ id: string }>(
+          `SELECT u.id FROM users u
+            WHERE u.active = 1 AND (u.level IN ('admin', 'manager')
+               OR (u.level = 'member' AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id)))`,
+          w.project_id,
+        )).map((u) => u.id),
+      )
       // Deliverables first, so a task can point at its Deliverable's new copy.
       const deliverables = await all<{ id: string; stage_id: string | null; name: string; description: string | null; owner_id: string | null; due_on: string | null; rounds_agreed: number; sort: number }>(
         `SELECT id, stage_id, name, description, owner_id, due_on, rounds_agreed, sort FROM deliverables
@@ -161,7 +171,8 @@ export async function writeCycle(workstreamId: string, month: string, madeBy: st
           `INSERT INTO deliverables (id, workstream_id, cycle_id, stage_id, name, description, state, owner_id, due_on, rounds_agreed,
                                      rounds_used, recurring, sort, created_by, created_at)
            VALUES (?, ?, ?, ?, ?, ?, 'not_started', ?, ?, ?, 0, 1, ?, ?, ?)`,
-          did, workstreamId, id, d.stage_id, d.name, d.description, d.owner_id, shift(d.due_on, old, bounds), d.rounds_agreed, d.sort,
+          did, workstreamId, id, d.stage_id, d.name, d.description, d.owner_id && keep.has(d.owner_id) ? d.owner_id : null,
+          shift(d.due_on, old, bounds), d.rounds_agreed, d.sort,
           createdBy, at,
         )
       }
@@ -191,15 +202,6 @@ export async function writeCycle(workstreamId: string, month: string, madeBy: st
           WHERE p.cycle_id = ? AND p.parent_id IS NULL AND p.archived_at IS NULL AND p.recurring = 1 AND t.archived_at IS NULL
           ORDER BY t.sort, t.created_at, t.id`,
         old.id,
-      )
-      // An assignee stays when still an active Admin, Manager or Member (a Member only while on the Project).
-      const keep = new Set(
-        (await all<{ id: string }>(
-          `SELECT u.id FROM users u
-            WHERE u.active = 1 AND (u.level IN ('admin', 'manager')
-               OR (u.level = 'member' AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id)))`,
-          w.project_id,
-        )).map((u) => u.id),
       )
       const newTask = new Map<string, string>()
       for (const t of [...parents, ...subtasks]) {
