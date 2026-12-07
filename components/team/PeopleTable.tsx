@@ -3,6 +3,7 @@
 // No hooks: the page draws it on the server. The row is the name with the job under it, as the mock-up draws it; the
 // email and phone are in the person's panel (OpenTasks). A Member's table has no number columns: their own numbers
 // sit under their name. The name links to `?p=<id>` only when the viewer may see that person's tasks.
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { DEPARTMENTS_LABEL, LEVELS_LABEL } from '@/lib/domain'
 import type { Person, Workload } from '@/lib/team'
@@ -14,7 +15,13 @@ function Codes({ codes }: { codes: string[] }) {
   return (
     <>
       {codes.map((c, i) => (
-        <span key={c}>{i > 0 ? ' · ' : ''}<Link className="code" href={`/projects/${c}`}>{c}</Link></span>
+        <Fragment key={c}>
+          {i > 0 ? ' ' : ''}
+          <span className={s.codeItem}>
+            <Link className="code" href={`/projects/${c}`}>{c}</Link>
+            {i < codes.length - 1 ? ' ·' : ''}
+          </span>
+        </Fragment>
       ))}
     </>
   )

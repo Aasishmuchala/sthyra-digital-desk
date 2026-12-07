@@ -8,6 +8,9 @@
 tr.foot td { padding: 16px 16px 4px 0; border-top: 1px solid var(--line2); border-bottom: 0; }
 tr.foot td:last-child { padding-right: 0; }
 
+/* A Project code and the dot after it stay on one line: the list breaks between codes, never inside one. */
+.codeItem { white-space: nowrap; }
+
 /* The row whose open tasks are listed under the table: a quiet background, nothing moves. */
 tr.chosen td { background: var(--well); }
 
