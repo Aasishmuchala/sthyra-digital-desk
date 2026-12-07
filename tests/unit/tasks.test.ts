@@ -396,8 +396,8 @@ describe("a Member's limits", () => {
     expect((await tk.listTasks(w.memberA, { q: 'Secret' }, ON))).toEqual([])
 
     const d = (await tk.taskDetail(w.memberA, managers))!
-    expect(d.can).toEqual({ edit: false, assign: false, state: false, comment: true })
-    expect((await tk.taskDetail(w.memberA, mine))!.can).toEqual({ edit: true, assign: false, state: true, comment: true })
+    expect(d.can).toEqual({ edit: false, assign: false, state: false, comment: true, subtask: false })
+    expect((await tk.taskDetail(w.memberA, mine))!.can).toEqual({ edit: true, assign: false, state: true, comment: true, subtask: true })
     const own = (await tk.listTasks(w.memberA, {}, ON)).find((r) => r.id === mine)!
     expect(own.can).toEqual({ edit: true, state: true })
   })

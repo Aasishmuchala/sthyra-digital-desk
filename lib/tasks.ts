@@ -12,8 +12,11 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, isOnProject, projectScope, taskFor, workstreamFor, type Found } from './access'
 import { audit, record } from './audit'
-import { PRIORITIES, TASK_STATES, TASK_STATES_LABEL, type Category, type Priority, type TaskState } from './domain'
-import { addDays, today } from './format'
+import {
+  PRIORITIES, TASK_STATES, TASK_STATES_LABEL,
+  type Category, type DeliverableState, type Level, type Priority, type RetainerStatus, type TaskState, type WorkstreamKind,
+} from './domain'
+import { addDays, dayOf, today } from './format'
 import { addedToProject, taskAssigned, taskCommented, taskForReview } from './notify/events'
 import type { Project, Result, Task, TaskChecklistItem, TaskComment, User } from './types'
 import { monthOf } from './workstreams'
@@ -49,13 +52,15 @@ export type TaskFilter = {
   who?: string
   state?: TaskState
   priority?: Priority
-  /** 'week' is `on` to `on + 6`; 'later' is after that; 'overdue' is before `on` and not Done. */
-  due?: 'overdue' | 'today' | 'week' | 'later' | 'none'
+  /** 'week' is `on` to `on + 6`; 'soon' is up to `on + 7`, overdue included, undated left out; 'later' is after that; 'overdue' is before `on` and not Done. */
+  due?: 'overdue' | 'today' | 'week' | 'later' | 'none' | 'soon'
   q?: string
   cycleId?: string
   deliverableId?: string
-  /** Done tasks are left out unless asked. */
+  /** Done tasks are left out unless asked (`state: 'done'` asks). */
   includeDone?: boolean
+  /** With Done tasks included: leave out those finished before this India day ('YYYY-MM-DD'). Open tasks are untouched. */
+  doneSince?: string
   /** true: only archived tasks; otherwise only unarchived ones. */
   archived?: boolean
 }
@@ -73,6 +78,9 @@ export type TaskRow = Task & {
   checklist_done: number
   comments: number
   blocked: boolean
+  /** How many unarchived, not Done tasks it waits for (what makes `blocked` true). */
+  blocked_by_count: number
+  reviewer_name: string | null
   can: { edit: boolean; state: boolean }
 }
 
@@ -84,6 +92,10 @@ export type TaskDetailTask = Task & {
   category: Category
   parent_title: string | null
   blocked: boolean
+  deliverable_name: string | null
+  /** The task's own Stage. */
+  stage_name: string | null
+  created_by_name: string | null
 }
 
 export type TaskLink = { id: string; kind: string; label: string; url: string; added_by: string | null; added_at: string }
@@ -92,7 +104,7 @@ export type RelatedTask = { id: string; title: string; state: TaskState; assigne
 export type TaskDetail = {
   task: TaskDetailTask
   /** Its unarchived subtasks, in order. */
-  subtasks: (Task & { assignee_name: string | null })[]
+  subtasks: (Task & { assignee_name: string | null; can_state: boolean })[]
   checklist: TaskChecklistItem[]
   /** Unarchived, oldest first. */
   comments: (TaskComment & { author_name: string })[]
@@ -101,7 +113,8 @@ export type TaskDetail = {
   /** The tasks waiting for it. */
   blocks: RelatedTask[]
   links: TaskLink[]
-  can: { edit: boolean; assign: boolean; state: boolean; comment: boolean }
+  /** `subtask`: the viewer may add a subtask under this task (what createTask with this parent allows). */
+  can: { edit: boolean; assign: boolean; state: boolean; comment: boolean; subtask: boolean }
 }
 
 // ---- finding and checking -------------------------------------------------------------------------------------
@@ -246,7 +259,11 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
     params.push(...values)
   }
   add(filter.archived ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL')
-  if (!filter.includeDone || filter.due === 'overdue') add("t.state <> 'done'")
+  if ((!filter.includeDone && filter.state !== 'done') || filter.due === 'overdue') add("t.state <> 'done'")
+  else if (filter.doneSince) {
+    // Done tasks finished before that India day are left out; open tasks stay.
+    add("(t.state <> 'done' OR t.done_at IS NULL OR ((t.done_at::timestamptz AT TIME ZONE 'Asia/Kolkata')::date)::text >= ?)", filter.doneSince)
+  }
   // Across Projects only live ones count (Active or Paused), as on the dashboard, the calendar and the Team workload.
   // One Project's own list shows its tasks whatever its status.
   if (filter.projectCode) add('p.code = ?', filter.projectCode)
@@ -263,13 +280,14 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
   if (filter.due === 'overdue') add('t.due_on < ?', on)
   else if (filter.due === 'today') add('t.due_on = ?', on)
   else if (filter.due === 'week') add('t.due_on >= ? AND t.due_on <= ?', on, weekEnd)
+  else if (filter.due === 'soon') add('t.due_on <= ?', addDays(on, 7))
   else if (filter.due === 'later') add('t.due_on > ?', weekEnd)
   else if (filter.due === 'none') add('t.due_on IS NULL')
   const q = (filter.q ?? '').trim()
   if (q) add('(t.title ILIKE ? OR t.description ILIKE ?)', like(q), like(q))
 
   const rows = await all<Omit<TaskRow, 'can' | 'blocked'> & { blocked: number }>(
-    `SELECT t.*, u.name AS assignee_name, p.code AS project_code, p.name AS project_name, w.category,
+    `SELECT t.*, u.name AS assignee_name, rv.name AS reviewer_name, ${BLOCKERS} AS blocked_by_count, p.code AS project_code, p.name AS project_name, w.category,
             pt.title AS parent_title,
             (SELECT count(*)::int FROM tasks s WHERE s.parent_id = t.id AND s.archived_at IS NULL) AS subtasks_total,
             (SELECT count(*)::int FROM tasks s WHERE s.parent_id = t.id AND s.archived_at IS NULL AND s.state = 'done') AS subtasks_done,
@@ -278,7 +296,7 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
             (SELECT count(*)::int FROM task_comments m WHERE m.task_id = t.id AND m.archived_at IS NULL) AS comments,
             (CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END) AS blocked
        FROM tasks t JOIN projects p ON p.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
-       LEFT JOIN users u ON u.id = t.assignee_id
+       LEFT JOIN users u ON u.id = t.assignee_id LEFT JOIN users rv ON rv.id = t.reviewer_id
        LEFT JOIN tasks pt ON pt.id = t.parent_id
       WHERE ${where.join(' AND ')}
       ORDER BY t.due_on IS NULL, t.due_on,
@@ -288,6 +306,10 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
   )
   return rows.map((r) => ({ ...r, blocked: r.blocked === 1, can: { edit: mayEdit(viewer, r), state: mayState(viewer, r) } }))
 }
+
+/** What one task counts as blocking: unarchived and not Done. */
+const BLOCKERS = `(SELECT count(*)::int FROM task_blocks b JOIN tasks bt ON bt.id = b.blocked_by_id
+                    WHERE b.task_id = t.id AND bt.archived_at IS NULL AND bt.state <> 'done')`
 
 /** The tasks `id` waits for ('blockedBy'), or the tasks waiting for it ('blocks'), that `viewer` may see. */
 function related(id: string, side: 'blockedBy' | 'blocks', viewer: User): Promise<RelatedTask[]> {
@@ -311,9 +333,12 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
   const scope = projectScope(viewer)
   const task = await get<Omit<TaskDetailTask, 'blocked'> & { blocked: number }>(
     `SELECT t.*, u.name AS assignee_name, r.name AS reviewer_name, p.code AS project_code, p.name AS project_name,
-            w.category, pt.title AS parent_title, (CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END) AS blocked
+            w.category, pt.title AS parent_title, (CASE WHEN ${BLOCKED} THEN 1 ELSE 0 END) AS blocked,
+            d.name AS deliverable_name, st.name AS stage_name, cb.name AS created_by_name
        FROM tasks t JOIN projects p ON p.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
        LEFT JOIN users u ON u.id = t.assignee_id LEFT JOIN users r ON r.id = t.reviewer_id
+       LEFT JOIN deliverables d ON d.id = t.deliverable_id LEFT JOIN workstream_stages st ON st.id = t.stage_id
+       LEFT JOIN users cb ON cb.id = t.created_by
        LEFT JOIN tasks pt ON pt.id = t.parent_id
       WHERE t.id = ? AND ${scope.sql}`,
     id,
@@ -340,9 +365,15 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
     ),
   ])
   const onProject = await isOnProject(viewer.id, found.project.id)
+  // What createTask with this task as parent allows: a top-level, unarchived task on an unarchived Workstream, and
+  // the same can() answer for an unassigned subtask (`self` when the parent is the viewer's own).
+  const parentOpen =
+    !found.row.parent_id &&
+    !found.row.archived_at &&
+    !!(await get('SELECT 1 AS one FROM workstreams WHERE id = ? AND archived_at IS NULL', found.row.workstream_id))
   return {
     task: { ...task, blocked: task.blocked === 1 },
-    subtasks,
+    subtasks: subtasks.map((s) => ({ ...s, can_state: mayState(viewer, s) })),
     checklist,
     comments,
     blockedBy,
@@ -353,8 +384,73 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
       assign: can(viewer, 'task.assign'),
       state: mayState(viewer, found.row),
       comment: can(viewer, 'task.comment', { onProject }),
+      subtask: parentOpen && can(viewer, 'task.create', { onProject, self: found.row.assignee_id === viewer.id }),
     },
   }
+}
+
+// ---- the new-task dialog's choices ----------------------------------------------------------------------------
+
+export type TaskFormOptions = {
+  project: { id: string; code: string; name: string; owner_id: string | null; owner_name: string | null }
+  /** Unarchived, in order. `cycle_id` is the Cycle a new task would go into (null for Fixed-scope). */
+  workstreams: { id: string; category: Category; kind: WorkstreamKind; retainer_status: RetainerStatus | null; cycle_id: string | null }[]
+  /** Unarchived and not Delivered. */
+  deliverables: { id: string; name: string; workstream_id: string; cycle_id: string | null; state: DeliverableState }[]
+  /** Who the viewer may assign: people on the Project first, then by name. */
+  people: { id: string; name: string; level: Level; on_project: boolean }[]
+  /** Active Admins and Managers. */
+  reviewers: { id: string; name: string }[]
+  /** The Project's open tasks, subtasks included: the choices for "blocked by". */
+  tasks: { id: string; title: string; state: TaskState; assignee_name: string | null }[]
+}
+
+/**
+ * What the new-task dialog offers on one Project; null when `viewer` cannot see it. `people` follows createTask's rule
+ * for giving a task away (`task.assign`): anyone else gets only themselves. A Retainer's Cycle is the one for the month
+ * of `on`, as createTask picks it.
+ */
+export async function taskFormOptions(viewer: User, projectCode: string, on = today()): Promise<TaskFormOptions | null> {
+  const scope = projectScope(viewer)
+  const project = await get<TaskFormOptions['project']>(
+    `SELECT p.id, p.code, p.name, p.owner_id, o.name AS owner_name FROM projects p LEFT JOIN users o ON o.id = p.owner_id
+      WHERE p.code = ? AND ${scope.sql}`,
+    projectCode,
+    ...scope.params,
+  )
+  if (!project) return null
+  const [workstreams, deliverables, people, reviewers, tasks] = await Promise.all([
+    all<TaskFormOptions['workstreams'][number]>(
+      `SELECT w.id, w.category, w.kind, w.retainer_status,
+              (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id AND c.month = ? AND w.kind = 'retainer') AS cycle_id
+         FROM workstreams w WHERE w.project_id = ? AND w.archived_at IS NULL ORDER BY w.sort, w.created_at, w.id`,
+      monthOf(on),
+      project.id,
+    ),
+    all<TaskFormOptions['deliverables'][number]>(
+      `SELECT d.id, d.name, d.workstream_id, d.cycle_id, d.state
+         FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id
+        WHERE w.project_id = ? AND w.archived_at IS NULL AND d.archived_at IS NULL AND d.state <> 'delivered'
+        ORDER BY w.sort, w.created_at, LOWER(d.name), d.id`,
+      project.id,
+    ),
+    all<Omit<TaskFormOptions['people'][number], 'on_project'> & { on_project: number }>(
+      `SELECT u.id, u.name, u.level, (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id))::int AS on_project
+         FROM users u WHERE u.active = 1 AND u.level IN ('admin', 'manager', 'member') ${can(viewer, 'task.assign') ? '' : 'AND u.id = ?'}
+        ORDER BY on_project DESC, LOWER(u.name), u.id`,
+      project.id,
+      ...(can(viewer, 'task.assign') ? [] : [viewer.id]),
+    ),
+    all<TaskFormOptions['reviewers'][number]>(
+      "SELECT id, name FROM users WHERE active = 1 AND level IN ('admin', 'manager') ORDER BY LOWER(name), id",
+    ),
+    all<TaskFormOptions['tasks'][number]>(
+      `SELECT t.id, t.title, t.state, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
+        WHERE t.project_id = ? AND t.archived_at IS NULL AND t.state <> 'done' ORDER BY LOWER(t.title), t.id`,
+      project.id,
+    ),
+  ])
+  return { project, workstreams, deliverables, people: people.map((u) => ({ ...u, on_project: u.on_project === 1 })), reviewers, tasks }
 }
 
 // ---- making and changing a task -------------------------------------------------------------------------------
