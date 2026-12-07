@@ -426,8 +426,12 @@ describe('the Workstream itself', () => {
   it('archive and restore', async () => {
     expect(await ws.archiveWorkstream(w.manager, website)).toEqual(OK)
     expect((await row(website))?.archived_at).toBeTruthy()
-    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' })).toEqual({ ok: false, error: 'This project already has a Website workstream.' })
+    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' })).toEqual({
+      ok: false, error: 'This project has an archived Website workstream. Restore it instead.',
+    })
+    expect((await stagesOf(website)).length).toBe(6)
     expect(await ws.restoreWorkstream(w.manager, website)).toEqual(OK)
+    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' })).toEqual({ ok: false, error: 'This project already has a Website workstream.' })
     expect((await row(website))?.archived_at).toBeNull()
   })
 
@@ -478,5 +482,55 @@ describe('who may', () => {
     // Inactive people and the Client Level see nothing at all.
     expect(await ws.advanceStage(w.inactive, w.A.workstream)).toEqual(MISSING)
     expect(await ws.advanceStage(w.clientLevel, w.A.workstream)).toEqual(MISSING)
+  })
+})
+
+describe('a lead joins the Project', () => {
+  const membersOf = (projectId: string) =>
+    all<{ user_id: string }>('SELECT user_id FROM project_members WHERE project_id = ? ORDER BY user_id', projectId)
+  const added = (userId: string, projectId: string) =>
+    all("SELECT 1 FROM activity WHERE kind = 'assignment' AND what = 'Added a member' AND subject_id = ? AND new_value = (SELECT name FROM users WHERE id = ?)", projectId, userId)
+  const notices = (userId: string) => all("SELECT 1 FROM notices WHERE kind = 'project-added' AND user_id = ?", userId)
+
+  it('a new Workstream\'s lead who was not on the Project is on it afterwards, with the record and the notice', async () => {
+    expect(await ws.workstreamDetail(w.memberA, w.B.workstream)).toBeNull()
+    const id = madeId(await ws.addWorkstream(w.manager, w.B.id, { category: 'campaigns', leadId: w.memberA.id }))
+    expect((await membersOf(w.B.id)).map((m) => m.user_id)).toContain(w.memberA.id)
+    expect(await added(w.memberA.id, w.B.id)).toHaveLength(1)
+    expect(await notices(w.memberA.id)).toHaveLength(1)
+    expect((await ws.workstreamDetail(w.memberA, id))?.workstream.lead_id).toBe(w.memberA.id)
+    expect(await ws.workstreamDetail(w.memberA, w.B.workstream)).not.toBeNull()
+  })
+
+  it('a changed lead who was not on the Project joins it', async () => {
+    expect(await ws.workstreamDetail(w.outsider, w.B.workstream)).toBeNull()
+    expect(await ws.updateWorkstream(w.manager, w.B.workstream, { leadId: w.outsider.id })).toEqual(OK)
+    expect(await ws.workstreamDetail(w.outsider, w.B.workstream)).not.toBeNull()
+    expect(await added(w.outsider.id, w.B.id)).toHaveLength(1)
+    expect(await notices(w.outsider.id)).toHaveLength(1)
+  })
+
+  it('a lead already on the Project gets no second row, record or notice', async () => {
+    const before = await membersOf(w.B.id)
+    madeId(await ws.addWorkstream(w.manager, w.B.id, { category: 'brand_experience', leadId: w.memberB.id }))
+    expect(await ws.updateWorkstream(w.manager, w.B.workstream, { leadId: w.memberB.id })).toEqual(OK)
+    expect(await ws.updateWorkstream(w.manager, w.B.workstream, { leadId: w.outsider.id })).toEqual(OK)
+    expect(await membersOf(w.B.id)).toEqual(before)
+    expect(await added(w.memberB.id, w.B.id)).toHaveLength(0)
+    expect(await notices(w.memberB.id)).toHaveLength(0)
+    expect(await added(w.outsider.id, w.B.id)).toHaveLength(1)
+    expect(await notices(w.outsider.id)).toHaveLength(1)
+  })
+
+  it('rolls back with the Workstream when the caller\'s transaction fails', async () => {
+    await expect(
+      tx(async () => {
+        expect((await ws.addWorkstream(w.admin, w.B.id, { category: 'social_media', leadId: w.inactive.id })).ok).toBe(false)
+        expect((await ws.addWorkstream(w.admin, w.A.id, { category: 'performance_marketing', leadId: w.memberB.id })).ok).toBe(true)
+        throw new Error('the caller failed')
+      }),
+    ).rejects.toThrow('the caller failed')
+    expect((await membersOf(w.A.id)).map((m) => m.user_id)).not.toContain(w.memberB.id)
+    expect(await get("SELECT 1 FROM workstreams WHERE project_id = ? AND category = 'performance_marketing'", w.A.id)).toBeUndefined()
   })
 })

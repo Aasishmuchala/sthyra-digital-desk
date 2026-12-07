@@ -16,6 +16,7 @@ import { dueFromRule } from './duerules'
 import { today } from './format'
 import { workstreamBlocked } from './notify/events'
 import { workstreamProgress } from './progress'
+import { addMember } from './projects'
 import { copyTemplateInto } from './templates'
 import type { Cycle, Milestone, Project, Result, User, Workstream, WorkstreamStage } from './types'
 
@@ -95,6 +96,16 @@ async function canLead(userId: string): Promise<boolean> {
   return !!u && u.active === 1 && u.level !== 'client'
 }
 
+/**
+ * A Workstream's lead joins the Project's members, with addMember's record and notice; someone already on it gets
+ * neither. Called inside the caller's tx() after canLead() and a visible Project were checked, so addMember cannot
+ * refuse; if it ever did, throwing rolls the whole change back rather than leaving a lead who cannot open the Project.
+ */
+async function leadJoins(actor: User, projectId: string, leadId: string): Promise<void> {
+  const added = await addMember(actor, projectId, leadId)
+  if (!added.ok) throw new Error(`The lead could not join the Project: ${added.error}`)
+}
+
 const label = (w: { category: Category }) => CATEGORIES_LABEL[w.category]
 const wsSubject = (id: string) => ({ type: 'workstream', id }) as const
 const base = (w: { id: string }, p: Project) => ({ subject: wsSubject(w.id), projectId: p.id, clientId: p.client_id })
@@ -155,7 +166,7 @@ export async function addWorkstream(actor: User, projectId: string, input: AddWo
   const kind: WorkstreamKind = v.kind ?? t?.default_kind ?? 'fixed'
   if (kind === 'retainer' && v.dueOn) return fail(NO_END)
   const startOn = v.startOn ?? project.start_on ?? on
-  const already = `This project already has a ${CATEGORIES_LABEL[v.category]} workstream.`
+  const cat = CATEGORIES_LABEL[v.category]
 
   const made = await tx(async (): Promise<Result<{ id: string }>> => {
     const id = newId()
@@ -167,7 +178,15 @@ export async function addWorkstream(actor: User, projectId: string, input: AddWo
       id, projectId, v.category, kind, v.leadId ?? null, startOn, v.dueOn ?? null, kind === 'retainer' ? 'running' : null,
       sort?.n ?? 0, now(),
     )
-    if (changes === 0) return fail(already)
+    if (changes === 0) {
+      const there = await get<{ archived_at: string | null }>('SELECT archived_at FROM workstreams WHERE project_id = ? AND category = ?', projectId, v.category)
+      return fail(
+        there?.archived_at
+          ? `This project has an archived ${cat} workstream. Restore it instead.`
+          : `This project already has a ${cat} workstream.`,
+      )
+    }
+    if (v.leadId) await leadJoins(actor, projectId, v.leadId)
 
     let cycle: { id: string; month: string; first: boolean } | undefined
     if (kind === 'retainer') {
@@ -555,6 +574,7 @@ export async function updateWorkstream(actor: User, id: string, fields: Workstre
   }
   await tx(async () => {
     await run('UPDATE workstreams SET start_on = ?, due_on = ?, lead_id = ? WHERE id = ?', next.start_on, next.due_on, next.lead_id, id)
+    if (next.lead_id && next.lead_id !== w.lead_id) await leadJoins(actor, w.project_id, next.lead_id)
   })
   const b = { ...base(w, found.data.project), detail: label(w) }
   if (next.start_on !== w.start_on) await record(actor, { ...b, kind: 'dates', what: 'Changed the start date', from: w.start_on, to: next.start_on })
