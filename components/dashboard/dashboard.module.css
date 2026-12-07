@@ -1,0 +1,6 @@
+/* The Dashboard's two wide rows of tiles. The mock-up writes minmax(420px, 1fr) inline, which would push a phone's
+   page sideways and beat the stylesheet's one-column rule; here a tile never asks for more than the row has. Layout only. */
+:global(.tiles).wide { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+@media (max-width: 640px) {
+  :global(.tiles).wide { grid-template-columns: 1fr; }
+}
