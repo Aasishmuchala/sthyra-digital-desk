@@ -279,6 +279,22 @@ describe('startNextCycle and cyclesOf', () => {
     expect(await rt.startNextCycle(w.manager, dec, '2027-01-09')).toEqual({ ok: false, error: 'The February 2027 cycle is already made.' })
   })
 
+  it('startNextCycle is refused while the Retainer is paused and writes nothing; once resumed it makes the Cycle', async () => {
+    // The Brand Experience Retainer was paused in "a paused Retainer … make nothing" and still is.
+    const paused = (await get<{ id: string }>("SELECT id FROM workstreams WHERE project_id = ? AND category = 'brand_experience'", w.A.id))!.id
+    expect(await get('SELECT retainer_status FROM workstreams WHERE id = ?', paused)).toEqual({ retainer_status: 'paused' })
+    const before = await get('SELECT count(*)::int AS n FROM activity WHERE project_id = ?', w.A.id)
+    expect(await rt.startNextCycle(w.manager, paused, '2027-01-08')).toEqual({ ok: false, error: 'Resume the retainer first.' })
+    expect(await months(paused)).toEqual(['2027-01'])
+    expect(await get('SELECT count(*)::int AS n FROM activity WHERE project_id = ?', w.A.id)).toEqual(before)
+    // Not allowed and hidden come before it, as for every other answer.
+    expect(await rt.startNextCycle(w.memberA, paused, '2027-01-08')).toEqual(DENIED)
+    expect(await rt.startNextCycle(w.memberB, paused, '2027-01-08')).toEqual(MISSING)
+    expect(await rt.resumeRetainer(w.manager, paused)).toEqual(OK)
+    expect(await rt.startNextCycle(w.manager, paused, '2027-01-08')).toEqual({ ok: true, data: { id: expect.any(String), month: '2027-02' } })
+    expect(await months(paused)).toEqual(['2027-01', '2027-02'])
+  })
+
   it('cyclesOf: newest first, the current one marked, counts that skip unassigned subtasks', async () => {
     await run("UPDATE tasks SET state = 'done' WHERE cycle_id = (SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-02') AND title IN ('Reel', 'Reel: edit')", social)
     await run("UPDATE deliverables SET state = 'delivered' WHERE cycle_id = (SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-02')", social)
