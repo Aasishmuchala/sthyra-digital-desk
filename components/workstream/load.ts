@@ -13,7 +13,7 @@ import { dayOf, daysBetween } from '@/lib/format'
 import type { ProjectPage } from '@/lib/projects'
 import type { User } from '@/lib/types'
 import { linkHost, linkTitle, stagePlace } from '@/components/project/words'
-import type { CycleView, DeliverableView, LinkView, SectionView } from './types'
+import type { CycleView, DeliverableView, LinkTarget, LinkView, SectionView } from './types'
 
 const SETTLED = new Set(['approved', 'delivered'])
 
@@ -26,6 +26,7 @@ function deliverableView(d: DeliverableRow, on: string, link: DeliverableView['l
   return {
     id: d.id,
     name: d.name,
+    description: d.description ?? null,
     state: d.state,
     allowed: d.archived_at || locked ? [] : d.allowed_states,
     rounds_used: d.rounds_used,
@@ -51,6 +52,8 @@ export type Loaded = {
   sections: SectionView[]
   /** The Working files panel: every live link of the Project, newest first. */
   links: LinkView[]
+  /** What "Add link" may point at: each Workstream and its live Deliverables (a Retainer's current Cycle's). */
+  linkTargets: LinkTarget[]
   /** Per Workstream, for the progress tiles: where it stands and its Deliverables approved (a Retainer's current Cycle). */
   tiles: Record<string, { place: string; approved: number; total: number; done_on: string | null }>
 }
@@ -74,6 +77,8 @@ export async function loadSections(
   const projectIs = archived ? 'archived' : page.project.status !== 'active' ? PROJECT_STATUSES_LABEL[page.project.status] : null
 
   const tiles: Loaded['tiles'] = {}
+  const targets = new Map<string, LinkTarget>()
+  const deliverableNames = new Map<string, string>()
   const sections = await Promise.all(
     page.workstreams.map(async (w, i): Promise<SectionView | null> => {
       const [detail, rows, cycleRows] = await Promise.all([
@@ -83,7 +88,9 @@ export async function loadSections(
       ])
       if (!detail) return null
       const ws = detail.workstream
-      const stages = detail.stages.map((s) => ({ id: s.id, name: s.name, skipped: s.skipped === 1 }))
+      const stages = detail.stages.map((s) => ({
+        id: s.id, name: s.name, skipped: s.skipped === 1, what_happens: s.what_happens ?? null, finished_when: s.finished_when ?? null,
+      }))
       const live = stages.filter((s) => !s.skipped)
 
       const cycles: CycleView[] = cycleRows.map((c) => ({
@@ -124,6 +131,8 @@ export async function loadSections(
       const shown = deliverables.filter((d) => !d.archived)
 
       const tileRows = rows.filter((d) => !d.archived_at && (ws.kind !== 'retainer' || inCycle(d.cycle_id, current)))
+      targets.set(w.id, { id: w.id, name: CATEGORIES_LABEL[w.category], deliverables: tileRows.map((d) => ({ id: d.id, name: d.name })) })
+      for (const d of rows) deliverableNames.set(d.id, d.name)
       tiles[w.id] = {
         place: ws.kind === 'retainer' ? '' : stagePlace(stages, detail.currentStageId),
         approved: tileRows.filter((d) => SETTLED.has(d.state)).length,
@@ -153,7 +162,7 @@ export async function loadSections(
         since_on: ws.kind === 'fixed' ? (currentStage?.started_on ?? null) : null,
         place: ws.kind === 'fixed' ? stagePlace(stages, currentStageId) : '',
         move,
-        nextStageId: move === 'cycle' ? (nextLive?.id ?? null) : null,
+        nextStageId: move === 'cycle' || move === 'next' ? (nextLive?.id ?? null) : null,
         done_on: ws.done_on,
         blocked_reason: ws.blocked_reason,
         blocked_on: ws.blocked_at ? dayOf(ws.blocked_at) : null,
@@ -177,6 +186,7 @@ export async function loadSections(
         },
         cycles,
         viewed,
+        current_cycle: current ? { id: current.id, stage_id: cycleRows.find((c) => c.id === current.id)?.stage_id ?? null } : null,
         next_cycle:
           ws.kind === 'retainer'
             ? { month, this_month: month === on.slice(0, 7), made_on: nextCycleMadeOn(on), made: cycles.some((c) => c.month === month), project_is: projectIs }
@@ -186,6 +196,7 @@ export async function loadSections(
           ? {
               id: h.deliverable.id,
               name: h.deliverable.name,
+              description: h.deliverable.description ?? null,
               events: h.events.map((e) => ({ id: e.id, at: e.at, who: e.user_name, from: e.from_state, to: e.to_state, round: e.round, note: e.note })),
             }
           : null,
@@ -193,9 +204,12 @@ export async function loadSections(
     }),
   )
 
+  const where = (l: LinkRow) =>
+    [l.workstream_id ? names.get(l.workstream_id) : null, l.deliverable_id ? deliverableNames.get(l.deliverable_id) : null].filter(Boolean).join(' · ') || null
   return {
     sections: sections.filter((s): s is SectionView => s !== null),
-    links: links.map((l) => linkView(l, viewer, l.workstream_id ? (names.get(l.workstream_id) ?? null) : null)),
+    links: links.map((l) => linkView(l, viewer, where(l))),
+    linkTargets: page.workstreams.map((w) => targets.get(w.id)).filter((t): t is LinkTarget => !!t),
     tiles,
   }
 }

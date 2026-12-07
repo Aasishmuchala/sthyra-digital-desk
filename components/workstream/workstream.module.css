@@ -30,6 +30,10 @@
 /* A Deliverable's history, opened from its name (?d=<id>). */
 .history { margin-top: 22px; padding: 18px 20px; border: 1px solid var(--line); border-radius: min(var(--rp), 16px); background: var(--raise); }
 
+/* A Deliverable's notes: two lines at most in the table, whole in its history. */
+:global(.tbl) td .notes { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 42ch; white-space: normal; }
+.notesWhole { margin: 8px 0 0; max-width: 72ch; white-space: pre-line; color: var(--ink2); font-size: 14px; }
+
 /* The table's last column of quiet actions. */
 .acts { white-space: nowrap; text-align: right; }
 .acts > * + * { margin-left: 12px; }
@@ -41,6 +45,10 @@
 .stageName input { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 8px 12px; background: var(--well); border: var(--bw) solid var(--edge); border-radius: var(--r); color: var(--ink); font-family: var(--sans); font-size: 15px; }
 .stageMoves { display: inline-flex; align-items: center; gap: 12px; }
 .struck { text-decoration: line-through; color: var(--ink3) !important; }
+.stageNotes { flex: 1 1 100%; margin: 0; }
+
+/* What happens in the current Stage, quietly under the Stage strip. */
+.stageNow { margin: 10px 0 0; max-width: 72ch; }
 
 /* A form's second, quieter part (archive). */
 .danger { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }

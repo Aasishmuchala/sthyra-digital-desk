@@ -1,14 +1,14 @@
 'use client'
 // Deliverables' quiet controls (Admin and Manager): "Add deliverable" (on a Retainer into the Cycle being viewed, with
-// "Repeats every cycle"), "Edit" on a row (the same fields and a correction of the rounds used) with "Archive
-// deliverable" inside it, and "Restore" on an archived one.
+// "Repeats every cycle"), "Edit" on a row (the same fields, its notes whole, and a correction of the rounds used) with
+// "Archive deliverable" inside it, and "Restore" on an archived one.
 import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addDeliverableTo, archiveDeliverableNow, editDeliverable, restoreDeliverableNow } from '@/app/projects/[code]/workstream-actions'
 import type { Person, StageView } from './types'
 import s from './workstream.module.css'
 
-type Now = { name: string; stage_id: string | null; owner_id: string | null; due_on: string | null; rounds_agreed: number; rounds_used: number; recurring: boolean }
+type Now = { name: string; description: string | null; stage_id: string | null; owner_id: string | null; due_on: string | null; rounds_agreed: number; rounds_used: number; recurring: boolean }
 
 const num = (v: FormDataEntryValue | null) => (v === null || String(v).trim() === '' ? undefined : Number(v))
 
@@ -52,6 +52,10 @@ function Fields({ key0, now, stages, people, retainer, edit }: { key0: string; n
           <input type="checkbox" name="recurring" defaultChecked={now?.recurring ?? false} /> Repeats every cycle
         </label>
       ) : null}
+      <div className="field" style={{ gridColumn: '1 / -1' }}>
+        <label htmlFor={`${key0}-notes`}>Notes</label>
+        <textarea id={`${key0}-notes`} name="notes" maxLength={5000} rows={3} defaultValue={now?.description ?? ''} />
+      </div>
     </div>
   )
 }
@@ -81,6 +85,7 @@ function AddForm({ workstreamId, cycleId, stages, people, retainer }: { workstre
         const f = new FormData(e.currentTarget)
         const input = {
           name: String(f.get('name') ?? ''),
+          description: String(f.get('notes') ?? '').trim() || null,
           stageId: String(f.get('stage') ?? '') || null,
           ownerId: String(f.get('owner') ?? '') || null,
           dueOn: String(f.get('due') ?? '') || null,
@@ -118,6 +123,7 @@ function EditForm({ id, now, stages, people, retainer }: { id: string; now: Now;
           // Only what changed is sent, so the history records real changes only.
           const next = {
             name: String(f.get('name') ?? ''),
+            description: String(f.get('notes') ?? '').trim() || null,
             stageId: String(f.get('stage') ?? '') || null,
             ownerId: String(f.get('owner') ?? '') || null,
             dueOn: String(f.get('due') ?? '') || null,
@@ -127,6 +133,7 @@ function EditForm({ id, now, stages, people, retainer }: { id: string; now: Now;
           }
           const fields = {
             ...(next.name !== now.name ? { name: next.name } : {}),
+            ...(next.description !== (now.description?.trim() || null) ? { description: next.description } : {}),
             ...(next.stageId !== now.stage_id ? { stageId: next.stageId } : {}),
             ...(next.ownerId !== now.owner_id ? { ownerId: next.ownerId } : {}),
             ...(next.dueOn !== now.due_on ? { dueOn: next.dueOn } : {}),

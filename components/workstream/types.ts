@@ -3,13 +3,19 @@
 import type { Category, DeliverableState, RetainerStatus, WorkstreamKind } from '@/lib/domain'
 import type { Late } from '@/lib/delayed'
 
-export type StageView = { id: string; name: string; skipped: boolean }
+/** A Stage with what happens in it and when it is finished, copied from its Template (null when not written). */
+export type StageView = { id: string; name: string; skipped: boolean; what_happens: string | null; finished_when: string | null }
+
+/** A Workstream "Add link" may point at, with the Deliverables it may name. */
+export type LinkTarget = { id: string; name: string; deliverables: { id: string; name: string }[] }
 
 export type LinkView = { id: string; title: string; host: string; url: string; where: string | null; mine: boolean }
 
 export type DeliverableView = {
   id: string
   name: string
+  /** Its notes (from the Template, or written by hand); null when none. */
+  description: string | null
   state: DeliverableState
   /** The states the viewer may move it to (lib/deliverables.ts `allowed_states`); empty: no control. */
   allowed: DeliverableState[]
@@ -49,6 +55,7 @@ export type CycleView = {
 export type HistoryView = {
   id: string
   name: string
+  description: string | null
   events: { id: string; at: string; who: string | null; from: DeliverableState | null; to: DeliverableState; round: number | null; note: string | null }[]
 }
 
@@ -65,8 +72,8 @@ export type SectionView = {
   since_on: string | null
   /** 'Stage 3 of 6', 'last Stage', ''. */
   place: string
-  /** The move control: 'next' (advanceStage), 'finish' (advanceStage from the last Stage), 'cycle' (setCycleStage to
-   *  `nextStageId`), or null (no move: an earlier Cycle, a Cycle at its last Stage, a finished one). */
+  /** The move control: 'next' (setStage to `nextStageId`), 'finish' (finishWorkstream at the last Stage), 'cycle'
+   *  (setCycleStage to `nextStageId`), or null (no move: an earlier Cycle, a Cycle at its last Stage, a finished one). */
   move: 'next' | 'finish' | 'cycle' | null
   nextStageId: string | null
   done_on: string | null
@@ -90,6 +97,8 @@ export type SectionView = {
    *  status label when it is not Active ('Paused'), else null. */
   cycles: CycleView[]
   viewed: CycleView | null
+  /** A Retainer's current Cycle and its Stage, for "Make current" in the Stages dialog; null on a Fixed-scope one. */
+  current_cycle: { id: string; stage_id: string | null } | null
   next_cycle: { month: string; this_month: boolean; made_on: string; made: boolean; project_is: string | null } | null
   /** Every Deliverable approved or delivered and the last Stage reached (or finished): drawn as the mock-up's short panel. */
   settled: boolean

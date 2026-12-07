@@ -216,7 +216,7 @@ export default async function ProjectPage({ params, searchParams }: {
               links={ws.links}
               canAdd={!archived && can(user, 'link.add', { onProject })}
               staff={!archived && can(user, 'link.archive', { addedByMe: false })}
-              workstreams={page.workstreams.map((w) => ({ id: w.id, name: CATEGORIES_LABEL[w.category] }))}
+              workstreams={ws.linkTargets}
               locked={archived}
             />
 

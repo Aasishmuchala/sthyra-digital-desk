@@ -1,7 +1,9 @@
 'use client'
-// The quiet controls at the foot of a Workstream's section (Admin and Manager): "Edit stages" (rename, move up and
-// down, skip or bring back, add one) and "Edit workstream" (lead, start, and a Fixed-scope one's due date), with
-// "Archive workstream" inside it behind a second press.
+// The quiet controls at the foot of a Workstream's section (Admin and Manager): "Edit stages" (each Stage with what
+// happens in it and when it is finished, as its Template says; rename, move up and down, skip or bring back, "Make
+// current" on any live Stage that is not, add one) and "Edit workstream" (lead, start, and a Fixed-scope one's due
+// date), with "Archive workstream" inside it behind a second press. "Make current" moves a Fixed-scope Workstream, or a
+// Retainer's current Cycle, to that Stage, forward or back.
 import { useState } from 'react'
 import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { ActError, useAct } from '@/components/ui/useAct'
@@ -9,24 +11,39 @@ import {
   addStageTo,
   archiveWorkstreamNow,
   editWorkstream,
+  moveCycleStage,
   moveStageTo,
   renameStageNow,
+  setStageNow,
   skipStageNow,
 } from '@/app/projects/[code]/workstream-actions'
 import type { Person, StageView } from './types'
 import s from './workstream.module.css'
 
-export function StagesDialog({ id, name, stages, currentId }: { id: string; name: string; stages: StageView[]; currentId: string | null }) {
+/** What "Make current" moves: the Workstream itself (Fixed-scope), a Retainer's current Cycle, or nothing (a finished
+ * Workstream, a Retainer with no Cycle yet). */
+export type MakeCurrent = { cycleId: string | null } | null
+
+export function StagesDialog({ id, name, stages, currentId, makeCurrent }: {
+  id: string
+  name: string
+  stages: StageView[]
+  /** The Stage marked "Now": a Fixed-scope Workstream's, or a Retainer's current Cycle's. */
+  currentId: string | null
+  makeCurrent: MakeCurrent
+}) {
   return (
     <Dialog title={`Stages of ${name}`} trigger="Edit stages" triggerClass="textbtn">
-      <Stages id={id} stages={stages} currentId={currentId} />
+      <Stages id={id} stages={stages} currentId={currentId} makeCurrent={makeCurrent} />
     </Dialog>
   )
 }
 
-function Stages({ id, stages, currentId }: { id: string; stages: StageView[]; currentId: string | null }) {
+function Stages({ id, stages, currentId, makeCurrent }: { id: string; stages: StageView[]; currentId: string | null; makeCurrent: MakeCurrent }) {
   const { pending, error, act } = useAct()
   const [added, setAdded] = useState('')
+  const makeNow = (stageId: string) =>
+    act(() => (makeCurrent?.cycleId ? moveCycleStage(makeCurrent.cycleId, stageId) : setStageNow(id, stageId)))
   return (
     <div>
       <ol className={s.stageList}>
@@ -54,11 +71,17 @@ function Stages({ id, stages, currentId }: { id: string; stages: StageView[]; cu
               {x.id === currentId ? (
                 <span className="small">Now</span>
               ) : (
-                <button type="button" className="textbtn" disabled={pending} aria-label={`${x.skipped ? 'Bring back' : 'Skip'} ${x.name}`} onClick={() => act(() => skipStageNow(x.id, !x.skipped))}>
-                  {x.skipped ? 'Bring back' : 'Skip'}
-                </button>
+                <>
+                  {makeCurrent && !x.skipped ? (
+                    <button type="button" className="textbtn" disabled={pending} aria-label={`Make ${x.name} current`} onClick={() => makeNow(x.id)}>Make current</button>
+                  ) : null}
+                  <button type="button" className="textbtn" disabled={pending} aria-label={`${x.skipped ? 'Bring back' : 'Skip'} ${x.name}`} onClick={() => act(() => skipStageNow(x.id, !x.skipped))}>
+                    {x.skipped ? 'Bring back' : 'Skip'}
+                  </button>
+                </>
               )}
             </span>
+            <StageNotes stage={x} />
           </li>
         ))}
       </ol>
@@ -77,6 +100,18 @@ function Stages({ id, stages, currentId }: { id: string; stages: StageView[]; cu
       <ActError error={error} />
       <p className="small" style={{ marginTop: 12 }}>A skipped Stage stays in the list, struck through, and is passed over by &ldquo;Move to next stage&rdquo;.</p>
     </div>
+  )
+}
+
+/** What happens in a Stage and when it is finished, as its Template says; nothing when neither is written. */
+export function StageNotes({ stage, className }: { stage: StageView; className?: string }) {
+  if (!stage.what_happens && !stage.finished_when) return null
+  return (
+    <p className={`small ${className ?? s.stageNotes}`}>
+      {stage.what_happens}
+      {stage.what_happens && stage.finished_when ? ' · ' : null}
+      {stage.finished_when ? <>Finished when: {stage.finished_when}</> : null}
+    </p>
   )
 }
 

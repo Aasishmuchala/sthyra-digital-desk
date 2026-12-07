@@ -51,10 +51,19 @@ export async function restoreWorkstreamNow(id: string): Promise<Result> {
   return done(await ws.restoreWorkstream(me, id), { tasks: true, calendar: true })
 }
 
-export async function nextStage(id: string): Promise<Result> {
+/** "Move to next stage" and "Make current" on a Fixed-scope Workstream: the Stage the page offered, exactly. A second
+ * press from a page that is out of date finds the Workstream already there and changes nothing. */
+export async function setStageNow(id: string, stageId: string): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await ws.advanceStage(me, id), { tasks: true, calendar: true })
+  return done(await ws.setStage(me, id, stageId), { tasks: true, calendar: true })
+}
+
+/** "Finish workstream", offered at the last Stage. */
+export async function finishWorkstreamNow(id: string): Promise<Result> {
+  const me = await actionUser('admin', 'manager')
+  if (!me) return NO
+  return done(await ws.finishWorkstream(me, id), { tasks: true, calendar: true })
 }
 
 export async function moveCycleStage(cycleId: string, stageId: string): Promise<Result> {

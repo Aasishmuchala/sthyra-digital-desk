@@ -1,5 +1,6 @@
-// A Deliverable's history (?d=<id>), from its events in deliverableDetail, newest first: when, who moved it from what
-// to what, the Revision round it stood at, and the note. Drawn inside its Workstream's section. Server component.
+// A Deliverable's history (?d=<id>): its notes, whole, then its events from deliverableDetail, newest first: when, who
+// moved it from what to what, the Revision round it stood at, and the note. Drawn inside its Workstream's section.
+// Server component.
 import Link from 'next/link'
 import { DELIVERABLE_STATES_LABEL } from '@/lib/domain'
 import { ActivityWhen } from '@/components/ui/ActivityLine'
@@ -15,6 +16,7 @@ export function History({ history, on, closeHref }: { history: HistoryView; on: 
         <h3 className="h3" id={id}>History of {history.name}</h3>
         <Link className="small" href={closeHref}>Close history</Link>
       </div>
+      {history.description ? <p className={s.notesWhole} aria-label={`Notes on ${history.name}`}>{history.description}</p> : null}
       {history.events.length === 0 ? (
         <Empty>Its state has not changed yet.</Empty>
       ) : (

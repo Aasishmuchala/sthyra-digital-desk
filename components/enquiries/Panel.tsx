@@ -1,5 +1,6 @@
 // One Enquiry's panel under the board ('?e=<id>'): its facts, its notes with "Add a note", and, while it is open, the
-// controls that move it on or close it. A Won or Lost Enquiry has no move or close controls; a Won one cannot be
+// controls that move it on or close it: "Move to <next Stage>", and in the facts a Stage select that moves it to any
+// open Stage, back as well. A Won or Lost Enquiry has no move or close controls; a Won one cannot be
 // edited either (the library refuses it), so its panel shows the Project it became. An Enquiry that is not Won can be
 // archived from the foot of the panel; an archived one says so under its heading, offers "Restore enquiry" and nothing
 // that changes it (the library refuses an edit, a move and a close on it); its notes are read, with no "Add a note".
@@ -16,6 +17,7 @@ import type { ClientNote } from '@/lib/types'
 import { EnquiryForm, type Choice, type ContactPick } from './EnquiryForm'
 import { MarkLost, MarkWon, MoveStage, NoteForm, type WonDefaults } from './Controls'
 import { ArchiveEnquiry } from './ArchiveEnquiry'
+import { StageSelect } from './StageSelect'
 
 const NEXT: Partial<Record<EnquiryStage, EnquiryStage>> = { new: 'discovery', discovery: 'proposal_sent' }
 
@@ -82,7 +84,7 @@ export function Panel({
         <div><dt>Categories</dt><dd>{categories}</dd></div>
         {hasValue ? <div><dt>Expected value</dt><dd className="num"><Money value={value} /></dd></div> : null}
         {e.owner_name ? <div><dt>Owner</dt><dd>{e.owner_name}</dd></div> : null}
-        <div><dt>Stage</dt><dd>{ENQUIRY_STAGES_LABEL[e.stage]}</dd></div>
+        <div><dt>Stage</dt><dd>{open && !archived ? <StageSelect key={e.stage} id={e.id} stage={e.stage} /> : ENQUIRY_STAGES_LABEL[e.stage]}</dd></div>
         <div><dt>Added</dt><dd>{fmtShort(e.received_on)}</dd></div>
         {e.source ? <div><dt>Source</dt><dd>{e.source}</dd></div> : null}
         {e.proposal_sent_on ? <div><dt>Proposal sent</dt><dd>{fmtShort(e.proposal_sent_on)}</dd></div> : null}

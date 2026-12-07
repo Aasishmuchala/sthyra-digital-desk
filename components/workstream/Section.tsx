@@ -17,7 +17,7 @@ import { DeliverableState } from './DeliverableState'
 import { Deliverables, waiting } from './Deliverables'
 import { History } from './History'
 import { SectionActions } from './SectionActions'
-import { EditWorkstream, StagesDialog } from './WorkstreamForms'
+import { EditWorkstream, StageNotes, StagesDialog } from './WorkstreamForms'
 import { AddDeliverable, EditDeliverable } from './DeliverableForms'
 import { MilestoneControls } from './MilestoneControls'
 import { CreateCycleNow, RetainerActions } from './RetainerActions'
@@ -76,6 +76,7 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
   const retainer = w.kind === 'retainer'
   const viewedMonth = w.viewed?.month ?? ''
   const earlier = retainer && !!w.viewed && w.cycles.some((c) => c.current && c.month > viewedMonth)
+  const currentStage = w.done_on ? null : (w.stages.find((x) => x.id === w.currentStageId) ?? null)
   const actions = staff ? (
     <SectionActions
       id={w.id}
@@ -85,11 +86,18 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
       nextStageId={w.nextStageId}
       finished={!!w.done_on}
       blocked={!!w.blocked_reason}
+      retainer={retainer}
     />
   ) : null
   const foot = staff ? (
     <>
-      <StagesDialog id={w.id} name={name} stages={w.stages} currentId={w.currentStageId} />
+      <StagesDialog
+        id={w.id}
+        name={name}
+        stages={w.stages}
+        currentId={retainer ? (w.current_cycle?.stage_id ?? null) : w.currentStageId}
+        makeCurrent={retainer ? (w.current_cycle ? { cycleId: w.current_cycle.id } : null) : w.done_on ? null : { cycleId: null }}
+      />
       <EditWorkstream id={w.id} name={name} retainer={retainer} now={{ lead_id: w.lead_id, start_on: w.start_on, due_on: w.due_on }} people={people} />
     </>
   ) : null
@@ -129,7 +137,7 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
               {staff && !d.archived ? (
                 <EditDeliverable
                   id={d.id}
-                  now={{ name: d.name, stage_id: d.stage_id, owner_id: d.owner_id, due_on: d.due_on, rounds_agreed: d.rounds_agreed, rounds_used: d.rounds_used, recurring: d.recurring }}
+                  now={{ name: d.name, description: d.description, stage_id: d.stage_id, owner_id: d.owner_id, due_on: d.due_on, rounds_agreed: d.rounds_agreed, rounds_used: d.rounds_used, recurring: d.recurring }}
                   stages={w.stages}
                   people={people}
                   retainer={false}
@@ -172,6 +180,7 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
         </div>
       ) : null}
       <StageStrip label={retainer ? `${month} cycle stages` : `${name} stages`} stages={w.stages} currentId={w.currentStageId} />
+      {currentStage ? <StageNotes stage={currentStage} className={s.stageNow} /> : null}
 
       <div className={s.facts}>
         <div>

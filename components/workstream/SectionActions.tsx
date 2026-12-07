@@ -1,22 +1,27 @@
 'use client'
-// The buttons at the head of a Workstream's section (Admin and Manager): "Move to next stage" ("Finish workstream" on
-// the last Stage; on a Retainer it moves the Cycle being viewed), "Reopen" once finished, "Mark as Blocked…" with what
-// it waits for or "Clear blocked", and "Add milestone" (on a Retainer, into the Cycle being viewed).
+// The buttons at the head of a Workstream's section (Admin and Manager): "Move to next stage" (it names the Stage the
+// page offered, so a press from a page that is out of date moves nothing twice; on a Retainer it moves the Cycle being
+// viewed), "Finish workstream" at the last Stage, "Reopen" once finished, "Mark as Blocked…" with what it waits for or
+// "Clear blocked", and "Add milestone" (on a Retainer, into the Cycle being viewed, with "Repeats every cycle").
 import { useState } from 'react'
 import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { ActError, useAct } from '@/components/ui/useAct'
+import s from './workstream.module.css'
 import {
   addMilestoneTo,
   blockWorkstreamNow,
+  finishWorkstreamNow,
   moveCycleStage,
-  nextStage,
   reopenWorkstreamNow,
+  setStageNow,
   unblockWorkstreamNow,
 } from '@/app/projects/[code]/workstream-actions'
 
-export function SectionActions({ id, name, move, cycleId, nextStageId, finished, blocked }: {
+export function SectionActions({ id, name, move, cycleId, nextStageId, finished, blocked, retainer }: {
   id: string
   name: string
+  /** A Retainer: its Milestone may repeat every Cycle. */
+  retainer: boolean
   move: 'next' | 'finish' | 'cycle' | null
   /** The Cycle being viewed, on a Retainer. */
   cycleId: string | null
@@ -28,9 +33,14 @@ export function SectionActions({ id, name, move, cycleId, nextStageId, finished,
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
-        {move === 'next' || move === 'finish' ? (
-          <button type="button" className="btn sm quiet" disabled={pending} onClick={() => act(() => nextStage(id))}>
-            {move === 'finish' ? 'Finish workstream' : 'Move to next stage'}
+        {move === 'next' && nextStageId ? (
+          <button type="button" className="btn sm quiet" disabled={pending} onClick={() => act(() => setStageNow(id, nextStageId))}>
+            Move to next stage
+          </button>
+        ) : null}
+        {move === 'finish' ? (
+          <button type="button" className="btn sm quiet" disabled={pending} onClick={() => act(() => finishWorkstreamNow(id))}>
+            Finish workstream
           </button>
         ) : null}
         {move === 'cycle' && cycleId && nextStageId ? (
@@ -49,7 +59,7 @@ export function SectionActions({ id, name, move, cycleId, nextStageId, finished,
           </Dialog>
         )}
         <Dialog title={`Add a milestone to ${name}`} trigger="Add milestone" triggerClass="btn sm quiet">
-          <MilestoneForm id={id} cycleId={cycleId} />
+          <MilestoneForm id={id} cycleId={cycleId} retainer={retainer} />
         </Dialog>
       </div>
       <ActError error={error} />
@@ -79,7 +89,7 @@ function BlockForm({ id }: { id: string }) {
   )
 }
 
-function MilestoneForm({ id, cycleId }: { id: string; cycleId: string | null }) {
+function MilestoneForm({ id, cycleId, retainer }: { id: string; cycleId: string | null; retainer: boolean }) {
   const close = useDialogClose()
   const { pending, error, act } = useAct()
   return (
@@ -87,7 +97,12 @@ function MilestoneForm({ id, cycleId }: { id: string; cycleId: string | null }) 
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
-        const input = { name: String(f.get('name') ?? ''), dueOn: String(f.get('due') ?? '') || null, cycleId }
+        const input = {
+          name: String(f.get('name') ?? ''),
+          dueOn: String(f.get('due') ?? '') || null,
+          cycleId,
+          ...(retainer ? { recurring: f.get('recurring') === 'on' } : {}),
+        }
         act(() => addMilestoneTo(id, input), () => close())
       }}
     >
@@ -100,6 +115,11 @@ function MilestoneForm({ id, cycleId }: { id: string; cycleId: string | null }) 
           <label htmlFor={`ms-due-${id}`}>Date</label>
           <input id={`ms-due-${id}`} name="due" type="date" />
         </div>
+        {retainer ? (
+          <label className={s.check}>
+            <input type="checkbox" name="recurring" /> Repeats every cycle
+          </label>
+        ) : null}
       </div>
       {cycleId ? <p className="small" style={{ marginTop: 10 }}>It belongs to the cycle on screen.</p> : null}
       <ActError error={error} />

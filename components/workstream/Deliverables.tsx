@@ -1,4 +1,5 @@
-// A Workstream's Deliverables as the mock-up's table: name (a link to its history, ?d=<id>), its state (a control when
+// A Workstream's Deliverables as the mock-up's table: name (a link to its history, ?d=<id>, where its notes are shown
+// whole) with its notes in two lines at most, its state (a control when
 // the viewer may move it), the Revision round, who owns it (and who reviews it while in Internal review), what it waits
 // for, and its working file. Admin and Manager get a quiet "Edit" per row, or "Restore" on an archived one. Server
 // component; plain data in.
@@ -63,6 +64,7 @@ export function Deliverables({ label, rows, on, staff, history, stages, people, 
               <tr key={d.id}>
                 <td>
                   <Link href={history(d.id)}><b>{d.name}</b></Link>
+                  {d.description ? <span className={`sub ${s.notes}`}>{d.description}</span> : null}
                   {d.late_days !== null || d.out_of_scope || d.archived ? (
                     <span className="sub" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {d.late_days !== null ? <DelayedChip days={d.late_days} /> : null}
@@ -97,7 +99,7 @@ export function Deliverables({ label, rows, on, staff, history, stages, people, 
                     ) : (
                       <EditDeliverable
                         id={d.id}
-                        now={{ name: d.name, stage_id: d.stage_id, owner_id: d.owner_id, due_on: d.due_on, rounds_agreed: d.rounds_agreed, rounds_used: d.rounds_used, recurring: d.recurring }}
+                        now={{ name: d.name, description: d.description, stage_id: d.stage_id, owner_id: d.owner_id, due_on: d.due_on, rounds_agreed: d.rounds_agreed, rounds_used: d.rounds_used, recurring: d.recurring }}
                         stages={stages}
                         people={people}
                         retainer={retainer}
