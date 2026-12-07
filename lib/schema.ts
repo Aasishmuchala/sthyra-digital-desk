@@ -498,6 +498,8 @@ CREATE TABLE IF NOT EXISTS digest_runs (
 CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
 
 CREATE INDEX IF NOT EXISTS clients_by_owner ON clients(owner_id);
+-- Two live Clients never share a name (in any case); lib/clients.ts answers its "name taken" refusal when this refuses.
+CREATE UNIQUE INDEX IF NOT EXISTS clients_live_name ON clients (lower(name)) WHERE archived_at IS NULL;
 CREATE INDEX IF NOT EXISTS users_by_client ON users(client_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS contacts_by_client ON contacts(client_id);

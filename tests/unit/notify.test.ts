@@ -143,8 +143,10 @@ describe('a notice about a Project goes only to people who may see that Project'
   const kindFor = async (userId: string, kind: string) => (await notices(userId)).filter((x) => x.kind === kind).length
 
   beforeAll(async () => {
-    // The test world's Projects take the codes SD-26-001 and SD-26-002: the rows above step aside.
+    // The test world's Projects take the codes SD-26-001 and SD-26-002, and its Client the name Kaveri Estates (a live
+    // Client's name is unique): the rows above step aside.
     await db.run("UPDATE projects SET code = replace(code, 'SD-26-', 'SD-25-')")
+    await db.run("UPDATE clients SET name = 'Kaveri Estates (earlier)' WHERE id = 'c1'")
     w = await (await import('./helpers/world')).makeWorld()
     tk = await import('@/lib/tasks')
     pr = await import('@/lib/projects')

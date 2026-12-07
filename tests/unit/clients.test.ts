@@ -136,6 +136,36 @@ describe('Clients', () => {
   })
 })
 
+describe('two Clients cannot get one name at the same moment', () => {
+  const DUP = { ok: false, error: 'A client with that name already exists.' }
+  /** Each round's answers, or what was thrown; then the rounds that were not exactly one ok and one refusal. */
+  const badRounds = async (pair: (i: number) => [Promise<unknown>, Promise<unknown>]) => {
+    const bad: { round: number; answers: unknown[] }[] = []
+    for (let i = 0; i < 20; i++) {
+      const settled = await Promise.allSettled(pair(i))
+      const answers = settled.map((x) => (x.status === 'fulfilled' ? x.value : `threw: ${String(x.reason)}`))
+      const oks = answers.filter((a) => (a as { ok?: boolean }).ok === true).length
+      const dups = answers.filter((a) => JSON.stringify(a) === JSON.stringify(DUP)).length
+      if (oks !== 1 || dups !== 1) bad.push({ round: i, answers })
+    }
+    return bad
+  }
+
+  it('two createClient calls at once with one name: one is made, the other is refused, twenty rounds', async () => {
+    expect(await badRounds((i) => [createClient(w.manager, { name: `Race ${i}` }), createClient(w.admin, { name: `race ${i}` })])).toEqual([])
+  })
+
+  it('two renames to one name at once: one goes through, the other is refused', async () => {
+    const made: string[] = []
+    for (let i = 0; i < 40; i++) {
+      const r = await createClient(w.manager, { name: `Rename source ${i}` })
+      if (!r.ok) throw new Error(r.error)
+      made.push(r.data.id)
+    }
+    expect(await badRounds((i) => [updateClient(w.manager, made[2 * i], { name: `Renamed ${i}` }), updateClient(w.admin, made[2 * i + 1], { name: `RENAMED ${i}` })])).toEqual([])
+  })
+})
+
 describe('Contacts', () => {
   it('clears the primary flag on the others when a new one is made primary', async () => {
     const added = await addContact(w.manager, w.client, { name: 'Sana Rao', email: 'sana@kaveri.test', isPrimary: true })

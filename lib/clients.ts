@@ -279,6 +279,18 @@ async function ownerName(ownerId: string): Promise<string | null> {
 
 const DUPLICATE = 'A client with that name already exists.'
 
+/** The work's answer, or the "name taken" refusal when the database's unique index refused a second live Client of
+ * that name (two people at the same moment). Caught outside the transaction: inside it, the transaction is over. */
+async function nameGuarded<T>(work: () => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    return await work()
+  } catch (e) {
+    const err = e as { code?: string; constraint_name?: string }
+    if (err.code === '23505' && err.constraint_name === 'clients_live_name') return fail(DUPLICATE)
+    throw e
+  }
+}
+
 // --- Clients ---------------------------------------------------------------------------------------------------
 
 const clientFields = {
@@ -303,7 +315,7 @@ export async function createClient(actor: User, input: CreateClientInput): Promi
   const v = parsed.data
   const ownerId = v.ownerId ?? null
   if (ownerId && !(await ownerName(ownerId))) return fail(GONE)
-  return tx(async () => {
+  return nameGuarded(() => tx(async () => {
     if (await liveNameTaken(v.name, null)) return fail(DUPLICATE)
     const id = newId()
     await run(
@@ -315,7 +327,7 @@ export async function createClient(actor: User, input: CreateClientInput): Promi
     )
     await record(actor, { kind: 'other', what: 'Added a client', detail: v.name, subject: { type: 'client', id }, clientId: id })
     return { ok: true as const, data: { id } }
-  })
+  }))
 }
 
 const updateSchema = z.object({ name: NAME('A name').optional(), ...clientFields })
@@ -333,7 +345,7 @@ export async function updateClient(actor: User, id: string, patch: UpdateClientI
   const parsed = updateSchema.safeParse(patch)
   if (!parsed.success) return fail(firstError(parsed.error))
   const v = parsed.data as Record<string, string | null | undefined>
-  return tx(async () => {
+  return nameGuarded(() => tx(async () => {
     const current = await get<{ name: string; owner_id: string | null; archived_at: string | null }>(
       'SELECT name, owner_id, archived_at FROM clients WHERE id = ?',
       id,
@@ -364,7 +376,7 @@ export async function updateClient(actor: User, id: string, patch: UpdateClientI
       })
     }
     return { ok: true as const, data: { id } }
-  })
+  }))
 }
 
 /** Archives a Client. Refused while an unarchived Project of theirs is Active or Paused. */
@@ -389,7 +401,7 @@ export async function archiveClient(actor: User, id: string): Promise<Result<{ i
 export async function restoreClient(actor: User, id: string): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
   if (typeof id !== 'string') return fail(GONE)
-  return tx(async () => {
+  return nameGuarded(() => tx(async () => {
     const c = await get<{ name: string; archived_at: string | null }>('SELECT name, archived_at FROM clients WHERE id = ?', id)
     if (!c) return fail(GONE)
     if (!c.archived_at) return { ok: true as const, data: { id } }
@@ -397,7 +409,7 @@ export async function restoreClient(actor: User, id: string): Promise<Result<{ i
     await run('UPDATE clients SET archived_at = NULL WHERE id = ?', id)
     await audit(actor, 'Restored a client', c.name)
     return { ok: true as const, data: { id } }
-  })
+  }))
 }
 
 // --- Contacts --------------------------------------------------------------------------------------------------
