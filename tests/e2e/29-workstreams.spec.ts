@@ -17,9 +17,14 @@ const BLOCKED = 'Waiting for product photographs from the client'
 
 const main = (page: Page) => page.locator('main')
 const section = (page: Page, category: string) => main(page).locator(`#ws-${category}`)
-const deliverable = (name: string) =>
+// By Project and name: a Project made from a Template by an earlier spec (23 wins an Enquiry) has Deliverables of the
+// same names ("Logo options", "Brand guidelines").
+const deliverable = (code: string, name: string) =>
   row<{ id: string; state: string; rounds_used: number; due_on: string | null; archived_at: string | null }>(
-    'SELECT id, state, rounds_used, due_on, archived_at FROM deliverables WHERE name = ?',
+    `SELECT d.id, d.state, d.rounds_used, d.due_on, d.archived_at
+       FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id JOIN projects p ON p.id = w.project_id
+      WHERE p.code = ? AND d.name = ?`,
+    code,
     name,
   )
 
@@ -96,7 +101,7 @@ test('"Logo options" uses its Revision rounds, then reads Out of scope; its hist
   await move(meera, 'Logo options', 'With client', 'Changes requested')
   await expect(logo).toContainText('Revision round 3 of 2')
   await expect(logo.getByText('Out of scope', { exact: true })).toBeVisible()
-  await until(() => deliverable('Logo options'), (d) => d?.state === 'changes_requested' && d.rounds_used === 3, 'three rounds used')
+  await until(() => deliverable('SD-26-011', 'Logo options'), (d) => d?.state === 'changes_requested' && d.rounds_used === 3, 'three rounds used')
 
   // The history, from its name.
   await logo.getByRole('link', { name: 'Logo options' }).click()
@@ -116,7 +121,7 @@ test('"Logo options" uses its Revision rounds, then reads Out of scope; its hist
   await edit.getByRole('button', { name: 'Save deliverable' }).click()
   await expect(edit).toBeHidden()
   await expect(logo).toContainText('Revision round 1 of 2')
-  await until(() => deliverable('Logo options'), (d) => d?.state === 'with_client' && d.rounds_used === 1, 'Logo options as seeded')
+  await until(() => deliverable('SD-26-011', 'Logo options'), (d) => d?.state === 'with_client' && d.rounds_used === 1, 'Logo options as seeded')
 })
 
 test('"Add workstream" offers neither Branding nor Website on SD-26-011', async ({ as }) => {
@@ -161,7 +166,7 @@ test('Ishaan adds a Deliverable to SD-26-015, changes its date, archives it and 
   await expect(add).toBeHidden()
   const teaser = camp.getByRole('row').filter({ hasText: 'Launch teaser cut' })
   await expect(teaser).toContainText('Rohan Das')
-  await until(() => deliverable('Launch teaser cut'), (d) => d?.due_on === '2026-12-18', 'the new Deliverable')
+  await until(() => deliverable('SD-26-015', 'Launch teaser cut'), (d) => d?.due_on === '2026-12-18', 'the new Deliverable')
 
   await teaser.getByRole('button', { name: 'Edit', exact: true }).click()
   const edit = admin.getByRole('dialog', { name: 'Edit Launch teaser cut' })
@@ -169,19 +174,19 @@ test('Ishaan adds a Deliverable to SD-26-015, changes its date, archives it and 
   await edit.getByRole('button', { name: 'Save deliverable' }).click()
   await expect(edit).toBeHidden()
   await expect(teaser).toContainText('20 Dec')
-  await until(() => deliverable('Launch teaser cut'), (d) => d?.due_on === '2026-12-20', 'the new date')
+  await until(() => deliverable('SD-26-015', 'Launch teaser cut'), (d) => d?.due_on === '2026-12-20', 'the new date')
 
   await teaser.getByRole('button', { name: 'Edit', exact: true }).click()
   await admin.getByRole('dialog', { name: 'Edit Launch teaser cut' }).getByRole('button', { name: 'Archive deliverable' }).click()
   await expect(teaser).toHaveCount(0)
-  await until(() => deliverable('Launch teaser cut'), (d) => !!d?.archived_at, 'the Deliverable archived')
+  await until(() => deliverable('SD-26-015', 'Launch teaser cut'), (d) => !!d?.archived_at, 'the Deliverable archived')
 
   await main(admin).getByRole('link', { name: 'Show archived' }).click()
   await admin.waitForURL((u) => u.searchParams.get('archived') === '1')
   await expect(teaser.getByText('Archived', { exact: true })).toBeVisible()
   await teaser.getByRole('button', { name: 'Restore Launch teaser cut' }).click()
   await expect(teaser.getByText('Archived', { exact: true })).toHaveCount(0)
-  await until(() => deliverable('Launch teaser cut'), (d) => d !== undefined && d.archived_at === null, 'the Deliverable restored')
+  await until(() => deliverable('SD-26-015', 'Launch teaser cut'), (d) => d !== undefined && d.archived_at === null, 'the Deliverable restored')
   await expect(main(admin).getByRole('link', { name: 'Hide archived' })).toBeVisible()
 })
 
@@ -209,8 +214,8 @@ test('Zoya moves "Brand guidelines" only once she works on it, and only as far a
 
   // Her pattern illustrations feed the guidelines. The task panel's Deliverable field is another screen's, so the link
   // is made here behind the screen and undone at the end.
-  const guidelines = (await deliverable('Brand guidelines'))!
-  const task = (await row<{ id: string }>("SELECT id FROM tasks WHERE title = 'Illustrations for the brand pattern'"))!
+  const guidelines = (await deliverable('SD-26-011', 'Brand guidelines'))!
+  const task = (await row<{ id: string }>("SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.code = 'SD-26-011' AND t.title = 'Illustrations for the brand pattern'"))!
   await write('UPDATE tasks SET deliverable_id = ? WHERE id = ?', guidelines.id, task.id)
   try {
     await zoya.reload({ waitUntil: 'networkidle' })
@@ -221,13 +226,13 @@ test('Zoya moves "Brand guidelines" only once she works on it, and only as far a
     await expect(dialog.getByRole('button', { name: 'Approved', exact: true })).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Internal review', exact: true }).click()
     await expect(dialog).toBeHidden()
-    await until(() => deliverable('Brand guidelines'), (d) => d?.state === 'internal_review', 'Brand guidelines in Internal review')
+    await until(() => deliverable('SD-26-011', 'Brand guidelines'), (d) => d?.state === 'internal_review', 'Brand guidelines in Internal review')
 
     // Meera puts it back to In progress, as seeded.
     const meera = await as(person('manager', 'Meera'))
     await meera.goto('/projects/SD-26-011', { waitUntil: 'networkidle' })
     await move(meera, 'Brand guidelines', 'Internal review', 'In progress')
-    await until(() => deliverable('Brand guidelines'), (d) => d?.state === 'in_progress', 'Brand guidelines back In progress')
+    await until(() => deliverable('SD-26-011', 'Brand guidelines'), (d) => d?.state === 'in_progress', 'Brand guidelines back In progress')
   } finally {
     await write('UPDATE tasks SET deliverable_id = NULL WHERE id = ?', task.id)
   }
