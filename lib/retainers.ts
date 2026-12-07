@@ -39,6 +39,14 @@ export function nextMonth(month: string): string {
   return monthOf(addDays(cycleBounds(month).endsOn, 1))
 }
 
+/** How many days before a month starts the nightly job makes its Cycle (lib/jobs/cycles.ts). */
+export const CYCLE_LEAD_DAYS = 5
+
+/** The day the job makes next month's Cycle: the first day of the month after `on`, less CYCLE_LEAD_DAYS. */
+export function nextCycleMadeOn(on = today()): string {
+  return addDays(`${nextMonth(monthOf(on))}-01`, -CYCLE_LEAD_DAYS)
+}
+
 // ---- finding and checking -------------------------------------------------------------------------------------
 
 /** Found and visible first ("not found" for both), then allowed, then a Retainer. */
@@ -273,7 +281,10 @@ export async function startNextCycle(actor: User, workstreamId: string, on = tod
 export type CycleRow = {
   id: string
   month: string
+  stage_id: string | null
   stage_name: string | null
+  starts_on: string
+  ends_on: string
   /** The Cycle for the month of `on`, else the latest. */
   current: boolean
   tasks_total: number
@@ -288,7 +299,7 @@ export async function cyclesOf(viewer: User, workstreamId: string, on = today())
   const found = await workstreamFor(workstreamId, viewer)
   if (!found || found.row.kind !== 'retainer') return []
   const rows = await all<Omit<CycleRow, 'current'>>(
-    `SELECT c.id, c.month, s.name AS stage_name,
+    `SELECT c.id, c.month, c.stage_id, s.name AS stage_name, c.starts_on, c.ends_on,
             (SELECT count(*)::int FROM tasks t WHERE t.cycle_id = c.id AND t.archived_at IS NULL
                 AND (t.parent_id IS NULL OR t.assignee_id IS NOT NULL)) AS tasks_total,
             (SELECT count(*)::int FROM tasks t WHERE t.cycle_id = c.id AND t.archived_at IS NULL

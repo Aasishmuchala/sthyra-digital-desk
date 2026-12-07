@@ -1,16 +1,15 @@
 // The nightly job that makes each Retainer's next Cycle (docs/decisions.md 4 and 12): next month's tasks appear five
 // days before the month starts. For every unarchived, running Retainer on an unarchived Active Project that has Cycles:
 //   (1) no Cycle for the month of `on` → make it (catches up after a missed night);
-//   (2) the first day of next month is 5 days away or fewer → make next month's.
+//   (2) the first day of next month is CYCLE_LEAD_DAYS (5) days away or fewer → make next month's: from
+//       nextCycleMadeOn(on), the day the Project page shows.
 // A month at or before the latest Cycle is never made (a Retainer that starts later is left alone). Each Workstream
 // runs in its own tx(), so one that fails is rolled back whole and the rest still run. Running twice makes nothing new:
 // the Cycle row is the claim (lib/retainers.ts writeCycle).
 import { all, get, tx } from '@/lib/db'
 import { daysBetween, today } from '@/lib/format'
-import { nextMonth, writeCycle, type MadeCycle } from '@/lib/retainers'
+import { CYCLE_LEAD_DAYS, nextMonth, writeCycle, type MadeCycle } from '@/lib/retainers'
 import { monthOf } from '@/lib/workstreams'
-
-const LEAD_DAYS = 5
 
 export async function makeDueCycles(on: string = today()): Promise<{ made: number }> {
   const due = await all<{ id: string }>(
@@ -22,7 +21,7 @@ export async function makeDueCycles(on: string = today()): Promise<{ made: numbe
   )
   const current = monthOf(on)
   const next = nextMonth(current)
-  const soon = daysBetween(on, `${next}-01`) <= LEAD_DAYS
+  const soon = daysBetween(on, `${next}-01`) <= CYCLE_LEAD_DAYS
   let made = 0
   for (const w of due) {
     try {

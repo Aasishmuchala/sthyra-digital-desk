@@ -10,8 +10,8 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, cycleFor, milestoneFor, projectFor, workstreamFor, type Found } from './access'
 import { audit, record } from './audit'
-import { workstreamDelayed } from './delayed'
-import { CATEGORIES, CATEGORIES_LABEL, WORKSTREAM_KINDS, type Category, type WorkstreamKind } from './domain'
+import { workstreamDelayed, workstreamLate, type Late } from './delayed'
+import { CATEGORIES, CATEGORIES_LABEL, WORKSTREAM_KINDS, type Category, type DeliverableState, type WorkstreamKind } from './domain'
 import { dueFromRule } from './duerules'
 import { today } from './format'
 import { workstreamBlocked } from './notify/events'
@@ -453,8 +453,13 @@ const MilestoneFields = z.object({
   dueOn: OptDay,
   note: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().max(500).nullable().optional()),
   stageId: z.string().min(1).nullable().optional(),
+  /** Copied into the next Cycle (a Retainer's). */
+  recurring: z.boolean().optional(),
 })
 export type MilestoneInput = z.input<typeof MilestoneFields>
+
+const AddMilestoneFields = MilestoneFields.extend({ cycleId: z.preprocess((v) => (v === '' ? null : v), z.string().min(1).nullable().optional()) })
+export type AddMilestoneInput = z.input<typeof AddMilestoneFields>
 
 function milestoneError(e: z.ZodError): string {
   const bad = e.issues[0]
@@ -466,20 +471,29 @@ function milestoneError(e: z.ZodError): string {
 const stageOfWorkstream = async (stageId: string | null | undefined, workstreamId: string): Promise<boolean> =>
   stageId == null || !!(await get('SELECT 1 AS one FROM workstream_stages WHERE id = ? AND workstream_id = ?', stageId, workstreamId))
 
-export async function addMilestone(actor: User, workstreamId: string, input: MilestoneInput): Promise<Result<{ id: string }>> {
+/**
+ * Adds a Milestone. `cycleId` must be a Cycle of this Workstream; on a Retainer without one it goes where createTask
+ * puts a new task: the Cycle for the month of `on`, else none.
+ */
+export async function addMilestone(actor: User, workstreamId: string, input: AddMilestoneInput, on = today()): Promise<Result<{ id: string }>> {
   const found = await editable(actor, workstreamFor(workstreamId, actor))
   if (!found.ok) return found
-  const parsed = MilestoneFields.safeParse(input)
+  const parsed = AddMilestoneFields.safeParse(input)
   if (!parsed.success) return fail(milestoneError(parsed.error))
   const v = parsed.data
   if (!(await stageOfWorkstream(v.stageId, workstreamId))) return fail(NOT_FOUND)
+  let cycleId = v.cycleId ?? null
+  if (cycleId && !(await get('SELECT 1 AS one FROM cycles WHERE id = ? AND workstream_id = ?', cycleId, workstreamId))) return fail(NOT_FOUND)
+  if (!cycleId && found.data.row.kind === 'retainer') {
+    cycleId = (await get<{ id: string }>('SELECT id FROM cycles WHERE workstream_id = ? AND month = ?', workstreamId, monthOf(on)))?.id ?? null
+  }
   const id = newId()
   await tx(async () => {
     const sort = await get<{ n: number }>('SELECT COALESCE(max(sort) + 1, 0)::int AS n FROM milestones WHERE workstream_id = ?', workstreamId)
     await run(
-      `INSERT INTO milestones (id, workstream_id, stage_id, name, due_on, note, sort, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, workstreamId, v.stageId ?? null, v.name, v.dueOn ?? null, v.note ?? null, sort?.n ?? 0, actor.id, now(),
+      `INSERT INTO milestones (id, workstream_id, cycle_id, stage_id, name, due_on, note, recurring, sort, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, workstreamId, cycleId, v.stageId ?? null, v.name, v.dueOn ?? null, v.note ?? null, v.recurring ? 1 : 0, sort?.n ?? 0, actor.id, now(),
     )
   })
   if (v.dueOn) {
@@ -491,7 +505,7 @@ export async function addMilestone(actor: User, workstreamId: string, input: Mil
   return ok({ id })
 }
 
-/** Changes a Milestone's name, date, note or Stage; a changed date is recorded. */
+/** Changes a Milestone's name, date, note, Stage or whether it repeats; a changed date is recorded. */
 export async function updateMilestone(actor: User, id: string, patch: Partial<MilestoneInput>): Promise<Result> {
   const found = await editable(actor, milestoneFor(id, actor))
   if (!found.ok) return found
@@ -506,9 +520,13 @@ export async function updateMilestone(actor: User, id: string, patch: Partial<Mi
     due_on: v.dueOn !== undefined ? (v.dueOn ?? null) : m.due_on,
     note: v.note !== undefined ? (v.note ?? null) : m.note,
     stage_id: v.stageId !== undefined ? (v.stageId ?? null) : m.stage_id,
+    recurring: v.recurring !== undefined ? (v.recurring ? 1 : 0) : m.recurring,
   }
   await tx(async () => {
-    await run('UPDATE milestones SET name = ?, due_on = ?, note = ?, stage_id = ? WHERE id = ?', next.name, next.due_on, next.note, next.stage_id, id)
+    await run(
+      'UPDATE milestones SET name = ?, due_on = ?, note = ?, stage_id = ?, recurring = ? WHERE id = ?',
+      next.name, next.due_on, next.note, next.stage_id, next.recurring, id,
+    )
   })
   if (next.due_on !== m.due_on) {
     await record(actor, {
@@ -620,6 +638,11 @@ export type WorkstreamDetail = {
   milestones: Milestone[]
   progress: number | null
   delayed: boolean
+  /** Why it reads late and since when: its unarchived Milestones, its own date and its Deliverables that count now
+   * (a Retainer's: its latest Cycle's). Null when nothing is late. */
+  late: Late | null
+  /** Who marked it Blocked; null when not Blocked. */
+  blocked_by_name: string | null
 }
 
 /** One Workstream with its Stages, Cycles and Milestones; null when missing or hidden from `viewer`. */
@@ -637,6 +660,16 @@ export async function workstreamDetail(viewer: User, id: string, on = today()): 
     const c = cycles.find((x) => x.month === monthOf(on)) ?? cycles[cycles.length - 1]
     currentStageId = c?.stage_id ?? null
   }
+  // The Deliverables that count now: a Retainer's latest Cycle's only.
+  const latest = workstream.kind === 'retainer' ? (cycles[cycles.length - 1]?.id ?? null) : null
+  const deliverables =
+    workstream.kind === 'retainer' && !latest
+      ? []
+      : await all<{ name: string; state: DeliverableState; due_on: string | null; archived_at: string | null }>(
+          `SELECT name, state, due_on, archived_at FROM deliverables
+            WHERE workstream_id = ? AND archived_at IS NULL ${latest ? 'AND cycle_id = ?' : ''}`,
+          ...(latest ? [id, latest] : [id]),
+        )
   return {
     workstream,
     stages,
@@ -645,5 +678,7 @@ export async function workstreamDetail(viewer: User, id: string, on = today()): 
     milestones,
     progress: workstreamProgress({ kind: workstream.kind, done_on: workstream.done_on, stage_id: currentStageId }, stages),
     delayed: workstreamDelayed(workstream, milestones, on),
+    late: workstreamLate(workstream, milestones, deliverables, on),
+    blocked_by_name: workstream.blocked_at ? await nameOf(workstream.blocked_by) : null,
   }
 }

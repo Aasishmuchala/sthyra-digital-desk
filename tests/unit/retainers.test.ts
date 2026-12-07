@@ -286,8 +286,38 @@ describe('startNextCycle and cyclesOf', () => {
     expect(rows.map((r) => r.month)).toEqual(['2027-05', '2027-04', '2027-03', '2027-02', '2027-01'])
     expect(rows.filter((r) => r.current).map((r) => r.month)).toEqual(['2027-02'])
     expect(rows[3]).toMatchObject({ stage_name: 'Create', tasks_total: 8, tasks_done: 1, deliverables_total: 2, deliverables_delivered: 2 })
+    expect(rows[3]).toMatchObject({ stage_id: stages[1], starts_on: '2027-02-01', ends_on: '2027-02-28' })
+    const plain = await all<{ id: string; stage_id: string | null; starts_on: string; ends_on: string }>(
+      'SELECT id, stage_id, starts_on, ends_on FROM cycles WHERE workstream_id = ? ORDER BY month DESC',
+      social,
+    )
+    expect(rows.map(({ id, stage_id, starts_on, ends_on }) => ({ id, stage_id, starts_on, ends_on }))).toEqual(plain)
     expect((await rt.cyclesOf(w.manager, social, '2027-09-01')).filter((r) => r.current).map((r) => r.month)).toEqual(['2027-05'])
     expect(await rt.cyclesOf(w.memberB, social, '2027-02-10')).toEqual([])
     expect(await rt.cyclesOf(w.manager, w.A.workstream, '2027-02-10')).toEqual([])
+  })
+})
+
+describe('nextCycleMadeOn', () => {
+  it('the first day of the month after the day, less CYCLE_LEAD_DAYS', () => {
+    expect(rt.CYCLE_LEAD_DAYS).toBe(5)
+    expect(rt.nextCycleMadeOn('2026-12-07')).toBe('2026-12-27')
+    expect(rt.nextCycleMadeOn('2026-12-28')).toBe('2026-12-27')
+    expect(rt.nextCycleMadeOn('2027-02-10')).toBe('2027-02-24')
+    expect(rt.nextCycleMadeOn('2028-02-10')).toBe('2028-02-25')
+    expect(rt.nextCycleMadeOn('2027-12-31')).toBe('2027-12-27')
+  })
+
+  // Last in the file: solo() hides every other Retainer.
+  it('makeDueCycles makes next month\'s Cycle on that day and not the day before', async () => {
+    const id = await retainer(w.B.id, 'brand_experience', '2027-03-01')
+    await solo(id)
+    const day = rt.nextCycleMadeOn('2027-03-10')
+    expect(day).toBe('2027-03-27')
+    await makeDueCycles('2027-03-26')
+    expect(await months(id)).toEqual(['2027-03'])
+    await makeDueCycles(day)
+    expect(await months(id)).toEqual(['2027-03', '2027-04'])
+    await run('UPDATE workstreams SET archived_at = ? WHERE id = ?', AT, id)
   })
 })

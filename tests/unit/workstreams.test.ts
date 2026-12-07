@@ -404,6 +404,29 @@ describe('Milestones', () => {
     expect(detail?.delayed).toBe(false)
     expect(await ws.updateMilestone(w.manager, id, { name: 'Again' })).toEqual(MISSING)
   })
+
+  it('into a Cycle: a Cycle of this Workstream only; without one a Retainer\'s goes to the month of the day; recurring', async () => {
+    const jan = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-01'", social))!.id
+    const feb = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-02'", social))!.id
+    const a = madeId(await ws.addMilestone(w.manager, social, { name: 'Report sent', cycleId: feb, recurring: true }))
+    expect(await get('SELECT cycle_id, recurring FROM milestones WHERE id = ?', a)).toEqual({ cycle_id: feb, recurring: 1 })
+    const b = madeId(await ws.addMilestone(w.manager, social, { name: 'Shoot day' }, '2027-01-20'))
+    expect(await get('SELECT cycle_id, recurring FROM milestones WHERE id = ?', b)).toEqual({ cycle_id: jan, recurring: 0 })
+    const c = madeId(await ws.addMilestone(w.manager, social, { name: 'No cycle that month' }, '2027-06-02'))
+    expect(await get('SELECT cycle_id FROM milestones WHERE id = ?', c)).toEqual({ cycle_id: null })
+    // A Fixed-scope Workstream has no Cycles; another Workstream's Cycle is not found.
+    const d = madeId(await ws.addMilestone(w.manager, w.A.workstream, { name: 'Fixed', recurring: false }))
+    expect(await get('SELECT cycle_id FROM milestones WHERE id = ?', d)).toEqual({ cycle_id: null })
+    expect(await ws.addMilestone(w.manager, w.A.workstream, { name: 'Elsewhere', cycleId: jan })).toEqual(MISSING)
+    expect(await ws.addMilestone(w.manager, social, { name: 'Nowhere', cycleId: 'nope' })).toEqual(MISSING)
+    expect(await ws.updateMilestone(w.manager, a, { recurring: false })).toEqual(OK)
+    expect(await get('SELECT recurring, cycle_id FROM milestones WHERE id = ?', a)).toEqual({ recurring: 0, cycle_id: feb })
+    expect(await ws.updateMilestone(w.manager, a, { name: 'Report out' })).toEqual(OK)
+    expect(await get('SELECT recurring FROM milestones WHERE id = ?', a)).toEqual({ recurring: 0 })
+    // cycleId is for adding only.
+    expect((await ws.updateMilestone(w.manager, a, { cycleId: jan } as never)).ok).toBe(false)
+    for (const m of [a, b, c, d]) expect(await ws.archiveMilestone(w.manager, m)).toEqual(OK)
+  })
 })
 
 describe('the Workstream itself', () => {
@@ -442,9 +465,48 @@ describe('the Workstream itself', () => {
     expect(d?.currentStageId).toBe(w.A.stages[1])
     expect(d?.cycles).toEqual([])
     expect(d?.progress).toBe(33)
+    expect(d?.late).toBeNull()
+    expect(d?.blocked_by_name).toBeNull()
     expect(await ws.workstreamDetail(w.memberA, w.B.workstream)).toBeNull()
     expect(await ws.workstreamDetail(w.outsider, w.A.workstream)).toBeNull()
     expect(await ws.workstreamDetail(w.manager, 'nope')).toBeNull()
+  })
+})
+
+describe('why a line reads late, and who Blocked it', () => {
+  it('late: the earliest passed day among its Milestones, its own date and its Deliverables', async () => {
+    // Written straight in: every Category's addWorkstream on Project B belongs to another test.
+    const id = await put('workstreams', { id: newId(), project_id: w.B.id, category: 'branding', kind: 'fixed', start_on: '2026-11-02', due_on: '2026-12-10', created_at: AT })
+    expect((await ws.workstreamDetail(w.admin, id, '2026-12-10'))?.late).toBeNull()
+    expect((await ws.workstreamDetail(w.admin, id, '2026-12-12'))?.late).toEqual({ days: 2, was_due_on: '2026-12-10', what: 'workstream', name: null })
+    await put('deliverables', { id: newId(), workstream_id: id, name: 'Strategy deck', due_on: '2026-12-05', created_at: AT })
+    await put('deliverables', { id: newId(), workstream_id: id, name: 'Gone', due_on: '2026-11-05', archived_at: AT, created_at: AT })
+    const byDeliverable = await ws.workstreamDetail(w.admin, id, '2026-12-12')
+    expect(byDeliverable?.late).toEqual({ days: 7, was_due_on: '2026-12-05', what: 'deliverable', name: 'Strategy deck' })
+    expect(byDeliverable?.delayed).toBe(true)
+    const m = madeId(await ws.addMilestone(w.admin, id, { name: 'Workshop', dueOn: '2026-12-01' }))
+    expect((await ws.workstreamDetail(w.admin, id, '2026-12-12'))?.late).toEqual({ days: 11, was_due_on: '2026-12-01', what: 'milestone', name: 'Workshop' })
+    expect(await ws.archiveMilestone(w.admin, m)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.admin, id, '2026-12-12'))?.late?.what).toBe('deliverable')
+  })
+
+  it('a Retainer counts only its latest Cycle\'s Deliverables', async () => {
+    const jan = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-01'", social))!.id
+    const feb = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-02'", social))!.id
+    const old = await put('deliverables', { id: newId(), workstream_id: social, cycle_id: jan, name: 'January posts', due_on: '2027-01-10', created_at: AT })
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toBeNull()
+    await put('deliverables', { id: newId(), workstream_id: social, cycle_id: feb, name: 'February posts', due_on: '2027-02-10', created_at: AT })
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toEqual({ days: 10, was_due_on: '2027-02-10', what: 'deliverable', name: 'February posts' })
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.delayed).toBe(false)
+    await run('UPDATE deliverables SET archived_at = ? WHERE workstream_id = ? AND name IN (?, ?)', AT, social, 'January posts', 'February posts')
+    expect(old).toBeTruthy()
+  })
+
+  it('blocked_by_name is who Blocked it, null once cleared', async () => {
+    expect(await ws.blockWorkstream(w.admin, w.A.workstream, 'Waiting for the copy')).toEqual(OK)
+    expect((await ws.workstreamDetail(w.memberA, w.A.workstream))?.blocked_by_name).toBe(w.admin.name)
+    expect(await ws.unblockWorkstream(w.manager, w.A.workstream)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.memberA, w.A.workstream))?.blocked_by_name).toBeNull()
   })
 })
 

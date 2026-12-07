@@ -244,6 +244,48 @@ describe('reads', () => {
     expect((await dl.listDeliverables(w.manager, { projectId: w.A.id })).find((d) => d.id === id)!.can_set_state).toBe(true)
   })
 
+  it('allowed_states: what each Level may move it to from where it is, the same answer setDeliverableState gives', async () => {
+    const id = await fresh('A', { ownerId: w.memberA.id })
+    const other = await fresh('A')
+    const states = async (u: typeof w.manager, d: string) => (await dl.listDeliverables(u, { projectId: w.A.id })).find((x) => x.id === d)!.allowed_states
+    expect(await states(w.memberA, id)).toEqual(['in_progress', 'internal_review'])
+    expect(await states(w.memberA, other)).toEqual([])
+    expect(await states(w.manager, id)).toEqual(['in_progress', 'internal_review', 'with_client', 'approved', 'delivered'])
+    await setRaw(id, 'with_client')
+    expect(await states(w.memberA, id)).toEqual([])
+    expect(await states(w.admin, id)).toEqual(DELIVERABLE_STATES.filter((s) => s !== 'with_client'))
+    await setRaw(id, 'internal_review')
+    expect(await states(w.memberA, id)).toEqual(['not_started', 'in_progress'])
+    // The pure rule, for every pair, against the operation.
+    for (const from of DELIVERABLE_STATES) {
+      await setRaw(id, from)
+      const allowed = dl.allowedStates(w.memberA, from, true)
+      expect(await states(w.memberA, id)).toEqual(allowed)
+      for (const to of DELIVERABLE_STATES.filter((s) => s !== from)) {
+        const r = await dl.setDeliverableState(w.memberA, id, to)
+        expect(r.ok, `${from} → ${to}`).toBe(allowed.includes(to))
+        await setRaw(id, from)
+      }
+    }
+  })
+
+  it('next_task: its open, dated, unarchived task due first, then by title', async () => {
+    const id = await fresh('A')
+    const t = (title: string, due: string | null, extra: Record<string, string> = {}) =>
+      put('tasks', { id: newId(), project_id: w.A.id, workstream_id: w.A.workstream, deliverable_id: id, title, due_on: due, created_by: w.manager.id, created_at: '2026-11-02T04:30:00.000Z', ...extra })
+    const next = async () => (await dl.listDeliverables(w.manager, { projectId: w.A.id })).find((d) => d.id === id)!.next_task
+    expect(await next()).toBeNull()
+    await t('Undated', null)
+    await t('Finished', '2026-12-01', { state: 'done' })
+    await t('Archived', '2026-12-01', { archived_at: '2026-11-03T04:30:00.000Z' })
+    expect(await next()).toBeNull()
+    await t('Later', '2026-12-20')
+    const b = await t('B draft', '2026-12-10')
+    await t('C draft', '2026-12-10')
+    expect(await next()).toEqual({ id: b, title: 'B draft', due_on: '2026-12-10' })
+    expect((await dl.deliverableDetail(w.manager, id))!.deliverable.next_task?.id).toBe(b)
+  })
+
   it('shows a Member only their Projects, and narrows by state and Workstream', async () => {
     const seen = await dl.listDeliverables(w.memberA)
     expect(seen.length).toBeGreaterThan(0)

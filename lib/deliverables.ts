@@ -54,8 +54,12 @@ export type DeliverableRow = Deliverable & {
   /** One more Revision round than were agreed. */
   out_of_scope: boolean
   delayed: boolean
-  /** Whether `viewer` may move it to at least one other state. */
+  /** Whether `viewer` may move it to at least one other state: `allowed_states.length > 0`. */
   can_set_state: boolean
+  /** The states `viewer` may move it to from where it is: exactly what setDeliverableState accepts from them. */
+  allowed_states: DeliverableState[]
+  /** Its unarchived, dated task that is not Done and is due first (then by title); null when none. */
+  next_task: { id: string; title: string; due_on: string } | null
 }
 
 export type DeliverableFilters = {
@@ -76,6 +80,29 @@ type Raw = Deliverable & {
   works_on: number
 }
 
+/**
+ * The one rule for moving a Deliverable: the states `actor` may move it to from `from`, the current state left out.
+ * `worksOn` is worksOnDeliverable(). setDeliverableState refuses every other state, and the reads list these.
+ */
+export function allowedStates(actor: User, from: DeliverableState, worksOn: boolean): DeliverableState[] {
+  return DELIVERABLE_STATES.filter((to) => to !== from && can(actor, 'deliverable.state', { worksOn, from, to }))
+}
+
+type NextTask = { deliverable_id: string; id: string; title: string; due_on: string }
+
+/** Each Deliverable's next task, in one query. */
+async function nextTasks(ids: string[]): Promise<Map<string, DeliverableRow['next_task']>> {
+  if (ids.length === 0) return new Map()
+  const rows = await all<NextTask>(
+    `SELECT DISTINCT ON (t.deliverable_id) t.deliverable_id, t.id, t.title, t.due_on
+       FROM tasks t
+      WHERE t.deliverable_id = ANY(string_to_array(?, ',')) AND t.archived_at IS NULL AND t.state <> 'done' AND t.due_on IS NOT NULL
+      ORDER BY t.deliverable_id, t.due_on, t.title, t.id`,
+    ids.join(','),
+  )
+  return new Map(rows.map(({ deliverable_id, ...t }) => [deliverable_id, t]))
+}
+
 async function select(viewer: User, where: string[], params: string[], archived: boolean, on: string): Promise<DeliverableRow[]> {
   const scope = projectScope(viewer)
   const found = await all<Raw>(
@@ -94,14 +121,18 @@ async function select(viewer: User, where: string[], params: string[], archived:
     ...scope.params,
     ...params,
   )
-  return found.map(({ works_on, ...d }) => ({
-    ...d,
-    out_of_scope: d.rounds_used > d.rounds_agreed,
-    delayed: deliverableDelayed(d, on),
-    can_set_state: DELIVERABLE_STATES.some(
-      (to) => to !== d.state && can(viewer, 'deliverable.state', { worksOn: works_on === 1, from: d.state, to }),
-    ),
-  }))
+  const next = await nextTasks(found.map((d) => d.id))
+  return found.map(({ works_on, ...d }) => {
+    const allowed = allowedStates(viewer, d.state, works_on === 1)
+    return {
+      ...d,
+      out_of_scope: d.rounds_used > d.rounds_agreed,
+      delayed: deliverableDelayed(d, on),
+      can_set_state: allowed.length > 0,
+      allowed_states: allowed,
+      next_task: next.get(d.id) ?? null,
+    }
+  })
 }
 
 /** The Deliverables `viewer` may see, newest Projects' codes first by code, then in order. */
@@ -293,7 +324,7 @@ export async function setDeliverableState(
   if (to === d.state) return ok({ outOfScope: d.rounds_used > d.rounds_agreed })
   if (to === 'changes_requested' && d.state !== 'with_client') return fail(ONLY_FROM_CLIENT)
   const worksOn = await worksOnDeliverable(actor.id, id)
-  if (!can(actor, 'deliverable.state', { worksOn, from: d.state, to })) return fail(NOT_ALLOWED)
+  if (!allowedStates(actor, d.state, worksOn).includes(to)) return fail(NOT_ALLOWED)
   const text = typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null
 
   const moved = await tx(async (): Promise<Result<{ outOfScope: boolean }>> => {
