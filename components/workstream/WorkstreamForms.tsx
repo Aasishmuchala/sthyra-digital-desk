@@ -114,9 +114,9 @@ function EditForm({ id, retainer, now, people }: { id: string; retainer: boolean
       >
         <div className="fields">
           <div className="field">
-            <label htmlFor={`ws-lead-${id}`}>Lead</label>
+            <label htmlFor={`ws-lead-${id}`}>Led by</label>
             <select id={`ws-lead-${id}`} name="lead" defaultValue={now.lead_id ?? ''}>
-              <option value="">No lead</option>
+              <option value="">Nobody yet</option>
               {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
