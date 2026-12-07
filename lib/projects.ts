@@ -505,6 +505,9 @@ export async function setProjectContacts(actor: User, projectId: string, contact
   if (!can(actor, 'project.edit')) return { ok: false, error: NOT_ALLOWED }
   const found = await projectFor(projectId, actor)
   if (!found) return { ok: false, error: NOT_FOUND }
+  const notOwn = { ok: false, error: 'Choose only this Client’s Contacts.' } as const
+  // A tampered call may send anything: only a list of non-empty texts can name Contacts.
+  if (!Array.isArray(contactIds) || !contactIds.every((c) => typeof c === 'string' && c.length > 0)) return notOwn
   const wanted = [...new Set(contactIds)]
   if (wanted.length > 0) {
     const own = await all<{ id: string }>(
@@ -512,7 +515,9 @@ export async function setProjectContacts(actor: User, projectId: string, contact
       found.row.client_id,
       ids(wanted),
     )
-    if (own.length !== wanted.length) return { ok: false, error: 'Choose only this Client’s Contacts.' }
+    // Every wanted id must be one of them (an id holding a comma names two).
+    const mine = new Set(own.map((c) => c.id))
+    if (!wanted.every((c) => mine.has(c))) return notOwn
   }
   await tx(async () => {
     await run('DELETE FROM project_contacts WHERE project_id = ?', projectId)

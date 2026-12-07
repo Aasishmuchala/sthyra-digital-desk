@@ -227,3 +227,18 @@ describe('operations', () => {
     expect((await all("SELECT what FROM activity WHERE kind = 'status' AND subject_id = ?", w.B.id)).length).toBe(2)
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('setProjectContacts refuses anything but a list of this Client’s Contact ids, throws nothing and changes nothing', async () => {
+    const other = await put('clients', { id: newId(), name: 'Third Co', created_at: '2026-11-02T04:30:00.000Z' })
+    const foreign = await put('contacts', { id: newId(), client_id: other, name: 'Outsider Contact', created_at: '2026-11-02T04:30:00.000Z' })
+    expect(await projects.setProjectContacts(w.manager, w.A.id, [w.contacts[0]])).toEqual({ ok: true, data: null })
+    const now = () => all('SELECT contact_id FROM project_contacts WHERE project_id = ? ORDER BY contact_id', w.A.id)
+    const before = await now()
+    const shapes: unknown[] = [5, -1, 1.5, true, {}, { id: 'x' }, null, 'x', [5], [''], [null], [{}], [`${foreign},${w.contacts[1]}`]]
+    for (const bad of shapes) {
+      expect(await projects.setProjectContacts(w.manager, w.A.id, bad as string[]), JSON.stringify(bad)).toEqual({ ok: false, error: 'Choose only this Client’s Contacts.' })
+    }
+    expect(await now()).toEqual(before)
+  })
+})
