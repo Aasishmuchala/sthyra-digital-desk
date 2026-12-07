@@ -85,11 +85,12 @@ export type SectionView = {
   deliverables: DeliverableView[]
   /** Its open tasks. `hidden` when the Project is archived: the task reads leave it out, so there is nothing to count. */
   tasks: { open: number; overdue: number; in_review: number; href: string; hidden: boolean }
-  /** A Retainer's Cycles, newest first; the one viewed; and next month's Cycle. `project_is` says why the nightly job
-   *  skips the Project: 'archived', else its status label when it is not Active ('Paused'), else null. */
+  /** A Retainer's Cycles, newest first; the one viewed; and the Cycle the job makes next: next month's, or this month's
+   *  when it is missing (`this_month`). `project_is` says why the nightly job skips the Project: 'archived', else its
+   *  status label when it is not Active ('Paused'), else null. */
   cycles: CycleView[]
   viewed: CycleView | null
-  next_cycle: { month: string; made_on: string; made: boolean; project_is: string | null } | null
+  next_cycle: { month: string; this_month: boolean; made_on: string; made: boolean; project_is: string | null } | null
   /** Every Deliverable approved or delivered and the last Stage reached (or finished): drawn as the mock-up's short panel. */
   settled: boolean
   history: HistoryView | null

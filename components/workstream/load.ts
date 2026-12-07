@@ -6,7 +6,7 @@
 import { workstreamDetail } from '@/lib/workstreams'
 import { deliverableDetail, listDeliverables, type DeliverableRow } from '@/lib/deliverables'
 import { listLinks, type LinkRow } from '@/lib/links'
-import { cyclesOf, nextCycleMadeOn, nextMonth } from '@/lib/retainers'
+import { cycleToMake, cyclesOf, nextCycleMadeOn } from '@/lib/retainers'
 import { listTasks } from '@/lib/tasks'
 import { CATEGORIES_LABEL, PROJECT_STATUSES_LABEL } from '@/lib/domain'
 import { dayOf, daysBetween } from '@/lib/format'
@@ -136,7 +136,8 @@ export async function loadSections(
         .map((m) => ({ id: m.id, name: m.name, due_on: m.due_on, done_on: m.done_on, late: !m.done_on && !!m.due_on && m.due_on < on }))
 
       const own = tasks.filter((t) => t.workstream_id === w.id && (ws.kind !== 'retainer' || inCycle(t.cycle_id, viewed)))
-      const month = nextMonth(on.slice(0, 7))
+      // The Cycle the job makes next, and "Create it now" with it: this month's when it is missing, else next month's.
+      const month = cycleToMake(cycles[0]?.month ?? null, on)
       const settled =
         ws.kind === 'fixed' && shown.length > 0 && shown.every((d) => SETTLED.has(d.state)) && (!!ws.done_on || (at >= 0 && at === live.length - 1))
 
@@ -178,7 +179,7 @@ export async function loadSections(
         viewed,
         next_cycle:
           ws.kind === 'retainer'
-            ? { month, made_on: nextCycleMadeOn(on), made: cycles.some((c) => c.month === month), project_is: projectIs }
+            ? { month, this_month: month === on.slice(0, 7), made_on: nextCycleMadeOn(on), made: cycles.some((c) => c.month === month), project_is: projectIs }
             : null,
         settled,
         history: h

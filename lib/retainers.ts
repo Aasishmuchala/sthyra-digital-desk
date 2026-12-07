@@ -2,7 +2,7 @@
 // from the latest earlier Cycle's repeating items (recurring = 1), not from the Template, so a Manager can add or drop
 // a repeating task and the next month follows.
 //   await pauseRetainer(actor, workstreamId)              Result; resumeRetainer, endRetainer(actor, id, on) alike
-//   await startNextCycle(actor, workstreamId, on)         Result<{ id, month }>: next month's Cycle, now, unless paused
+//   await startNextCycle(actor, workstreamId, on)         Result<{ id, month }>: the Cycle the job makes next, now
 //   const rows = await cyclesOf(viewer, workstreamId, on) newest first; [] when missing or hidden
 //   await makeCycle(workstreamId, month, 'job')           no permission check: lib/jobs/cycles.ts and startNextCycle
 // The Cycle row is the claim: INSERT … ON CONFLICT (workstream_id, month) DO NOTHING, so of two runs at once only the
@@ -41,6 +41,15 @@ export function monthName(month: string): string {
 /** The month after 'YYYY-MM': '2027-12' → '2028-01'. */
 export function nextMonth(month: string): string {
   return monthOf(addDays(cycleBounds(month).endsOn, 1))
+}
+
+/**
+ * The month "Create it now" makes on day `on`, given the Retainer's latest Cycle: the month of `on` when the latest is
+ * before it (the job would make that month next, and never one at or before the latest), else the month after.
+ */
+export function cycleToMake(latest: string | null, on: string): string {
+  const current = monthOf(on)
+  return latest && latest < current ? current : nextMonth(current)
 }
 
 /** How many days before a month starts the nightly job makes its Cycle (lib/jobs/cycles.ts). */
@@ -266,9 +275,10 @@ export async function makeCycle(workstreamId: string, month: string, madeBy: str
 }
 
 /**
- * "Start next cycle": makes next month's Cycle now, instead of waiting for the job, and only where the job would make
- * one (lib/jobs/cycles.ts): a running Retainer that is not archived, on an Active Project that is not archived.
- * Anything else is put right first, and nothing is written.
+ * "Create it now": makes the Cycle the job would make next (cycleToMake: this month's when it is missing, else next
+ * month's) now, instead of waiting for the job, and only where the job would make one (lib/jobs/cycles.ts): a running
+ * Retainer that is not archived, on an Active Project that is not archived. Anything else is put right first, and
+ * nothing is written.
  */
 export async function startNextCycle(actor: User, workstreamId: string, on = today()): Promise<Result<{ id: string; month: string }>> {
   const found = await retainer(actor, workstreamId)
@@ -279,9 +289,9 @@ export async function startNextCycle(actor: User, workstreamId: string, on = tod
   if (w.archived_at) return fail(WORKSTREAM_ARCHIVED)
   if (project.archived_at) return fail(PROJECT_ARCHIVED)
   if (project.status !== 'active') return fail(PROJECT_NOT_ACTIVE)
-  const month = nextMonth(monthOf(on))
-  const latest = await get<{ month: string }>('SELECT max(month) AS month FROM cycles WHERE workstream_id = ?', w.id)
-  if (latest?.month && latest.month >= month) return fail(`The ${monthName(month)} cycle is already made.`)
+  const latest = (await get<{ month: string | null }>('SELECT max(month) AS month FROM cycles WHERE workstream_id = ?', w.id))?.month ?? null
+  const month = cycleToMake(latest, on)
+  if (latest && latest >= month) return fail(`The ${monthName(month)} cycle is already made.`)
   const made = await makeCycle(w.id, month, actor.id)
   if (!made) return fail(`The ${monthName(month)} cycle is already made.`)
   await audit(actor, 'Started the next cycle', `${CATEGORIES_LABEL[w.category]}: ${monthName(month)}`, project.id)

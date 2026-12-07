@@ -358,6 +358,29 @@ describe('startNextCycle and cyclesOf', () => {
   })
 })
 
+describe('startNextCycle when this month has no Cycle', () => {
+  it('makes this month\'s Cycle first, then next month\'s; the job then leaves no month out', async () => {
+    // Its only Cycle is November, as for a Retainer just resumed or a Project just back to Active.
+    const id = await retainer(w.B.id, 'campaigns', '2026-11-02')
+    expect(await months(id)).toEqual(['2026-11'])
+    expect(await rt.startNextCycle(w.manager, id, '2026-12-07')).toEqual({ ok: true, data: { id: expect.any(String), month: '2026-12' } })
+    expect(await months(id)).toEqual(['2026-11', '2026-12'])
+    // A second press the same day: next month, as on any Retainer the job looks after.
+    expect(await rt.startNextCycle(w.manager, id, '2026-12-07')).toEqual({ ok: true, data: { id: expect.any(String), month: '2027-01' } })
+    expect(await rt.startNextCycle(w.manager, id, '2026-12-07')).toEqual({ ok: false, error: 'The January 2027 cycle is already made.' })
+    await solo(id)
+    expect(await makeDueCycles('2026-12-08')).toEqual({ made: 0 })
+    expect(await months(id)).toEqual(['2026-11', '2026-12', '2027-01'])
+    await run('UPDATE workstreams SET archived_at = ? WHERE id = ?', AT, id)
+  })
+
+  it('cycleToMake: this month when the latest Cycle is before it, else next month', () => {
+    expect(rt.cycleToMake('2026-11', '2026-12-07')).toBe('2026-12')
+    expect(rt.cycleToMake('2026-12', '2026-12-07')).toBe('2027-01')
+    expect(rt.cycleToMake(null, '2026-12-07')).toBe('2027-01')
+  })
+})
+
 describe('nextCycleMadeOn', () => {
   it('the first day of the month after the day, less CYCLE_LEAD_DAYS', () => {
     expect(rt.CYCLE_LEAD_DAYS).toBe(5)

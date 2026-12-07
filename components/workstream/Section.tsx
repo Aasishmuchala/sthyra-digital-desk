@@ -4,7 +4,8 @@
 // one at its last Stage with every Deliverable done is drawn short, as the mock-up's first panel. Controls are drawn
 // only for those who may use them (`staff`, from can() in the page). On an archived Project the tasks line reads
 // "Hidden until the project is restored", and on one archived or not Active a running Retainer says next month's Cycle
-// is not made, with no "Create it now". Server component; plain data in.
+// is not made, with no "Create it now". When this month's Cycle is missing (a Retainer just resumed), the line says so
+// and "Create it now" makes that one. Server component; plain data in.
 import Link from 'next/link'
 import { CATEGORIES_LABEL } from '@/lib/domain'
 import { fmtShort } from '@/lib/format'
@@ -240,7 +241,9 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
           ) : null}
           {w.next_cycle && !w.next_cycle.made && w.retainer_status === 'running' && !w.next_cycle.project_is ? (
             <p className="small">
-              The {cycleName(w.next_cycle.month)} cycle&apos;s tasks are created on {fmtShort(w.next_cycle.made_on)}, five days before the month starts.
+              {w.next_cycle.this_month
+                ? <>This month&apos;s {cycleName(w.next_cycle.month)} cycle has not been made yet: the nightly job makes it tonight.</>
+                : <>The {cycleName(w.next_cycle.month)} cycle&apos;s tasks are created on {fmtShort(w.next_cycle.made_on)}, five days before the month starts.</>}
               {staff ? <> <CreateCycleNow id={w.id} /></> : null}
             </p>
           ) : null}
