@@ -1,9 +1,6 @@
 // lib/format.ts: dates, money, sizes and form input as the screens show them.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  addDays, daysBetween, fileSize, fmtDate, fmtDay, fmtShort, fmtTime, initials, isoOrNull, money, rupees, textOrNull, today, two,
-  workingDaysBetween,
-} from '@/lib/format'
+import { addDays, daysBetween, fileSize, fmtDate, fmtDay, fmtShort, fmtTime, initials, isoOrNull, money, rupees, textOrNull, today, two, workingDaysBetween, dayOf } from '@/lib/format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -146,3 +143,14 @@ describe('form input', () => {
   })
 })
 
+describe('dayOf', () => {
+  it('gives the India day of a time, and null for nothing', () => {
+    expect(dayOf('2026-12-07T05:30:00.000Z')).toBe('2026-12-07') // 11:00 in India
+    expect(dayOf('2026-12-06T20:00:00.000Z')).toBe('2026-12-07') // 01:30 the next day in India
+    expect(dayOf('2026-12-07T18:29:59.000Z')).toBe('2026-12-07') // a second before midnight in India
+    expect(dayOf('2026-12-07T18:30:00.000Z')).toBe('2026-12-08')
+    expect(dayOf(null)).toBeNull()
+    expect(dayOf('')).toBeNull()
+    expect(dayOf('not a time')).toBeNull()
+  })
+})

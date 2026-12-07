@@ -38,6 +38,13 @@ export function fmtTime(isoTime: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(d)
 }
+/** The India day ('YYYY-MM-DD') of an ISO time, for "since when" counts; null for nothing or a bad value. */
+export function dayOf(isoTime: string | null | undefined): string | null {
+  if (!isoTime) return null
+  const d = new Date(isoTime)
+  if (Number.isNaN(d.getTime())) return null
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d)
+}
 /** Whole days from a to b (b - a); negative when b is earlier. */
 export function daysBetween(a: string, b: string): number {
   return Math.round((utc(b) - utc(a)) / 86_400_000)
