@@ -3,6 +3,8 @@
 //   wsAnchor('social_media')        'ws-social_media'   (the id of a Workstream's section: /projects/SD-26-011#ws-social_media)
 //   stageLine(line)                 'stage QA', 'December cycle · Production'
 //   lateWhy(late)                   'Website launch was 3 Dec', 'Brand guidelines was due 5 Dec', 'Was due 3 Dec'
+//   stagePlace(stages, currentId)   'Stage 3 of 6', 'last Stage'
+//   linkHost(url) · linkTitle(label, host)   'Figma' · 'Aranya identity'
 import type { Category } from '@/lib/domain'
 import type { Late } from '@/lib/delayed'
 import { fmtShort } from '@/lib/format'
@@ -33,6 +35,44 @@ export function stageLine(w: { kind: string; stage_name: string | null; cycle_mo
     return [month ? `${month} cycle` : '', w.stage_name ?? ''].filter(Boolean).join(' · ')
   }
   return w.stage_name ? `stage ${w.stage_name}` : ''
+}
+
+/** Where the current Stage sits among the live ones (skipped Stages do not count): 'Stage 3 of 6', 'last Stage';
+ *  '' when there is no current Stage. */
+export function stagePlace(stages: { id: string; skipped?: number | boolean }[], currentId: string | null | undefined): string {
+  const live = stages.filter((s) => !s.skipped)
+  const at = live.findIndex((s) => s.id === currentId)
+  if (at < 0) return ''
+  return at === live.length - 1 ? 'last Stage' : `Stage ${at + 1} of ${live.length}`
+}
+
+/** '1 day', '6 days'. */
+export function dayCount(n: number): string {
+  return `${n} ${n === 1 ? 'day' : 'days'}`
+}
+
+const HOSTS: [RegExp, string][] = [
+  [/(^|\.)figma\.com$/, 'Figma'],
+  [/^(drive|docs)\.google\.com$/, 'Google Drive'],
+  [/(^|\.)adobe\.com$/, 'Adobe'],
+  [/(^|\.)dropbox\.com$/, 'Dropbox'],
+]
+
+/** Where a link points, read from its address: 'Figma', 'Google Drive', else the host without 'www.'. */
+export function linkHost(url: string): string {
+  let host = ''
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+  return HOSTS.find(([re]) => re.test(host))?.[1] ?? host.replace(/^www\./, '')
+}
+
+/** A link's label without a leading '<host>: ' that only repeats where it points ('Figma: Aranya identity' → 'Aranya identity'). */
+export function linkTitle(label: string, host: string): string {
+  const prefix = `${host}:`
+  return host && label.toLowerCase().startsWith(prefix.toLowerCase()) && label.length > prefix.length ? label.slice(prefix.length).trim() : label
 }
 
 /** Why a line is late, from `late`. */

@@ -1,59 +1,82 @@
-// The Workstreams of a Project, one section each, as a plain list for now (T33 replaces it with the full sections of
-// design/project/Project.dc.html). Each section has id="ws-<category>" so /projects/SD-26-011#ws-website lands on it.
-// No controls. Server component; plain data in: the `workstreams` of projectPage.
-//   <Workstreams workstreams={page.workstreams} />
-import type { ProjectPageWorkstream } from '@/lib/projects'
-import { CATEGORIES_LABEL } from '@/lib/domain'
-import { dayOf, fmtShort } from '@/lib/format'
-import { BlockedChip, DelayedChip, KindChip, OutOfScopeChip, RetainerStatusChip } from '@/components/ui/Chips'
+// The Workstreams of a Project page, one section each in the mock-up's order (./Section.tsx), each with
+// id="ws-<category>" so /projects/SD-26-011#ws-website lands on it. Under them: the note on Deliverable states, and for
+// Admin and Manager the archived Workstreams (with "Show archived") and the quiet "Show archived" / "Hide archived"
+// link. Server component; plain data in from ./load.ts.
+//   <Workstreams sections={ws.sections} on={on} staff={staff} people={people} query={{ cycle, archived }} archived={…} />
+import Link from 'next/link'
+import { CATEGORIES_LABEL, type Category } from '@/lib/domain'
 import { Empty } from '@/components/ui/Empty'
-import { Progress } from '@/components/ui/Progress'
-import { lateWhy, stageLine, wsAnchor } from '@/components/project/words'
+import { wsAnchor } from '@/components/project/words'
+import { RestoreWorkstream } from './AddWorkstream'
+import { Section, type Hrefs } from './Section'
+import type { Person, SectionView } from './types'
 
-export function Workstreams({ workstreams }: { workstreams: ProjectPageWorkstream[] }) {
-  if (workstreams.length === 0) return <Empty>This project has no Workstreams yet.</Empty>
+/** '?cycle=2026-11&archived=1', or '' when there is nothing to keep. */
+function search(q: { cycle?: string | null; archived?: boolean; d?: string | null }): string {
+  const p = new URLSearchParams()
+  if (q.cycle) p.set('cycle', q.cycle)
+  if (q.archived) p.set('archived', '1')
+  if (q.d) p.set('d', q.d)
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+export function Workstreams({ code, sections, on, staff, people, query, archivedWorkstreams }: {
+  code: string
+  sections: SectionView[]
+  on: string
+  staff: boolean
+  people: Person[]
+  /** What the address asks for now: the Cycle viewed and "Show archived". */
+  query: { cycle: string | null; archived: boolean }
+  /** The archived Workstreams, listed only with "Show archived" (Admin and Manager). */
+  archivedWorkstreams: { id: string; category: Category }[]
+}) {
+  const base = `/projects/${code}`
+  const hrefsFor = (w: SectionView): Hrefs => {
+    const at = `#${wsAnchor(w.category)}`
+    return {
+      history: (id) => `${base}${search({ ...query, d: id })}${at}`,
+      cycle: (month) => `${base}${search({ archived: query.archived, cycle: month })}${at}`,
+      close: `${base}${search(query)}${at}`,
+    }
+  }
   return (
     <>
-      {workstreams.map((w, i) => {
-        const id = wsAnchor(w.category)
-        const name = CATEGORIES_LABEL[w.category]
-        const stage = stageLine(w)
-        return (
-          <section key={w.id} className="panel" id={id} aria-labelledby={`${id}-h`}>
-            <div className="panel-head" style={{ alignItems: 'center' }}>
-              <div className="row" style={{ gap: '8px 14px' }}>
-                <h2 className="h2" id={`${id}-h`}><span className="idx">{String(i + 1).padStart(2, '0')}</span>{name}</h2>
-                <KindChip kind={w.kind} />
-                {w.retainer_status && w.retainer_status !== 'running' ? <RetainerStatusChip status={w.retainer_status} /> : null}
-                {w.delayed || w.late ? <DelayedChip days={w.late?.days} /> : null}
-                {w.blocked_reason ? <BlockedChip /> : null}
-                {w.out_of_scope > 0 ? <OutOfScopeChip label={`${w.out_of_scope} Out of scope`} /> : null}
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 56px', marginTop: 8 }}>
-              <div>
-                <span className="lbl" style={{ display: 'block' }}>{w.kind === 'retainer' ? 'Current cycle' : 'Current stage'}</span>
-                <p style={{ margin: '6px 0 0' }}>{stage ? stage.replace(/^stage /, '') : <span className="small">No Stage yet</span>}</p>
-              </div>
-              <div style={{ flex: '1 1 200px', maxWidth: 320 }}>
-                <span className="lbl" style={{ display: 'block' }}>Progress</span>
-                {w.progress === null ? (
-                  <p className="small" style={{ margin: '6px 0 0' }}>Repeats every month · no end date</p>
-                ) : (
-                  <>
-                    <p style={{ margin: '6px 0 8px' }}>{w.progress}% of its Stages passed</p>
-                    <Progress done={w.progress} total={100} label={`${name}: ${w.progress}% of its Stages passed`} />
-                  </>
-                )}
-              </div>
-            </div>
-            {w.late ? <p className="small late" style={{ marginTop: 14 }}>{lateWhy(w.late)}</p> : null}
-            {w.blocked_reason ? (
-              <p className="small" style={{ marginTop: 14 }}>Blocked: {w.blocked_reason}{w.blocked_at ? `, since ${fmtShort(dayOf(w.blocked_at))}` : ''}</p>
-            ) : null}
-          </section>
-        )
-      })}
+      {sections.length === 0 ? <Empty>This project has no Workstreams yet.</Empty> : null}
+      {sections.map((w) => (
+        <Section key={w.id} w={w} on={on} staff={staff} people={people} hrefs={hrefsFor(w)} />
+      ))}
+
+      {staff && query.archived ? (
+        <section className="panel" aria-labelledby="ws-archived">
+          <div className="panel-head"><h2 className="h2" id="ws-archived">Archived workstreams</h2></div>
+          {archivedWorkstreams.length === 0 ? (
+            <Empty>No archived Workstreams on this project.</Empty>
+          ) : (
+            <table className="tbl" aria-label="Archived workstreams">
+              <tbody>
+                {archivedWorkstreams.map((a) => (
+                  <tr key={a.id}>
+                    <td>{CATEGORIES_LABEL[a.category]}</td>
+                    <td style={{ textAlign: 'right' }}><RestoreWorkstream id={a.id} name={CATEGORIES_LABEL[a.category]} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ) : null}
+
+      <p className="small" style={{ marginTop: 18 }}>
+        Deliverable state is set by hand for now: select a state to change it. Revision rounds count the client&apos;s requests for changes, two agreed by
+        default. Internal review is not a round.
+      </p>
+      {staff ? (
+        <p className="small" style={{ marginTop: 10 }}>
+          <Link href={`${base}${search({ cycle: query.cycle, archived: !query.archived })}`}>{query.archived ? 'Hide archived' : 'Show archived'}</Link>
+        </p>
+      ) : null}
     </>
   )
 }

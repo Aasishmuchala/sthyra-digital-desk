@@ -7,7 +7,7 @@ import { agreedValues, canSeeMoney } from '@/lib/money'
 import { listContacts, listNotes } from '@/lib/clients'
 import { recentActivity } from '@/lib/activity'
 import { directory } from '@/lib/team'
-import { DEPARTMENTS_LABEL } from '@/lib/domain'
+import { CATEGORIES, CATEGORIES_LABEL, DEPARTMENTS_LABEL } from '@/lib/domain'
 import { fmtDate, fmtShort, today } from '@/lib/format'
 import { DeskBar } from '@/components/shell/Bars'
 import { ProjectStatusChip } from '@/components/ui/Chips'
@@ -23,16 +23,26 @@ import { ChooseContacts } from '@/components/project/Contacts'
 import { Notes } from '@/components/project/Notes'
 import { inWords } from '@/components/project/words'
 import { Workstreams } from '@/components/workstream/Workstreams'
+import { WorkingFiles } from '@/components/workstream/WorkingFiles'
+import { AddWorkstream } from '@/components/workstream/AddWorkstream'
+import { loadSections } from '@/components/workstream/load'
 
 // A Project's page (design/project/Project.dc.html), from projectPage with the viewer. This is the frame: the header,
 // Project status, the About facts, the brief, People, activity and notes; the Workstream sections are
-// components/workstream/Workstreams.tsx. Every control and the notes are for Admin and Manager; a Member sees why they
+// components/workstream/ (read by components/workstream/load.ts: `?d=<id>` opens a Deliverable's history, `?cycle=<month>`
+// shows a Retainer's earlier Cycle, `?archived=1` lists archived Deliverables and Workstreams). Every control and the notes are for Admin and Manager; a Member sees why they
 // see the Project, no values, and the Client as plain text. A Project the viewer may not see answers 404.
 const BLOCK = { display: 'block' } as const
 
-export default async function ProjectPage({ params }: { params: Promise<{ code: string }> }) {
+const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
+
+export default async function ProjectPage({ params, searchParams }: {
+  params: Promise<{ code: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   const user = await requireUser()
   const { code } = await params
+  const sp = await searchParams
   await requireProject(code, user)
   const on = today()
   const page = await projectPage(user, code, on)
@@ -45,6 +55,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
   const notes = staff ? await listNotes(user, { projectId: p.id }) : []
   const contactChoices = staff ? await listContacts(user, client.id) : []
   const team = staff ? await directory(user) : []
+  const cycle = one(sp.cycle)
+  const showArchived = staff && one(sp.archived) === '1'
+  const ws = await loadSections(user, page, { on, cycle: cycle && /^\d{4}-\d{2}$/.test(cycle) ? cycle : undefined, d: one(sp.d), archived: showArchived })
+  const onProject = page.members.some((m) => m.user_id === user.id)
+  const taken = new Set([...page.workstreams.map((w) => w.category), ...page.archived_categories])
+  const people = page.members.filter((m) => m.level !== 'client').map((m) => ({ id: m.user_id, name: m.name }))
 
   const n = page.workstreams.length
   const texts = ([['Brief', p.brief], ['Objectives', p.objectives], ['Scope', p.scope], ['Assumptions', p.assumptions]] as const).filter(([, t]) => t)
@@ -85,13 +101,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
                   managers={managers}
                   now={{ name: p.name, owner_id: p.owner_id, start_on: p.start_on, due_on: p.due_on, brief: p.brief, objectives: p.objectives, scope: p.scope, assumptions: p.assumptions }}
                 />
+                {can(user, 'workstream.edit') ? <AddWorkstream projectId={p.id} choices={CATEGORIES.filter((c) => !taken.has(c))} /> : null}
               </div>
               <p className="small" style={{ maxWidth: 460 }}>Admins and Managers set the Project status by hand. It says nothing about where the work stands.</p>
             </div>
           ) : null}
         </div>
 
-        <Rollup workstreams={page.workstreams} />
+        <Rollup workstreams={page.workstreams} tiles={ws.tiles} />
 
         <div className="cols">
           <div className="main-col">
@@ -108,7 +125,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
               )}
             </section>
 
-            <Workstreams workstreams={page.workstreams} />
+            <Workstreams
+              code={p.code}
+              sections={ws.sections}
+              on={on}
+              staff={can(user, 'workstream.edit') && can(user, 'deliverable.edit')}
+              people={people}
+              query={{ cycle: cycle ?? null, archived: showArchived }}
+              archivedWorkstreams={page.archived_workstreams}
+            />
           </div>
 
           <aside style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 400 }} aria-label="About this project">
@@ -166,6 +191,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
             <section className="panel" aria-labelledby="people">
               <People projectId={p.id} members={members} choices={choices} staff={staff} />
             </section>
+
+            <WorkingFiles
+              projectId={p.id}
+              links={ws.links}
+              canAdd={can(user, 'link.add', { onProject })}
+              staff={can(user, 'link.archive', { addedByMe: false })}
+              workstreams={page.workstreams.map((w) => ({ id: w.id, name: CATEGORIES_LABEL[w.category] }))}
+            />
 
             <section className="panel" aria-labelledby="activity">
               <div className="panel-head"><h2 className="h2" id="activity">Recent activity</h2><span className="small">Audit log</span></div>

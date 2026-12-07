@@ -1,0 +1,54 @@
+/* What the Workstream sections need beyond the approved stylesheet. Layout and theme variables only: no colour of its
+   own, so all 22 designs work. */
+
+/* The Milestone and Tasks facts under the Stage strip. */
+.facts { display: flex; flex-wrap: wrap; gap: 16px 56px; margin-top: 22px; }
+.facts p { margin: 6px 0 0; }
+.facts ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.facts li + li { margin-top: 4px; }
+.done { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--line2); }
+
+/* A line under the section's head (Blocked, the Cycle). */
+.under { margin-top: 16px; }
+
+/* The settled section: the mock-up's short panel, names-only strip and one line per Deliverable. */
+.slim { margin: 16px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
+.slim > li { padding: 8px 12px; }
+.slim > li b { font-size: 13px; margin-top: 0; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; font-size: 14px; }
+.line b { font-weight: 600; }
+.line .right { margin-left: auto; }
+
+/* The quiet row at a section's foot. */
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 18px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.foot .left { margin-right: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+
+/* A Retainer's other Cycles and the next one. */
+.cycles { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cycles p + p { margin-top: 6px; }
+
+/* A Deliverable's history, opened from its name (?d=<id>). */
+.history { margin-top: 22px; padding: 18px 20px; border: 1px solid var(--line); border-radius: min(var(--rp), 16px); background: var(--raise); }
+
+/* The table's last column of quiet actions. */
+.acts { white-space: nowrap; text-align: right; }
+.acts > * + * { margin-left: 12px; }
+
+/* The Stages dialog. */
+.stageList { list-style: none; margin: 0; padding: 0; }
+.stageItem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.stageName { display: flex; align-items: center; gap: 10px; flex: 1 1 240px; min-width: 0; }
+.stageName input { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 8px 12px; background: var(--well); border: var(--bw) solid var(--edge); border-radius: var(--r); color: var(--ink); font-family: var(--sans); font-size: 15px; }
+.stageMoves { display: inline-flex; align-items: center; gap: 12px; }
+.struck { text-decoration: line-through; color: var(--ink3) !important; }
+
+/* A form's second, quieter part (archive). */
+.danger { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+
+@media (max-width: 640px) {
+  .facts { gap: 14px 28px; }
+  .history { padding: 14px; }
+  .line .right { margin-left: 0; }
+}
