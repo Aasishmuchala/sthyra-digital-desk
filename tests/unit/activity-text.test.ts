@@ -42,6 +42,12 @@ describe('activityText', () => {
     expect(activityText(row({ what: 'Changed the due date', subject_type: 'deliverable', old_value: '2026-12-05', new_value: '2026-12-12' })).change).toBe('5 Dec → 12 Dec')
     expect(activityText(row({ what: 'Changed the due date', old_value: null, new_value: '2026-12-12' })).change).toBe('none → 12 Dec')
   })
+  it('leaves out a first value that only repeats the subject', () => {
+    const t = activityText(row({ what: 'Added a workstream', subject_type: 'workstream', subject_name: 'Website', old_value: null, new_value: 'Website' }))
+    expect(t.subject).toBe('Website')
+    expect(t.change).toBeNull()
+    expect(activityText(row({ what: 'Added a workstream', subject_type: 'workstream', subject_name: 'Website', old_value: 'Branding', new_value: 'Website' })).change).toBe('Branding → Website')
+  })
   it('reads Someone for a row with no user', () => {
     expect(activityText(row({ user_name: null })).who).toBe('Someone')
   })

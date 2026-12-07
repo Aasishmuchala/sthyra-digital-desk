@@ -1,8 +1,9 @@
+import { MARK, markStyle } from '@/components/shell/mark'
 export default function NotFound() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="bar" style={{ borderBottom: 0, paddingTop: 28 }}>
-        <a className="mark" href="/"><img src="/wordmark.svg" alt="Sthyra Digital" style={{ height: 20 }} /></a>
+        <a className="mark" href="/" style={markStyle(14)}>{MARK}</a>
       </header>
       <main className="wrap" style={{ width: '100%', maxWidth: 1040, paddingTop: 72 }}>
         <p className="eyebrow">Not found</p>

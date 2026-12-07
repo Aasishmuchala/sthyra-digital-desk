@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { noPeopleYet } from '@/lib/auth'
 import SetupForm from './SetupForm'
 import { MISSING_CODE, setupCodeState } from './code'
+import { MARK, markStyle } from '@/components/shell/mark'
 
 export const metadata = { title: 'Set up · Sthyra Digital' }
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,7 @@ export default async function SetupPage() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="bar" style={{ borderBottom: 0, paddingTop: 28 }}>
-        <a className="mark" href="/setup"><img src="/wordmark.svg" alt="Sthyra Digital" style={{ height: 20 }} /></a>
+        <a className="mark" href="/setup" style={markStyle(14)}>{MARK}</a>
       </header>
       <main className="wrap" style={{ width: '100%', maxWidth: 1040, paddingTop: 72 }}>
         <p className="eyebrow">Sthyra Digital</p>

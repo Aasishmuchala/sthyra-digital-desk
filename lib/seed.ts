@@ -8,7 +8,7 @@ import type postgres from 'postgres'
 import { createHash, randomBytes, randomInt, scryptSync } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { addDays, daysBetween, fmtDate, fmtShort, today } from './format'
+import { addDays, daysBetween, today } from './format'
 
 type Row = Record<string, string | number | null>
 type State = 'not_started' | 'in_progress' | 'internal_review' | 'with_client' | 'changes_requested' | 'approved' | 'delivered'
@@ -195,10 +195,10 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   await project('SD-26-013', { name: 'Indus investor site', client: 'Indus Freight', status: 'active', manager: 'Kabir Sethi', value: 550000, start: '2026-11-02', cats: ['website'], enquiry: 'indus', members: ['Nikhil Verma', 'Tara Menon'] })
   await project('SD-26-014', { name: 'Kokum rebrand', client: 'Kokum Kitchens', status: 'active', manager: 'Kabir Sethi', value: 950000, start: '2026-10-19', cats: ['branding', 'brand_experience'], members: ['Ananya Iyer', 'Rohan Das', 'Tara Menon'] })
   await project('SD-26-015', { name: 'Festive campaign', client: 'Tessera Tiles', status: 'active', manager: 'Meera Pillai', value: 450000, start: '2026-11-30', cats: ['campaigns'], enquiry: 'tessera', members: ['Rohan Das', 'Tara Menon', 'Dev Malhotra', 'Farah Khan'] })
-  await project('SD-26-010', { name: 'Lumen store experience', client: 'Lumen Opticals', status: 'paused', manager: 'Kabir Sethi', value: 500000, start: '2026-09-01', cats: ['brand_experience'], changed: '2026-11-12', note: `Paused since ${fmtShort(D('2026-11-12'))}. The client moved its store fit-out to February.`, members: [] })
-  await project('SD-26-004', { name: 'Northlight brand refresh', client: 'Northlight Clinics', status: 'completed', manager: 'Kabir Sethi', value: 380000, start: '2026-06-01', cats: ['branding'], changed: '2026-08-28', note: `Completed ${fmtDate(D('2026-08-28'))}`, members: [] })
-  await project('SD-26-006', { name: 'Vayu launch film', client: 'Vayu Air Purifiers', status: 'completed', manager: 'Meera Pillai', value: 620000, start: '2026-08-01', cats: ['campaigns'], changed: '2026-10-16', note: `Completed ${fmtDate(D('2026-10-16'))}`, members: [] })
-  await project('SD-26-008', { name: 'Cinder packaging', client: 'Cinder Coffee', status: 'cancelled', manager: 'Kabir Sethi', value: 240000, start: '2026-09-15', cats: ['branding'], changed: '2026-11-03', note: `Cancelled ${fmtDate(D('2026-11-03'))}`, members: [] })
+  await project('SD-26-010', { name: 'Lumen store experience', client: 'Lumen Opticals', status: 'paused', manager: 'Kabir Sethi', value: 500000, start: '2026-09-01', cats: ['brand_experience'], changed: '2026-11-12', note: 'The client moved its store fit-out to February.', members: [] })
+  await project('SD-26-004', { name: 'Northlight brand refresh', client: 'Northlight Clinics', status: 'completed', manager: 'Kabir Sethi', value: 380000, start: '2026-06-01', cats: ['branding'], changed: '2026-08-28', members: [] })
+  await project('SD-26-006', { name: 'Vayu launch film', client: 'Vayu Air Purifiers', status: 'completed', manager: 'Meera Pillai', value: 620000, start: '2026-08-01', cats: ['campaigns'], changed: '2026-10-16', members: [] })
+  await project('SD-26-008', { name: 'Cinder packaging', client: 'Cinder Coffee', status: 'cancelled', manager: 'Kabir Sethi', value: 240000, start: '2026-09-15', cats: ['branding'], changed: '2026-11-03', members: [] })
 
   // ---------------------------------------------------------------- Workstreams, Stages, Cycles
   type Ws = { id: string; project: string; projectId: string; stage: Record<string, string>; cur: string; cycle: string | null }

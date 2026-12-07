@@ -37,7 +37,9 @@ export function activityText(row: ActivityRow): ActivityText {
   if (row.old_value !== null || row.new_value !== null) {
     const words = row.what.toLowerCase().split(/\s+/)
     const already = row.new_value !== null && words.includes(row.new_value.toLowerCase())
-    if (!already) change = `${side(row.old_value)} → ${side(row.new_value)}`
+    // "added a workstream: Website" has named the Website: a first value that only repeats the subject adds nothing.
+    const repeats = row.old_value === null && row.new_value !== null && row.new_value.trim().toLowerCase() === (subject ?? '').trim().toLowerCase()
+    if (!already && !repeats) change = `${side(row.old_value)} → ${side(row.new_value)}`
   }
 
   const place = [row.client_name, row.project_name].filter((s): s is string => !!s)

@@ -1,6 +1,7 @@
 'use client'
 
 import './globals.css'
+import { MARK, markStyle } from '@/components/shell/mark'
 
 // Shown when even the outer frame of the app fails. It replaces the root layout, so it brings its own page and styles,
 // in the default design. Never shows what went wrong: that stays in the server log.
@@ -18,7 +19,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       <body className="pg" style={{ margin: 0, minHeight: '100vh' }}>
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
           <header className="bar" style={{ borderBottom: 0, paddingTop: 28 }}>
-            <a className="mark" href="/"><img src="/wordmark.svg" alt="Sthyra Digital" style={{ height: 20 }} /></a>
+            <a className="mark" href="/" style={markStyle(14)}>{MARK}</a>
           </header>
           <main className="wrap" style={{ width: '100%', maxWidth: 1040, paddingTop: 72 }}>
             <p className="eyebrow">Something went wrong</p>

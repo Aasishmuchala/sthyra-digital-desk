@@ -140,11 +140,13 @@ async function quietPrefetch(ctx: BrowserContext): Promise<void> {
   stopped.set(ctx, seen)
   await ctx.route(/[?&]_rsc=/, async (route) => {
     const req = route.request()
-    if (!req.headers()['next-router-prefetch']) return route.continue()
+    // A test may end while a look-ahead is still in the air: the browser is closing and there is nobody to answer.
+    const gone = () => undefined
+    if (!req.headers()['next-router-prefetch']) return route.continue().catch(gone)
     const res = await route.fetch().catch(() => null)
-    if (res && res.status() !== 404) return route.fulfill({ response: res })
+    if (res && res.status() !== 404) return route.fulfill({ response: res }).catch(gone)
     seen.add(req.url())
-    return route.abort('aborted')
+    return route.abort('aborted').catch(gone)
   })
 }
 

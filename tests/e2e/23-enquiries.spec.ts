@@ -196,8 +196,13 @@ test('"Mark as Won" on Halcyon Hotels makes SD-26-016 and goes to it; the Enquir
   await expect(done).toBeVisible()
   for (const name of [/^Move to /, /^Mark as /, /^Edit$/]) await expect(done.getByRole('button', { name })).toHaveCount(0)
 
-  await admin.goto('/clients', { waitUntil: 'networkidle' })
-  await expect(main(admin).getByRole('row').filter({ hasText: 'Halcyon Hotels' })).toContainText('Active')
+  // The Client was a Prospect and is Active now: the Clients list shows its status by tab, not in the row.
+  const halcyon = main(admin).getByRole('row').filter({ hasText: 'Halcyon Hotels' })
+  await admin.goto('/clients?status=active', { waitUntil: 'networkidle' })
+  await expect(halcyon).toHaveCount(1)
+  await expect(halcyon).toContainText('SD-26-016')
+  await admin.goto('/clients?status=prospect', { waitUntil: 'networkidle' })
+  await expect(halcyon).toHaveCount(0)
 })
 
 test('a Member is sent to the Dashboard', async ({ as }) => {

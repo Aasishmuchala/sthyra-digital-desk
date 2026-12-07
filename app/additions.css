@@ -1,0 +1,10 @@
+/* Rules the screens need on top of the approved stylesheet. app/globals.css is a byte copy of
+   design/project/desk.css and stays one; anything the app adds goes here. Layout only: no colours, no type. */
+
+/* A hidden label (.sr is position: absolute) inside a table that scrolls sideways is placed against the page unless
+   the scrolling box is its containing block; left alone, it makes a phone's whole page scroll sideways. */
+.scroll { position: relative; }
+
+/* A panel in a row of tiles may be narrower than its widest line: what is inside wraps or scrolls. A grid item never
+   shrinks below its content unless told to, so one wide table would widen the page. */
+.tiles > * { min-width: 0; }

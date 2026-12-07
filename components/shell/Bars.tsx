@@ -8,12 +8,13 @@ import { NoticeLink } from '@/app/notices/NoticeLink'
 import { LEVELS_LABEL } from '@/lib/domain'
 import type { User } from '@/lib/types'
 import { AccountMenu } from './AccountMenu'
+import { MARK, markStyle } from './mark'
 import s from './shell.module.css'
 
 function Mark({ href }: { href: string }) {
   return (
-    <Link className="mark" href={href}>
-      <img src="/wordmark.svg" alt="Sthyra Digital" />
+    <Link className="mark" href={href} style={markStyle()}>
+      {MARK}
     </Link>
   )
 }

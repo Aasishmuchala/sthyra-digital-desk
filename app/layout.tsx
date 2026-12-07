@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { currentUser } from '@/lib/auth'
 import { themeFor } from '@/lib/themes'
 import './globals.css'
+import './additions.css'
 
 // Every page reads who is signed in, so nothing is built ahead of time. That also lets the page policy work:
 // proxy.ts gives each request a fresh nonce in its Content-Security-Policy header, and Next stamps it on its own
