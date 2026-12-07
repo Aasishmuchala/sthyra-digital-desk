@@ -90,8 +90,9 @@ The setting names stay `DESK_*`; `.env.example` lists every one with a plain lin
    outside `lib/money.ts` (and `lib/schema.ts`, `lib/seed.ts`). Every read there answers nothing to a person who may not
    see money, so a page that never calls in cannot show money by accident.
 2. **The delete fence.** A `DELETE FROM` names a table outside the short list of tables whose rows may go (sessions,
-   one-time links, counters, the activity log's housekeeping and a few link tables such as a Project's members; never a
-   Client, Project, Deliverable or task).
+   one-time links, counters, the activity log's housekeeping, sent emails and read notices after 180 days, the morning
+   round's marks after 7 days, and a few link tables such as a Project's members; never a Client, Project, Deliverable
+   or task).
 3. A page under `app/` starts without `requireUser(` or `requireProject(`.
 4. A `'use server'` file has more exported actions than `actionUser(` calls.
 

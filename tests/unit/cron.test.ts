@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { fromCron } from '@/app/api/health/cron'
-import { useTempDb } from './helpers/tempdb'
+import { put, useTempDb } from './helpers/tempdb'
 
 const tmp = useTempDb('ddesk_ucron')
 afterAll(() => tmp.done())
@@ -53,5 +53,32 @@ describe('the nightly route', () => {
     const names = Object.keys(body.results)
     expect(names.slice(-2)).toEqual(['outbox', 'outboxLinks'])
     expect(names).toContain('cycles')
+  })
+
+  it('deletes sent emails and read notices older than 180 days and digest runs older than 7; keeps the rest', async () => {
+    const { all } = await import('@/lib/db')
+    const { addDays, today } = await import('@/lib/format')
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    await put('users', { id: 'u1', email: 'u1@example.com', name: 'U1', level: 'member', password_hash: 'x', created_at: ago(400) })
+    const mail = (id: string, status: string, days: number) =>
+      put('outbox', { id, at: ago(days), to_email: 'u1@example.com', subject: 's', text: 't', status, tries: 1, sent_at: status === 'sent' ? ago(days) : null })
+    await mail('sent-old', 'sent', 181)
+    await mail('sent-new', 'sent', 179)
+    await mail('held-old', 'held', 400)
+    await mail('failed-old', 'failed', 400)
+    const notice = (id: string, days: number, read: boolean) =>
+      put('notices', { id, user_id: 'u1', at: ago(days), kind: 'k', title: 't', read_at: read ? ago(days) : null })
+    await notice('read-old', 181, true)
+    await notice('read-new', 179, true)
+    await notice('unread-old', 400, false)
+    await put('digest_runs', { day: addDays(today(), -8), user_id: 'u1' })
+    await put('digest_runs', { day: addDays(today(), -7), user_id: 'u1' })
+    await put('digest_runs', { day: today(), user_id: 'u1' })
+
+    const body = await call()
+    expect(body.ok).toBe(true)
+    expect((await all<{ id: string }>('SELECT id FROM outbox ORDER BY id')).map((r) => r.id)).toEqual(['failed-old', 'held-old', 'sent-new'])
+    expect((await all<{ id: string }>('SELECT id FROM notices ORDER BY id')).map((r) => r.id)).toEqual(['read-new', 'unread-old'])
+    expect((await all<{ day: string }>('SELECT day FROM digest_runs ORDER BY day')).map((r) => r.day)).toEqual([addDays(today(), -7), today()])
   })
 })

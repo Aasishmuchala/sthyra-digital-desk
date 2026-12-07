@@ -3,6 +3,7 @@
 // Without either secret set it does not exist. Each job runs on its own; one failing does not stop the others.
 // The answer names jobs and counts only.
 import { now, run } from '@/lib/db'
+import { addDays, today } from '@/lib/format'
 import { answer, fromCron, notFound } from '../cron'
 
 export const runtime = 'nodejs'
@@ -28,6 +29,12 @@ const JOBS: Record<string, Job> = {
     (await run('DELETE FROM limit_hits WHERE until < ?', Date.now())).changes +
     (await run('DELETE FROM sign_in_tries WHERE since <= ?', new Date(Date.now() - 10 * 60_000).toISOString())).changes +
     (await run('DELETE FROM reset_asks WHERE at < ?', days(1))).changes,
+  // Sent emails and read notices after 180 days, and the morning round's "done today" marks after 7. Held and failed
+  // emails and unread notices stay.
+  trim: async () =>
+    (await run("DELETE FROM outbox WHERE status = 'sent' AND coalesce(sent_at, at) < ?", days(180))).changes +
+    (await run('DELETE FROM notices WHERE read_at IS NOT NULL AND at < ?', days(180))).changes +
+    (await run('DELETE FROM digest_runs WHERE day < ?', addDays(today(), -7))).changes,
   // The next Cycle of each Retainer Workstream whose month has come (made once; copies the repeating items).
   cycles: async () => (await import('@/lib/jobs/cycles')).makeDueCycles(),
   // Email waiting in the outbox (sends nothing when no email service is set up). It takes no new email after two
