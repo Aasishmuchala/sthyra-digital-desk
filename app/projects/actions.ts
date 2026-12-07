@@ -14,7 +14,8 @@ const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
 const GONE: Result<never> = { ok: false, error: 'That was not found.' }
 
 /** After a success: the Project's page and the list; the Dashboard and the Client's page when they show the change;
- * every list of tasks and dates when the Project leaves them or comes back (`lists`). */
+ * every list of tasks, dates and workload when the change reaches them (`lists`: the Project's status, details or
+ * people, or the Project leaving them or coming back). */
 const done = <T,>(r: Result<T>, also: { dashboard?: boolean; client?: boolean; lists?: boolean } = {}): Result<T> => {
   if (r.ok) {
     revalidatePath('/projects/[code]', 'page')
@@ -33,13 +34,13 @@ const done = <T,>(r: Result<T>, also: { dashboard?: boolean; client?: boolean; l
 export async function setStatus(projectId: string, status: ProjectStatus, note: string): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await projects.setProjectStatus(me, projectId, status, note), { dashboard: true, client: true })
+  return done(await projects.setProjectStatus(me, projectId, status, note), { client: true, lists: true })
 }
 
 export async function saveProject(projectId: string, fields: projects.ProjectFields): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await projects.updateProject(me, projectId, fields), { dashboard: true, client: true })
+  return done(await projects.updateProject(me, projectId, fields), { client: true, lists: true })
 }
 
 /** Archiving hides the Project from the Projects list, the calendar and everyone's tasks; nothing is deleted. */
@@ -64,13 +65,13 @@ export async function setValue(projectId: string, amount: number | null, monthly
 export async function addPerson(projectId: string, userId: string): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await projects.addMember(me, projectId, userId), { dashboard: true })
+  return done(await projects.addMember(me, projectId, userId), { lists: true })
 }
 
 export async function removePerson(projectId: string, userId: string): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await projects.removeMember(me, projectId, userId), { dashboard: true })
+  return done(await projects.removeMember(me, projectId, userId), { lists: true })
 }
 
 export async function setContacts(projectId: string, contactIds: string[]): Promise<Result> {

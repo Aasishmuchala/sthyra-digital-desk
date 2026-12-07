@@ -13,6 +13,7 @@ const done = <T,>(r: Result<T>): Result<T> => {
   if (r.ok) {
     revalidatePath('/tasks')
     revalidatePath('/dashboard')
+    revalidatePath('/calendar')
     revalidatePath('/team')
     revalidatePath('/projects/[code]', 'page')
   }

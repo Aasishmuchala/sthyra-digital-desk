@@ -86,25 +86,25 @@ export async function unblockWorkstreamNow(id: string): Promise<Result> {
 export async function addStageTo(workstreamId: string, name: string): Promise<Result<{ id: string }>> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await ws.addStage(me, workstreamId, name))
+  return done(await ws.addStage(me, workstreamId, name), { tasks: true })
 }
 
 export async function renameStageNow(stageId: string, name: string): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await ws.renameStage(me, stageId, name))
+  return done(await ws.renameStage(me, stageId, name), { tasks: true })
 }
 
 export async function moveStageTo(stageId: string, toIndex: number): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await ws.moveStageOrder(me, stageId, toIndex))
+  return done(await ws.moveStageOrder(me, stageId, toIndex), { tasks: true })
 }
 
 export async function skipStageNow(stageId: string, skipped: boolean): Promise<Result> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await ws.skipStage(me, stageId, skipped))
+  return done(await ws.skipStage(me, stageId, skipped), { tasks: true })
 }
 
 // ---- Milestones -------------------------------------------------------------------------------------------------

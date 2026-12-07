@@ -2,7 +2,8 @@
 //   (a) a money column is named outside lib/schema.ts, lib/money.ts and lib/seed.ts;
 //   (b) a DELETE FROM names a table outside the short list of tables whose rows may go;
 //   (c) a page under app/ starts without requireUser( or requireProject( (sign-in, setup, reset and / excepted);
-//   (d) a 'use server' file under app/ has more exported actions than actionUser( calls (the doors excepted).
+//   (d) a 'use server' file under app/ has more exported actions than actionUser( calls (the doors excepted);
+//   (e) an action file's refresh leaves out a page that lists what it changed (the table REFRESHES).
 // Each check is a plain function, first shown to catch a planted mistake, then run over the real files.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
@@ -82,6 +83,51 @@ function unguardedActions(files: Source[]): string[] {
   return out
 }
 
+/** One action's text: from `export async function <name>(` to the next export, or the whole file when `name` is null. */
+function actionText(text: string, name: string | null): string | null {
+  if (name === null) return text
+  const start = text.indexOf(`export async function ${name}(`)
+  if (start < 0) return null
+  const next = text.indexOf('\nexport ', start + 1)
+  return next < 0 ? text.slice(start) : text.slice(start, next)
+}
+
+/** What an action file's refresh must name: in the file's `done` helper (action null) or in one action's call of it
+ * (an option such as `lists: true`). `absent`: what it must not hold. */
+type Refresh = { file: string; action: string | null; names: string[]; absent?: string[] }
+const STAGE_ACTIONS = ['addStageTo', 'renameStageNow', 'moveStageTo', 'skipStageNow']
+const REFRESHES: Refresh[] = [
+  // Status, details and people change what /tasks, /calendar and /team show (the `lists` option names all three).
+  ...['setStatus', 'saveProject', 'addPerson', 'removePerson'].map((action) => ({ file: 'app/projects/actions.ts', action, names: ['lists: true'] })),
+  { file: 'app/projects/actions.ts', action: null, names: ["revalidatePath('/tasks')", "revalidatePath('/calendar')", "revalidatePath('/team')"] },
+  { file: 'app/tasks/actions.ts', action: null, names: ["revalidatePath('/tasks')", "revalidatePath('/calendar')", "revalidatePath('/team')", "revalidatePath('/dashboard')"] },
+  // A Stage's name shows on the Tasks screen.
+  ...STAGE_ACTIONS.map((action) => ({ file: 'app/projects/[code]/workstream-actions.ts', action, names: ['tasks: true'] })),
+  // An invite or a resend puts an email in the outbox.
+  { file: 'app/team/actions.ts', action: null, names: ["revalidatePath('/team')", "revalidatePath('/settings/outbox')"] },
+  // The Client's page by its route, never by a path built from what the browser sent; the Enquiry form lists Contacts.
+  { file: 'app/clients/actions.ts', action: null, names: ["revalidatePath('/clients/[id]', 'page')", "revalidatePath('/enquiries')"], absent: ['revalidatePath(`'] },
+  ...['addContact', 'updateContact', 'archiveContact'].map((action) => ({ file: 'app/clients/actions.ts', action, names: ['enquiries: true'] })),
+  // The Won dialog reads each Template's default kind.
+  { file: 'app/settings/templates/actions.ts', action: null, names: ["revalidatePath('/enquiries')"] },
+]
+
+function missingRefreshes(files: Source[], table: Refresh[]): string[] {
+  const out: string[] = []
+  for (const r of table) {
+    const where = `${r.file}${r.action ? ` ${r.action}` : ''}`
+    const file = files.find((f) => f.path === r.file)
+    const text = file ? actionText(file.text, r.action) : null
+    if (text === null) {
+      out.push(`${where}: not found`)
+      continue
+    }
+    for (const n of r.names) if (!text.includes(n)) out.push(`${where}: ${n}`)
+    for (const n of r.absent ?? []) if (text.includes(n)) out.push(`${where}: has ${n}`)
+  }
+  return out
+}
+
 describe('the fences catch what they are for', () => {
   it('(a) a money column outside lib/money.ts', () => {
     const files = [
@@ -119,6 +165,26 @@ describe('the fences catch what they are for', () => {
     ]
     expect(unguardedActions(files)).toEqual(['app/tasks/actions.ts: 2 actions, 1 actionUser( calls'])
   })
+
+  it('(e) an action file whose refresh leaves out a page', () => {
+    const files = [
+      { path: 'app/x/actions.ts', text: "const done = () => { revalidatePath('/x'); revalidatePath(`/x/${id}`) }\nexport async function a() { done({ lists: true }) }\nexport async function b() { done() }" },
+    ]
+    const table: Refresh[] = [
+      { file: 'app/x/actions.ts', action: null, names: ["revalidatePath('/x')", "revalidatePath('/y')"], absent: ['revalidatePath(`'] },
+      { file: 'app/x/actions.ts', action: 'a', names: ['lists: true'] },
+      { file: 'app/x/actions.ts', action: 'b', names: ['lists: true'] },
+      { file: 'app/x/actions.ts', action: 'c', names: [] },
+      { file: 'app/z/actions.ts', action: null, names: [] },
+    ]
+    expect(missingRefreshes(files, table)).toEqual([
+      "app/x/actions.ts: revalidatePath('/y')",
+      'app/x/actions.ts: has revalidatePath(`',
+      'app/x/actions.ts b: lists: true',
+      'app/x/actions.ts c: not found',
+      'app/z/actions.ts: not found',
+    ])
+  })
 })
 
 describe('the source keeps inside the fences', () => {
@@ -141,5 +207,8 @@ describe('the source keeps inside the fences', () => {
   })
   it('(d) every server action asks actionUser(', () => {
     expect(unguardedActions(files)).toEqual([])
+  })
+  it('(e) each action refreshes every page that lists what it changed', () => {
+    expect(missingRefreshes(files, REFRESHES)).toEqual([])
   })
 })

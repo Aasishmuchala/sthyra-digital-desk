@@ -1,6 +1,6 @@
 'use server'
 // The Team screen's actions: the Admin's people management over lib/people.ts. Each is one library call; a change
-// shows on /team and in Settings' People list.
+// shows on /team and in Settings' People list, and an invite or a resend in Settings' Outbox.
 import { revalidatePath } from 'next/cache'
 import { actionUser } from '@/lib/guard'
 import * as people from '@/lib/people'
@@ -9,7 +9,7 @@ import type { Result } from '@/lib/types'
 
 const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
 const done = <T,>(r: Result<T>): Result<T> => {
-  if (r.ok) { revalidatePath('/team'); revalidatePath('/settings') }
+  if (r.ok) { revalidatePath('/team'); revalidatePath('/settings'); revalidatePath('/settings/outbox') }
   return r
 }
 

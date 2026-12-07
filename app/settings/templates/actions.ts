@@ -9,11 +9,13 @@ import type { Result } from '@/lib/types'
 
 const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
 
-/** On success: the list of Templates (its counts) and every Template's own page. */
+/** On success: the list of Templates (its counts), every Template's own page, and the Enquiries page (its Won dialog
+ * reads each Template's default kind). */
 function done<T>(r: Result<T>): Result<T> {
   if (r.ok) {
     revalidatePath('/settings/templates')
     revalidatePath('/settings/templates/[category]', 'page')
+    revalidatePath('/enquiries')
   }
   return r
 }
