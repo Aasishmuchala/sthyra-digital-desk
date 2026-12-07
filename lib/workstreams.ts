@@ -146,7 +146,7 @@ export type AddWorkstreamInput = z.input<typeof AddInput>
 
 /**
  * Adds the Workstream of one Category to a Project and copies its Template. Fixed-scope: the first Stage is current
- * and starts on `startOn` (else the Project's start, else `on`). Retainer: running, with its first Cycle for the month
+ * and starts on `startOn` (else the later of the Project's start and `on`; Won passes the Project's start itself). Retainer: running, with its first Cycle for the month
  * of the start, at the first Stage; no copied date falls before the start. An empty Template gives one Stage,
  * Onboarding. Safe to call inside the caller's tx().
  */
@@ -167,7 +167,8 @@ export async function addWorkstream(actor: User, projectId: string, input: AddWo
   const t = await get<{ default_kind: WorkstreamKind }>('SELECT default_kind FROM templates WHERE category = ?', v.category)
   const kind: WorkstreamKind = v.kind ?? t?.default_kind ?? 'fixed'
   if (kind === 'retainer' && v.dueOn) return fail(NO_END)
-  const startOn = v.startOn ?? project.start_on ?? on
+  // Without a start date it starts the day it is added, or with the Project when the Project has not started yet.
+  const startOn = v.startOn ?? (project.start_on && project.start_on > on ? project.start_on : on)
   const cat = CATEGORIES_LABEL[v.category]
 
   const made = await tx(async (): Promise<Result<{ id: string }>> => {

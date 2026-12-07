@@ -159,6 +159,20 @@ describe('winEnquiry', () => {
     expect(await en.winEnquiry(w.manager, w.enquiries.open, input, '2026-12-11')).toEqual({ ok: false, error: 'This enquiry is already closed.' })
     expect((await en.enquiryDetail(w.manager, w.enquiries.open))!.project_code).toBe('SD-26-003')
   })
+  it('a Start date in an earlier month: every Workstream still dates from that day, and the Retainer\'s first Cycle is that month', async () => {
+    const id = await fresh('proposal_sent')
+    const won = await en.winEnquiry(w.manager, id, {
+      projectName: 'Started last month', startOn: '2026-11-16',
+      workstreams: [{ category: 'website', kind: 'fixed' }, { category: 'social_media', kind: 'retainer' }],
+    }, '2026-12-10')
+    if (!won.ok) throw new Error(won.error)
+    const streams = await all<{ id: string; category: string; start_on: string }>('SELECT id, category, start_on FROM workstreams WHERE project_id = ? ORDER BY sort', won.data.projectId)
+    expect(streams.map((s) => [s.category, s.start_on])).toEqual([['website', '2026-11-16'], ['social_media', '2026-11-16']])
+    expect(await get('SELECT started_on FROM workstream_stages WHERE workstream_id = ? ORDER BY sort LIMIT 1', streams[0].id)).toEqual({ started_on: '2026-11-16' })
+    expect(await get("SELECT due_on FROM tasks WHERE workstream_id = ? AND title = 'Kick-off call'", streams[0].id)).toEqual({ due_on: '2026-11-17' })
+    expect(await all('SELECT month FROM cycles WHERE workstream_id = ?', streams[1].id)).toEqual([{ month: '2026-11' }])
+    expect(await get("SELECT due_on FROM tasks WHERE workstream_id = ? AND title = 'Content calendar'", streams[1].id)).toEqual({ due_on: '2026-11-16' })
+  })
   it('an explicit Agreed value replaces the Expected value; without one the Expected carries with its marker', async () => {
     const a = await fresh('discovery', { expectedValue: 90000, expectedMonthly: true })
     const wa = await en.winEnquiry(w.manager, a, { projectName: 'Monthly social', workstreams: [{ category: 'campaigns' }] }, '2026-12-12')

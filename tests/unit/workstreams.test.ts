@@ -79,6 +79,12 @@ const tasksOf = (id: string) =>
     'SELECT id, title, stage_id, cycle_id, due_on, due_rule, recurring FROM tasks WHERE workstream_id = ? ORDER BY sort, title',
     id,
   )
+/** A Project of Kaveri Estates of its own, starting on `startOn`, for the cases the world's two Projects cannot show. */
+async function projectStarting(code: string, startOn: string | null): Promise<string> {
+  const e = await put('enquiries', { id: newId(), client_id: w.client, title: `Enquiry for ${code}`, stage: 'won', received_on: '2026-11-01', created_by: w.manager.id, created_at: AT })
+  return put('projects', { id: newId(), client_id: w.client, enquiry_id: e, code, name: `Project ${code}`, status: 'active', start_on: startOn, created_by: w.manager.id, created_at: AT })
+}
+
 const madeId = (r: { ok: boolean; data?: unknown }) => {
   expect(r.ok).toBe(true)
   return (r as { ok: true; data: { id: string } }).data.id
@@ -98,22 +104,35 @@ let website: string
 let social: string
 
 describe('adding a Workstream', () => {
-  it('Fixed-scope: copies the Template, the first Stage is current and starts on the Project start', async () => {
+  it('Fixed-scope: copies the Template, the first Stage is current and starts on the day it is added to a running Project', async () => {
+    // Project A started on 2 November; the Workstream is added on 7 December and starts that day.
     website = madeId(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' }, '2026-12-07'))
     const r = await row(website)
-    expect(r).toMatchObject({ kind: 'fixed', retainer_status: null, start_on: '2026-11-02', done_on: null })
+    expect(r).toMatchObject({ kind: 'fixed', retainer_status: null, start_on: '2026-12-07', done_on: null })
     const stages = await stagesOf(website)
     expect(stages.map((s) => s.name)).toEqual(['Discovery', 'Wireframes', 'Design', 'Launch'])
     expect(r?.stage_id).toBe(stages[0].id)
-    expect(stages.map((s) => s.started_on)).toEqual(['2026-11-02', null, null, null])
+    expect(stages.map((s) => s.started_on)).toEqual(['2026-12-07', null, null, null])
     const tasks = await tasksOf(website)
     const by = (t: string) => tasks.find((k) => k.title === t)
-    expect(by('Kick-off call')).toMatchObject({ stage_id: stages[0].id, due_on: '2026-11-03', cycle_id: null, recurring: 0 })
+    expect(by('Kick-off call')).toMatchObject({ stage_id: stages[0].id, due_on: '2026-12-08', cycle_id: null, recurring: 0 })
     expect(by('Draw the wireframes')).toMatchObject({ stage_id: stages[1].id, due_on: null, due_rule: 'stage:3' })
     expect(by('Keep the sitemap')).toMatchObject({ stage_id: null, due_on: null })
     expect(await get('SELECT stage_id FROM deliverables WHERE workstream_id = ?', website)).toEqual({ stage_id: stages[1].id })
     expect(await get('SELECT stage_id, due_on FROM milestones WHERE workstream_id = ?', website)).toEqual({ stage_id: stages[3].id, due_on: null })
     expect(await all('SELECT 1 FROM cycles WHERE workstream_id = ?', website)).toEqual([])
+  })
+
+  it('added to a Project that has not started yet, it starts with the Project', async () => {
+    const later = await projectStarting('SD-26-090', '2027-01-05')
+    const id = madeId(await ws.addWorkstream(w.manager, later, { category: 'website' }, '2026-12-07'))
+    expect(await row(id)).toMatchObject({ start_on: '2027-01-05' })
+    expect((await stagesOf(id))[0].started_on).toBe('2027-01-05')
+    expect((await tasksOf(id)).find((t) => t.title === 'Kick-off call')?.due_on).toBe('2027-01-06')
+    // A Project with no start date: the day it is added.
+    const undated = await projectStarting('SD-26-091', null)
+    const other = madeId(await ws.addWorkstream(w.manager, undated, { category: 'website' }, '2026-12-07'))
+    expect(await row(other)).toMatchObject({ start_on: '2026-12-07' })
   })
 
   it('a second Workstream of the same Category is refused, archived or not', async () => {
@@ -209,7 +228,7 @@ describe('moving through the Stages (Fixed-scope)', () => {
     expect(tasks.find((t) => t.id === archived)?.due_on).toBeNull()
     expect(tasks.find((t) => t.title === 'Go live')?.due_on).toBeNull()
     const after = await stagesOf(website)
-    expect(after[0]).toMatchObject({ started_on: '2026-11-02', finished_on: '2026-12-14' })
+    expect(after[0]).toMatchObject({ started_on: '2026-12-07', finished_on: '2026-12-14' })
     expect(after[1]).toMatchObject({ started_on: '2026-12-14', finished_on: null })
   })
 
@@ -223,7 +242,7 @@ describe('moving through the Stages (Fixed-scope)', () => {
     expect(rows).toHaveLength(2)
     expect(rows).toContainEqual({ kind: 'stage', old_value: 'Wireframes', new_value: 'Discovery', subject_type: 'workstream', project_id: w.A.id, user_id: w.manager.id })
     // Going back: the Stage entered keeps its first start and is no longer finished.
-    expect((await stagesOf(website))[0]).toMatchObject({ started_on: '2026-11-02', finished_on: null })
+    expect((await stagesOf(website))[0]).toMatchObject({ started_on: '2026-12-07', finished_on: null })
     expect(await ws.setStage(w.manager, website, stages[0].id, '2026-12-15')).toEqual(OK)
     expect((await all("SELECT 1 FROM activity WHERE subject_id = ? AND kind = 'stage'", website)).length).toBe(2)
   })
