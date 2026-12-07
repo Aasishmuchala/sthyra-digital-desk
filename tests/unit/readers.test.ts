@@ -11,6 +11,7 @@ const { calendarMonth } = await import('@/lib/calendar')
 const { search } = await import('@/lib/search')
 const { recentActivity } = await import('@/lib/activity')
 const { setAgreedValue } = await import('@/lib/money')
+const { listProjects } = await import('@/lib/projects')
 const { newId, run } = await import('@/lib/db')
 const { makeWorld } = await import('./helpers/world')
 
@@ -365,5 +366,46 @@ describe('recentActivity', () => {
     expect(aboutEnquiry(await recentActivity(w.memberA, { projectId }))).toEqual([])
     expect(aboutEnquiry(await recentActivity(w.memberA, { limit: 200 }))).toEqual([])
     expect(aboutEnquiry(await recentActivity(w.manager, { projectId })).map((r) => r.what)).toContain('Marked the enquiry Won')
+  })
+})
+
+describe('a Completed or Cancelled Project is not late', () => {
+  /** A Project of its own with one Fixed-scope Workstream whose Milestone was due yesterday, and a task due then too. */
+  async function closedOrNot(code: string, status: string): Promise<void> {
+    const e = await put('enquiries', { id: newId(), client_id: w.client, title: `Enquiry ${code}`, stage: 'won', received_on: '2026-10-01', created_by: w.manager.id, created_at: AT })
+    const p = await put('projects', { id: newId(), client_id: w.client, enquiry_id: e, code, name: `Project ${code}`, status, start_on: '2026-10-05', created_by: w.manager.id, created_at: AT })
+    const ws = await put('workstreams', { id: newId(), project_id: p, category: 'website', kind: 'fixed', start_on: '2026-10-05', created_at: AT })
+    await put('milestones', { id: newId(), workstream_id: ws, name: `Milestone ${code}`, due_on: '2026-12-06', created_at: AT })
+    await task(p, ws, `Task ${code}`, { assignee_id: w.manager.id, due_on: '2026-12-06' })
+  }
+  const line = async (code: string) => (await listProjects(w.manager, {}, ON)).find((p) => p.code === code)?.workstreams[0]
+  const listed = async (code: string, opts: { projectCode?: string } = {}) =>
+    (await calendarMonth(w.manager, '2026-12', opts, ON)).days.flatMap((d) => d.items).filter((i) => i.project_code === code).map((i) => i.title).sort()
+
+  it('listProjects gives its line no late, and the all-Projects calendar leaves it out; an Active one is late and listed', async () => {
+    await closedOrNot('SD-26-080', 'completed')
+    await closedOrNot('SD-26-081', 'cancelled')
+    await closedOrNot('SD-26-082', 'active')
+    await closedOrNot('SD-26-083', 'paused')
+    for (const code of ['SD-26-080', 'SD-26-081']) {
+      expect((await line(code))?.late, code).toBeNull()
+      expect(await listed(code), code).toEqual([])
+    }
+    for (const code of ['SD-26-082', 'SD-26-083']) {
+      expect((await line(code))?.late, code).toEqual({ days: 1, was_due_on: '2026-12-06', what: 'milestone', name: `Milestone ${code}` })
+      expect(await listed(code), code).toEqual([`Milestone ${code}`, `Task ${code}`])
+    }
+    // Asked for by its code, a closed Project's month is shown as before.
+    expect(await listed('SD-26-080', { projectCode: 'SD-26-080' })).toEqual(['Milestone SD-26-080', 'Task SD-26-080'])
+  })
+})
+
+describe("the Dashboard's next Cycle", () => {
+  it('leaves out a Retainer whose first Cycle is later than next month, as the job does', async () => {
+    const before = (await dashboardFor(w.manager, '2026-12-20')).nextCycle
+    expect(before).toEqual({ made_on: '2026-12-27', month: '2027-01', retainers: 1 })
+    const later = await put('workstreams', { id: newId(), project_id: w.A.id, category: 'social_media', kind: 'retainer', retainer_status: 'running', created_at: AT })
+    await put('cycles', { id: newId(), workstream_id: later, month: '2027-02', starts_on: '2027-02-01', ends_on: '2027-02-28', made_by: 'job', created_at: AT })
+    expect((await dashboardFor(w.manager, '2026-12-20')).nextCycle).toEqual(before)
   })
 })

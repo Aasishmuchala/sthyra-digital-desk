@@ -311,7 +311,8 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
       client_name: m.client_name, category: m.category,
     }))
 
-  // Next month's Cycles: the Retainers the job will make one for (lib/jobs/cycles.ts picks the same ones).
+  // Next month's Cycles: the Retainers the job will make one for (lib/jobs/cycles.ts picks the same ones; it never makes
+  // a month at or before a Retainer's latest Cycle, so one that already has next month or later is left out).
   const madeOn = nextCycleMadeOn(on)
   const month = nextMonth(cycleMonthOf(on))
   const waiting = madeOn >= on && madeOn <= soon
@@ -320,7 +321,7 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
           WHERE ${scope.sql} AND p.archived_at IS NULL AND p.status = 'active' AND w.archived_at IS NULL
             AND w.kind = 'retainer' AND w.retainer_status = 'running'
             AND EXISTS (SELECT 1 FROM cycles c WHERE c.workstream_id = w.id)
-            AND NOT EXISTS (SELECT 1 FROM cycles c WHERE c.workstream_id = w.id AND c.month = ?)`,
+            AND NOT EXISTS (SELECT 1 FROM cycles c WHERE c.workstream_id = w.id AND c.month >= ?)`,
         ...scope.params,
         month,
       ))?.n ?? 0)
