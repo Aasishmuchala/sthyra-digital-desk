@@ -126,10 +126,9 @@ const madeTask = (actor: User, t: Pick<Task, 'assignee_id' | 'created_by'>) =>
   t.created_by === actor.id && (t.assignee_id === null || t.assignee_id === actor.id)
 
 const mayEdit = (actor: User, t: Task) => can(actor, 'task.edit', { ownTask: ownTask(actor, t), madeTask: madeTask(actor, t) })
-/** The assignee may move it; so may its reviewer, out of In review. */
-const mayState = (actor: User, t: Pick<Task, 'assignee_id' | 'reviewer_id' | 'state'>, to?: TaskState) =>
-  can(actor, 'task.state', { ownTask: ownTask(actor, t) }) ||
-  (actor.active === 1 && t.state === 'in_review' && t.reviewer_id === actor.id && to !== 'in_review')
+/** The assignee may move it, and so may an Admin or Manager (a reviewer is always one of those, so being its reviewer
+ * gives nobody more: someone since made a Member may no longer move it). */
+const mayState = (actor: User, t: Pick<Task, 'assignee_id'>) => can(actor, 'task.state', { ownTask: ownTask(actor, t) })
 
 /** Found and visible first ("not found" for both), then allowed by `allowed`. */
 async function editable(actor: User, id: string, allowed: (t: Task, p: Project) => boolean | Promise<boolean>): Promise<Result<Found<Task>>> {
@@ -608,12 +607,12 @@ export async function assignTask(actor: User, id: string, assigneeId: string | n
 
 /**
  * Moves a task to another state. Entering In review sets its reviewer (`reviewerId`, an Admin or Manager, else the
- * Project's Manager) and tells them; Done sets `done_at`, leaving Done clears it. The reviewer may move it out of In
- * review too. On a task already In review, a different `reviewerId` changes the reviewer (whoever may move it there
- * may) and tells the new one; the same one, or none, changes nothing.
+ * Project's Manager) and tells them; Done sets `done_at`, leaving Done clears it. The reviewer moves it out of In
+ * review as the Admin or Manager they are. On a task already In review, a different `reviewerId` changes the reviewer
+ * (whoever may move it there may) and tells the new one; the same one, or none, changes nothing.
  */
 export async function setTaskState(actor: User, id: string, state: TaskState, opts: { reviewerId?: string | null } = {}): Promise<Result> {
-  const found = await editable(actor, id, (t) => mayState(actor, t, state))
+  const found = await editable(actor, id, (t) => mayState(actor, t))
   if (!found.ok) return found
   const { row: t, project } = found.data
   if (t.archived_at) return fail(ARCHIVED)

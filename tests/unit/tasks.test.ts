@@ -244,6 +244,21 @@ describe('changing the reviewer of a task In review', () => {
     expect((await taskRow(t))!.reviewer_id).toBe(w.admin.id)
     expect((await taskRow(mgrs))!.reviewer_id).toBe(w.manager.id)
   })
+
+  // Last in this block: Kabir stops being a Manager.
+  it('a reviewer since made a Member has no reviewer’s power', async () => {
+    const { changeLevel } = await import('@/lib/people')
+    const { addMember } = await import('@/lib/projects')
+    expect(await addMember(w.manager, w.A.id, second.id)).toEqual(OK)
+    const t = await make({ title: 'Reviewer demoted', assigneeId: w.memberA.id })
+    expect(await tk.setTaskState(w.memberA, t, 'in_review', { reviewerId: second.id })).toEqual(OK)
+    expect(await changeLevel(w.admin, second.id, 'member')).toEqual(OK)
+    const them = (await get<User>('SELECT id, email, name, level, job, theme, active, client_id FROM users WHERE id = ?', second.id))!
+    expect(them.level).toBe('member')
+    expect(await tk.setTaskState(them, t, 'in_progress')).toEqual(DENIED)
+    expect((await tk.taskDetail(them, t))!.can.state).toBe(false)
+    expect(await taskRow(t)).toMatchObject({ state: 'in_review', reviewer_id: second.id })
+  })
 })
 
 describe('can.checklist in the detail', () => {
