@@ -25,6 +25,9 @@ afterAll(async () => {
 
 const NO = { ok: false, error: 'You cannot do that.' }
 
+/** A fresh database holds the seven seeded Templates (lib/templates-seed.ts). A test that edits one starts it empty. */
+const empty = (category: Category) => setTemplate(category, { category, defaultKind: 'fixed', stages: [], tasks: [], deliverables: [], milestones: [] })
+
 async function makeWorkstream(category: Category, kind: 'fixed' | 'retainer'): Promise<{ id: string; cycle?: string }> {
   const id = db.newId()
   await db.run(
@@ -52,6 +55,7 @@ describe('reading', () => {
 
 describe('permission', () => {
   it('refuses every operation to a Member', async () => {
+    await empty('campaigns')
     const stage = await t.addTemplateStage(w.manager, 'campaigns', { name: 'Plan' })
     if (!stage.ok) throw new Error(stage.error)
     const sid = stage.data.id
@@ -80,6 +84,7 @@ describe('permission', () => {
 describe('editing', () => {
   it('adds, edits, reorders and archives', async () => {
     const cat: Category = 'social_media'
+    await empty(cat)
     const a = await t.addTemplateStage(w.manager, cat, { name: 'One', whatHappens: 'Talk', finishedWhen: 'Done' })
     const b = await t.addTemplateStage(w.admin, cat, { name: 'Two' })
     if (!a.ok || !b.ok) throw new Error('stage')
