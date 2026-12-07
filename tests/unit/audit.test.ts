@@ -90,3 +90,30 @@ describe('audit', () => {
     expect(row).toMatchObject({ kind: 'other', level: 'manager', detail: 'from the desk', subject_type: null })
   })
 })
+
+describe('an activity row that cannot be written', () => {
+  it('inside a transaction it fails the whole operation, so the answer never says ok for a change that was undone', async () => {
+    const w = await (await import('./helpers/world')).makeWorld()
+    const en = await import('@/lib/enquiries')
+    const made = await en.createEnquiry(w.manager, { clientId: w.client, title: 'Brochure site', categories: ['website'] })
+    if (!made.ok) throw new Error(made.error)
+    const id = made.data.id
+    const stage = async () => (await db.get<{ stage: string }>('SELECT stage FROM enquiries WHERE id = ?', id))?.stage
+    expect(await stage()).toBe('new')
+    await db.run(`CREATE FUNCTION no_activity() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no activity today'; END $$`)
+    await db.run('CREATE TRIGGER no_activity BEFORE INSERT ON activity FOR EACH ROW EXECUTE FUNCTION no_activity()')
+    try {
+      // postgres.js keeps the first failed statement of a transaction and throws it when the work ends, so the
+      // swallowed insert still fails the operation, and the Stage move is rolled back with it.
+      await expect(en.setEnquiryStage(w.manager, id, 'discovery')).rejects.toThrow(/no activity today/)
+      expect(await stage()).toBe('new')
+      // Outside a transaction it is still logged and swallowed: the record must not stop what it describes.
+      await expect(log.audit(who, 'Signed in')).resolves.toBeUndefined()
+    } finally {
+      await db.run('DROP TRIGGER IF EXISTS no_activity ON activity')
+      await db.run('DROP FUNCTION IF EXISTS no_activity()')
+    }
+    expect(await en.setEnquiryStage(w.manager, id, 'discovery')).toEqual({ ok: true, data: { id } })
+    expect(await stage()).toBe('discovery')
+  })
+})

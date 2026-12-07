@@ -3,7 +3,10 @@
 //   await record(user, { kind: 'stage', what: 'Moved the Stage', subject: { type: 'workstream', id }, from, to, projectId })
 // audit() writes kind 'other' (cleared after 400 days); record() writes one of the audited kinds, kept for ever.
 // `what` is a short sentence-case phrase; `detail` is a name or a short note. Never pass passwords, tokens or file
-// contents. Neither ever throws: a record that cannot be written must not stop the action it describes.
+// contents. Neither ever throws: a record that cannot be written must not stop the action it describes. Inside tx()
+// that is still all or nothing: postgres.js keeps the first failed statement of a transaction and throws it when the
+// work ends, so the change and its record are both rolled back and the operation never answers ok
+// (tests/unit/audit.test.ts).
 import { headers } from 'next/headers'
 import { newId, now, run } from '@/lib/db'
 import type { AuditKind } from '@/lib/domain'
