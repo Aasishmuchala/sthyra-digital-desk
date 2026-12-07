@@ -59,6 +59,7 @@ async function editable<F extends Found<unknown>>(actor: User, found: Promise<F 
 
 /** A Workstream Stage with its Workstream and Project, when `viewer` may see that Project. */
 async function stageFor(id: string, viewer: User): Promise<(Found<Workstream> & { stage: WorkstreamStage }) | null> {
+  if (typeof id !== 'string') return null
   const stage = await get<WorkstreamStage>('SELECT * FROM workstream_stages WHERE id = ?', id)
   if (!stage) return null
   const found = await workstreamFor(stage.workstream_id, viewer)

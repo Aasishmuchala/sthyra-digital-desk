@@ -245,3 +245,23 @@ describe('a Member sees and does nothing', () => {
     expect(await en.listEnquiries(w.clientLevel)).toEqual([])
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found, and throws nothing, for an id that is not a string', async () => {
+    // What a tampered call to a server action can send where an id belongs (none at all arrives as undefined).
+    const shapes: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const me = w.manager
+    const calls: [string, (bad: string) => Promise<unknown>][] = [
+      ['updateEnquiry', (bad) => en.updateEnquiry(me, bad, { title: 'Renamed' })],
+      ['setEnquiryStage', (bad) => en.setEnquiryStage(me, bad, 'discovery')],
+      ['loseEnquiry', (bad) => en.loseEnquiry(me, bad, 'The budget went elsewhere.')],
+      ['winEnquiry', (bad) => en.winEnquiry(me, bad, { projectName: 'A project', workstreams: [{ category: 'website' }], ownerId: w.manager.id })],
+      ['archiveEnquiry', (bad) => en.archiveEnquiry(me, bad)],
+      ['restoreEnquiry', (bad) => en.restoreEnquiry(me, bad)],
+    ]
+    for (const [name, call] of calls) {
+      for (const bad of shapes) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual(MISSING)
+    }
+    for (const bad of [undefined, 'text', null, []]) expect((await en.createEnquiry(me, bad as never)).ok, `createEnquiry(${JSON.stringify(bad)})`).toBe(false)
+  })
+})

@@ -104,6 +104,9 @@ export async function getTemplate(viewer: User, category: Category): Promise<Tem
 // ---- operations -----------------------------------------------------------------------------------------------
 
 const nameOk = (s: unknown): s is string => typeof s === 'string' && s.trim().length >= 1 && s.trim().length <= 120
+/** A tampered call to a server action may send anything: an id is text, an input is a plain object. */
+const isId = (v: unknown): v is string => typeof v === 'string'
+const isInput = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v)
 const text = (s: string | null | undefined): string | null => (s && s.trim() ? s.trim() : null)
 
 /** Makes the Template row if missing, and stamps who edited and when. */
@@ -171,8 +174,10 @@ export async function addTemplateStage(actor: User, category: Category, input: S
 
 export async function updateTemplateStage(actor: User, stageId: string, patch: Partial<StageInput>): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(stageId)) return fail(NOT_FOUND)
   const row = await get<TemplateStage>('SELECT * FROM template_stages WHERE id = ? AND archived_at IS NULL', stageId)
   if (!row) return fail(NOT_FOUND)
+  if (!isInput(patch)) return fail(BAD_NAME)
   if ('name' in patch && !nameOk(patch.name)) return fail(BAD_NAME)
   await tx(async () => {
     await touch(actor, row.category)
@@ -190,6 +195,7 @@ export async function updateTemplateStage(actor: User, stageId: string, patch: P
 
 export async function moveTemplateStage(actor: User, stageId: string, toIndex: number): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(stageId)) return fail(NOT_FOUND)
   const row = await get<TemplateStage>('SELECT * FROM template_stages WHERE id = ? AND archived_at IS NULL', stageId)
   if (!row) return fail(NOT_FOUND)
   if (!Number.isInteger(toIndex)) return fail('Choose a place in the list.')
@@ -207,6 +213,7 @@ export async function moveTemplateStage(actor: User, stageId: string, toIndex: n
 /** Archives the Stage; its tasks, Deliverables and Milestones keep going with no Stage. */
 export async function archiveTemplateStage(actor: User, stageId: string): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(stageId)) return fail(NOT_FOUND)
   const row = await get<TemplateStage>('SELECT * FROM template_stages WHERE id = ? AND archived_at IS NULL', stageId)
   if (!row) return fail(NOT_FOUND)
   await tx(async () => {
@@ -260,6 +267,7 @@ async function checkTask(category: Category, p: Partial<TaskInput>, selfId?: str
 export async function addTemplateTask(actor: User, category: Category, input: TaskInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
+  if (!isInput(input)) return fail(BAD_NAME)
   const v = await checkTask(category, { ...input, due: input.due ?? null })
   if (v.error) return fail(v.error)
   const id = newId()
@@ -279,8 +287,10 @@ export async function addTemplateTask(actor: User, category: Category, input: Ta
 
 export async function updateTemplateTask(actor: User, taskId: string, patch: Partial<TaskInput>): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(taskId)) return fail(NOT_FOUND)
   const row = await get<TaskRow>('SELECT * FROM template_tasks WHERE id = ? AND archived_at IS NULL', taskId)
   if (!row) return fail(NOT_FOUND)
+  if (!isInput(patch)) return fail(BAD_NAME)
   const v = await checkTask(row.category, patch, taskId)
   if (v.error) return fail(v.error)
   const has = (k: keyof TaskInput) => k in patch
@@ -307,6 +317,7 @@ export async function updateTemplateTask(actor: User, taskId: string, patch: Par
 
 export async function archiveTemplateTask(actor: User, taskId: string): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(taskId)) return fail(NOT_FOUND)
   const row = await get<TemplateTask>('SELECT * FROM template_tasks WHERE id = ? AND archived_at IS NULL', taskId)
   if (!row) return fail(NOT_FOUND)
   await tx(async () => {
@@ -334,6 +345,7 @@ async function checkDeliverable(category: Category, p: Partial<DeliverableInput>
 export async function addTemplateDeliverable(actor: User, category: Category, input: DeliverableInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
+  if (!isInput(input)) return fail(BAD_NAME)
   const bad = await checkDeliverable(category, input)
   if (bad) return fail(bad)
   const id = newId()
@@ -350,8 +362,10 @@ export async function addTemplateDeliverable(actor: User, category: Category, in
 
 export async function updateTemplateDeliverable(actor: User, id: string, patch: Partial<DeliverableInput>): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(id)) return fail(NOT_FOUND)
   const row = await get<TemplateDeliverable>('SELECT * FROM template_deliverables WHERE id = ? AND archived_at IS NULL', id)
   if (!row) return fail(NOT_FOUND)
+  if (!isInput(patch)) return fail(BAD_NAME)
   const bad = await checkDeliverable(row.category, patch)
   if (bad) return fail(bad)
   await tx(async () => {
@@ -371,6 +385,7 @@ export async function updateTemplateDeliverable(actor: User, id: string, patch: 
 
 export async function archiveTemplateDeliverable(actor: User, id: string): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(id)) return fail(NOT_FOUND)
   const row = await get<TemplateDeliverable>('SELECT * FROM template_deliverables WHERE id = ? AND archived_at IS NULL', id)
   if (!row) return fail(NOT_FOUND)
   await tx(async () => {
@@ -394,6 +409,7 @@ async function checkMilestone(category: Category, p: Partial<MilestoneInput>): P
 export async function addTemplateMilestone(actor: User, category: Category, input: MilestoneInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
+  if (!isInput(input)) return fail(BAD_NAME)
   const bad = await checkMilestone(category, input)
   if (bad) return fail(bad)
   const id = newId()
@@ -410,8 +426,10 @@ export async function addTemplateMilestone(actor: User, category: Category, inpu
 
 export async function updateTemplateMilestone(actor: User, id: string, patch: Partial<MilestoneInput>): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(id)) return fail(NOT_FOUND)
   const row = await get<TemplateMilestone>('SELECT * FROM template_milestones WHERE id = ? AND archived_at IS NULL', id)
   if (!row) return fail(NOT_FOUND)
+  if (!isInput(patch)) return fail(BAD_NAME)
   const bad = await checkMilestone(row.category, patch)
   if (bad) return fail(bad)
   await tx(async () => {
@@ -430,6 +448,7 @@ export async function updateTemplateMilestone(actor: User, id: string, patch: Pa
 
 export async function archiveTemplateMilestone(actor: User, id: string): Promise<Result> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
+  if (!isId(id)) return fail(NOT_FOUND)
   const row = await get<TemplateMilestone>('SELECT * FROM template_milestones WHERE id = ? AND archived_at IS NULL', id)
   if (!row) return fail(NOT_FOUND)
   await tx(async () => {

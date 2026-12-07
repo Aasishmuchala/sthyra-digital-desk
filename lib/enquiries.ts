@@ -158,8 +158,9 @@ async function contactOk(contactId: string, clientId: string): Promise<boolean> 
 
 type Stored = { id: string; client_id: string; title: string; stage: EnquiryStage; archived_at: string | null; owner_id: string | null }
 
-const stored = (id: string) =>
-  get<Stored>('SELECT id, client_id, title, stage, archived_at, owner_id FROM enquiries WHERE id = ? FOR UPDATE', id)
+/** The Enquiry, locked for this transaction; undefined for anything but an id (a tampered call may send anything). */
+const stored = async (id: string): Promise<Stored | undefined> =>
+  typeof id === 'string' ? get<Stored>('SELECT id, client_id, title, stage, archived_at, owner_id FROM enquiries WHERE id = ? FOR UPDATE', id) : undefined
 
 const stageSubject = (e: Stored) => ({ subject: { type: 'enquiry', id: e.id } as const, clientId: e.client_id })
 

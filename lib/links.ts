@@ -85,6 +85,7 @@ export async function addLink(actor: User, input: AddLinkInput): Promise<Result<
 
 /** Archives a link. A Member may archive only their own; Admin and Manager any they can see. */
 export async function archiveLink(actor: User, id: string): Promise<Result> {
+  if (typeof id !== 'string') return fail(NOT_FOUND)
   const link = await get<Link>('SELECT * FROM links WHERE id = ?', id)
   const found = link ? await projectFor(link.project_id, actor) : null
   if (!link || !found) return fail(NOT_FOUND)

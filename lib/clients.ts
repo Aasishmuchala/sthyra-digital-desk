@@ -329,6 +329,7 @@ const CLIENT_COLUMN_OF: Record<string, string> = {
 /** Changes only the fields given. An owner change is recorded as an assignment. */
 export async function updateClient(actor: User, id: string, patch: UpdateClientInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof id !== 'string') return fail(GONE)
   const parsed = updateSchema.safeParse(patch)
   if (!parsed.success) return fail(firstError(parsed.error))
   const v = parsed.data as Record<string, string | null | undefined>
@@ -369,6 +370,7 @@ export async function updateClient(actor: User, id: string, patch: UpdateClientI
 /** Archives a Client. Refused while an unarchived Project of theirs is Active or Paused. */
 export async function archiveClient(actor: User, id: string): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof id !== 'string') return fail(GONE)
   return tx(async () => {
     const c = await get<{ name: string; archived_at: string | null }>('SELECT name, archived_at FROM clients WHERE id = ?', id)
     if (!c) return fail(GONE)
@@ -386,6 +388,7 @@ export async function archiveClient(actor: User, id: string): Promise<Result<{ i
 
 export async function restoreClient(actor: User, id: string): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof id !== 'string') return fail(GONE)
   return tx(async () => {
     const c = await get<{ name: string; archived_at: string | null }>('SELECT name, archived_at FROM clients WHERE id = ?', id)
     if (!c) return fail(GONE)
@@ -414,6 +417,7 @@ export type UpdateContactInput = z.input<typeof updateContactSchema>
 
 export async function addContact(actor: User, clientId: string, input: AddContactInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof clientId !== 'string') return fail(GONE)
   const parsed = addContactSchema.safeParse(input)
   if (!parsed.success) return fail(firstError(parsed.error))
   const v = parsed.data
@@ -439,6 +443,7 @@ const CONTACT_COLUMN_OF: Record<string, string> = {
 
 export async function updateContact(actor: User, contactId: string, patch: UpdateContactInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof contactId !== 'string') return fail(GONE)
   const parsed = updateContactSchema.safeParse(patch)
   if (!parsed.success) return fail(firstError(parsed.error))
   const v = parsed.data as Record<string, string | boolean | null | undefined>
@@ -467,6 +472,7 @@ export async function updateContact(actor: User, contactId: string, patch: Updat
 /** Archives a Contact (and takes the primary flag off it). */
 export async function archiveContact(actor: User, contactId: string): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof contactId !== 'string') return fail(GONE)
   return tx(async () => {
     const c = await get<{ name: string; archived_at: string | null }>('SELECT name, archived_at FROM contacts WHERE id = ?', contactId)
     if (!c) return fail(GONE)
@@ -490,6 +496,7 @@ export type AddNoteInput = { kind: NoteKind; body: string; happenedOn: string; p
 
 export async function addNote(actor: User, clientId: string, input: AddNoteInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof clientId !== 'string') return fail(GONE)
   const parsed = noteSchema.safeParse(input)
   if (!parsed.success) return fail(firstError(parsed.error))
   const v = parsed.data
@@ -512,6 +519,7 @@ export async function addNote(actor: User, clientId: string, input: AddNoteInput
 /** Archives a note: its author or an Admin. */
 export async function archiveNote(actor: User, noteId: string): Promise<Result<{ id: string }>> {
   if (!can(actor, 'client.edit')) return fail(NO)
+  if (typeof noteId !== 'string') return fail(GONE)
   return tx(async () => {
     const n = await get<{ author_id: string; client_id: string; archived_at: string | null }>(
       'SELECT author_id, client_id, archived_at FROM client_notes WHERE id = ?',

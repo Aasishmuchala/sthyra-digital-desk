@@ -10,6 +10,8 @@ export type ResendState = { ok: boolean; error: string | null } | null
 export async function sendAgain(_prev: ResendState, form: FormData): Promise<ResendState> {
   const user = await actionUser('admin')
   if (!user) return { ok: false, error: 'You cannot do that.' }
+  // A tampered call may send anything in place of the form.
+  if (typeof (form as { get?: unknown } | null)?.get !== 'function') return { ok: false, error: 'That email is not in the outbox.' }
   const id = form.get('id')
   if (typeof id !== 'string' || id.length > 40) return { ok: false, error: 'That email is not in the outbox.' }
   const problem = await requeue(id)

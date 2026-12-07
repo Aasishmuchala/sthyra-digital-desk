@@ -596,3 +596,32 @@ describe('a lead joins the Project', () => {
     expect(await get("SELECT 1 FROM workstreams WHERE project_id = ? AND category = 'performance_marketing'", w.A.id)).toBeUndefined()
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found, and throws nothing, for an id that is not a string', async () => {
+    // What a tampered call to a server action can send where an id belongs (none at all arrives as undefined).
+    const shapes: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const calls: [string, (bad: string) => Promise<unknown>][] = [
+      ['addWorkstream', (bad) => ws.addWorkstream(w.manager, bad, { category: 'campaigns' })],
+      ['updateWorkstream', (bad) => ws.updateWorkstream(w.manager, bad, {})],
+      ['archiveWorkstream', (bad) => ws.archiveWorkstream(w.manager, bad)],
+      ['restoreWorkstream', (bad) => ws.restoreWorkstream(w.manager, bad)],
+      ['advanceStage', (bad) => ws.advanceStage(w.manager, bad)],
+      ['setCycleStage', (bad) => ws.setCycleStage(w.manager, bad, w.A.stages[1])],
+      ['reopenWorkstream', (bad) => ws.reopenWorkstream(w.manager, bad)],
+      ['blockWorkstream', (bad) => ws.blockWorkstream(w.manager, bad, 'Waiting for the copy.')],
+      ['unblockWorkstream', (bad) => ws.unblockWorkstream(w.manager, bad)],
+      ['addStage', (bad) => ws.addStage(w.manager, bad, 'Extra')],
+      ['renameStage', (bad) => ws.renameStage(w.manager, bad, 'Renamed')],
+      ['moveStageOrder', (bad) => ws.moveStageOrder(w.manager, bad, 0)],
+      ['skipStage', (bad) => ws.skipStage(w.manager, bad, true)],
+      ['addMilestone', (bad) => ws.addMilestone(w.manager, bad, { name: 'Launch' })],
+      ['updateMilestone', (bad) => ws.updateMilestone(w.manager, bad, { name: 'Launch' })],
+      ['setMilestoneDone', (bad) => ws.setMilestoneDone(w.manager, bad, true)],
+      ['archiveMilestone', (bad) => ws.archiveMilestone(w.manager, bad)],
+    ]
+    for (const [name, call] of calls) {
+      for (const bad of shapes) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual({ ok: false, error: 'That was not found.' })
+    }
+  })
+})

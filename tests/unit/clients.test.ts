@@ -224,3 +224,26 @@ describe('who looks after a Client, Contacts on their own, notes on their own', 
     expect(await listNotes(w.manager, { clientId: w.client, projectId: w.B.id })).toEqual([])
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found, throws nothing and changes nothing, for an id that is not a string', async () => {
+    // What a tampered call to a server action can send where an id belongs (none at all arrives as undefined).
+    const shapes: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const me = w.manager
+    const calls: [string, (bad: string) => Promise<unknown>][] = [
+      ['updateClient', (bad) => updateClient(me, bad, { city: 'Goa' })],
+      ['archiveClient', (bad) => archiveClient(me, bad)],
+      ['restoreClient', (bad) => restoreClient(me, bad)],
+      ['addContact', (bad) => addContact(me, bad, { name: 'Tamsin Rao' })],
+      ['updateContact', (bad) => updateContact(me, bad, { phone: '0000' })],
+      ['archiveContact', (bad) => archiveContact(me, bad)],
+      ['addNote', (bad) => addNote(me, bad, { kind: 'note', body: 'A note.', happenedOn: '2026-12-01' })],
+      ['archiveNote', (bad) => archiveNote(me, bad)],
+    ]
+    const before = await fingerprint()
+    for (const [name, call] of calls) {
+      for (const bad of shapes) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual({ ok: false, error: 'That was not found.' })
+    }
+    expect(await fingerprint()).toBe(before)
+  })
+})

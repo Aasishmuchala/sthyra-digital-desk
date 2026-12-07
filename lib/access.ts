@@ -170,6 +170,8 @@ const PROJECT_COLUMNS = [
 const projectColumns = (alias: string) => PROJECT_COLUMNS.map((c) => `${alias}.${c}`).join(', ')
 
 async function visibleProject(where: string, value: string, viewer: User): Promise<Project | null> {
+  // A tampered call may send anything where an id belongs: only text can name a row.
+  if (typeof value !== 'string') return null
   const scope = projectScope(viewer)
   const row = await get<Project>(`SELECT ${projectColumns('p')} FROM projects p WHERE p.${where} = ? AND ${scope.sql}`, value, ...scope.params)
   return row ?? null
@@ -193,6 +195,7 @@ export async function projectFor(id: string, viewer: User): Promise<Found<Projec
 /** One row of `table` and the Project it belongs to, when `viewer` may see that Project. `projectSql` reaches the
  * Project's id from the row (aliased `x`). */
 async function childFor<T>(table: string, projectSql: string, id: string, viewer: User): Promise<Found<T> | null> {
+  if (typeof id !== 'string') return null
   const hit = await get<T & { project_id_of: string }>(`SELECT x.*, ${projectSql} AS project_id_of FROM ${table} x WHERE x.id = ?`, id)
   if (!hit) return null
   const { project_id_of: projectId, ...row } = hit

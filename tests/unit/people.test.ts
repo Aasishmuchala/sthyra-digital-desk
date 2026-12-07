@@ -136,3 +136,33 @@ describe('Departments, invitations, profile', () => {
     expect(await people.setDigest(w.inactive, false)).toEqual(NO)
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers a refusal, and throws nothing, for an id or an input that is not what it should be', async () => {
+    // What a tampered call to a server action can send (none at all arrives as undefined).
+    const ids: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const inputs: unknown[] = [undefined, 'text', null, []]
+    const GONE = { ok: false, error: 'That person was not found.' }
+    const BAD = { ok: false, error: 'Check the details and try again.' }
+    const me = w.admin
+    const byId: [string, (bad: string) => Promise<unknown>][] = [
+      ['changeLevel', (bad) => people.changeLevel(me, bad, 'manager')],
+      ['setAccess', (bad) => people.setAccess(me, bad, false)],
+      ['resetPassword', (bad) => people.resetPassword(me, bad)],
+      ['setDepartments', (bad) => people.setDepartments(me, bad, ['creative'])],
+      ['resendInvite', (bad) => people.resendInvite(me, bad)],
+      ['cancelInvite', (bad) => people.cancelInvite(me, bad)],
+      ['updateProfile', (bad) => people.updateProfile(me, bad, { name: 'Renamed', job: '', phone: '' })],
+    ]
+    const users = () => db.all('SELECT * FROM users ORDER BY id')
+    const was = await users()
+    for (const [name, call] of byId) {
+      for (const bad of ids) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual(GONE)
+    }
+    for (const bad of inputs) {
+      expect(await people.addPerson(me, bad as never), `addPerson(${JSON.stringify(bad)})`).toEqual(BAD)
+      expect(await people.updateProfile(me, w.memberA.id, bad as never), `updateProfile(${JSON.stringify(bad)})`).toEqual(BAD)
+    }
+    expect(await users()).toEqual(was)
+  })
+})

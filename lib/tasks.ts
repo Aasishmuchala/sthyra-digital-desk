@@ -712,11 +712,15 @@ export async function addBlockedBy(actor: User, taskId: string, blockedById: str
   return ok(null)
 }
 
+/** `taskId` stops waiting for `blockedById`; not found when it was not waiting for it. */
 export async function removeBlockedBy(actor: User, taskId: string, blockedById: string): Promise<Result> {
   const found = await editable(actor, taskId, (t) => mayEdit(actor, t))
   if (!found.ok) return found
+  if (typeof blockedById !== 'string') return fail(NOT_FOUND)
   const { changes } = await tx(() => run('DELETE FROM task_blocks WHERE task_id = ? AND blocked_by_id = ?', taskId, blockedById))
-  if (changes > 0) await audit(actor, 'Cleared a blocked by', found.data.row.title, found.data.project.id)
+  // Nothing to clear: an id that names no "blocked by" of this task, as removeMember answers for no such member.
+  if (changes === 0) return fail(NOT_FOUND)
+  await audit(actor, 'Cleared a blocked by', found.data.row.title, found.data.project.id)
   return ok(null)
 }
 
@@ -742,6 +746,7 @@ export async function addComment(actor: User, taskId: string, body: string): Pro
 
 /** One unarchived comment and its task's Project, when `viewer` may see that task. */
 async function commentFor(id: string, viewer: User): Promise<{ comment: TaskComment; found: Found<Task> } | null> {
+  if (typeof id !== 'string') return null
   const comment = await get<TaskComment>('SELECT * FROM task_comments WHERE id = ? AND archived_at IS NULL', id)
   if (!comment) return null
   const found = await taskFor(comment.task_id, viewer)
@@ -785,6 +790,7 @@ const mayChecklist = (actor: User, t: Task) => can(actor, 'task.checklist', { ow
 
 /** One checklist item and its task's Project, when `viewer` may see that task. */
 async function itemFor(id: string, viewer: User): Promise<{ item: TaskChecklistItem; found: Found<Task> } | null> {
+  if (typeof id !== 'string') return null
   const item = await get<TaskChecklistItem>('SELECT * FROM task_checklist WHERE id = ?', id)
   if (!item) return null
   const found = await taskFor(item.task_id, viewer)

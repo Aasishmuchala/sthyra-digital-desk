@@ -225,3 +225,56 @@ describe('copyTemplateInto', () => {
     expect(await db.all('SELECT 1 FROM workstream_stages WHERE workstream_id = ?', ws.id)).toHaveLength(2)
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found for an id, and its own sentence for an input, that is not what it should be; throws nothing', async () => {
+    // What a tampered call to a server action can send (none at all arrives as undefined).
+    const ids: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const inputs: unknown[] = [undefined, 'text', null, []]
+    const me = w.manager
+    await empty('website')
+    const stage = await t.addTemplateStage(me, 'website', { name: 'Discovery' })
+    const task = await t.addTemplateTask(me, 'website', { title: 'Kick-off call' })
+    const deliverable = await t.addTemplateDeliverable(me, 'website', { name: 'Wireframe set' })
+    const milestone = await t.addTemplateMilestone(me, 'website', { name: 'Site live' })
+    const id = (r: unknown) => (r as { data: { id: string } }).data.id
+    const MISSING = { ok: false, error: 'That was not found.' }
+    const BAD = { ok: false, error: 'Give it a name of 1 to 120 characters.' }
+    const byId: [string, (bad: string) => Promise<unknown>][] = [
+      ['setTemplateKind', (bad) => t.setTemplateKind(me, bad as Category, 'fixed')],
+      ['addTemplateStage', (bad) => t.addTemplateStage(me, bad as Category, { name: 'Extra' })],
+      ['updateTemplateStage', (bad) => t.updateTemplateStage(me, bad, { name: 'Renamed' })],
+      ['moveTemplateStage', (bad) => t.moveTemplateStage(me, bad, 0)],
+      ['archiveTemplateStage', (bad) => t.archiveTemplateStage(me, bad)],
+      ['addTemplateTask', (bad) => t.addTemplateTask(me, bad as Category, { title: 'Extra' })],
+      ['updateTemplateTask', (bad) => t.updateTemplateTask(me, bad, { title: 'Renamed' })],
+      ['archiveTemplateTask', (bad) => t.archiveTemplateTask(me, bad)],
+      ['addTemplateDeliverable', (bad) => t.addTemplateDeliverable(me, bad as Category, { name: 'Extra' })],
+      ['updateTemplateDeliverable', (bad) => t.updateTemplateDeliverable(me, bad, { name: 'Renamed' })],
+      ['archiveTemplateDeliverable', (bad) => t.archiveTemplateDeliverable(me, bad)],
+      ['addTemplateMilestone', (bad) => t.addTemplateMilestone(me, bad as Category, { name: 'Extra' })],
+      ['updateTemplateMilestone', (bad) => t.updateTemplateMilestone(me, bad, { name: 'Renamed' })],
+      ['archiveTemplateMilestone', (bad) => t.archiveTemplateMilestone(me, bad)],
+    ]
+    const byInput: [string, (bad: never) => Promise<unknown>][] = [
+      ['addTemplateStage', (bad) => t.addTemplateStage(me, 'website', bad)],
+      ['updateTemplateStage', (bad) => t.updateTemplateStage(me, id(stage), bad)],
+      ['addTemplateTask', (bad) => t.addTemplateTask(me, 'website', bad)],
+      ['updateTemplateTask', (bad) => t.updateTemplateTask(me, id(task), bad)],
+      ['addTemplateDeliverable', (bad) => t.addTemplateDeliverable(me, 'website', bad)],
+      ['updateTemplateDeliverable', (bad) => t.updateTemplateDeliverable(me, id(deliverable), bad)],
+      ['addTemplateMilestone', (bad) => t.addTemplateMilestone(me, 'website', bad)],
+      ['updateTemplateMilestone', (bad) => t.updateTemplateMilestone(me, id(milestone), bad)],
+    ]
+    const rowsNow = async () =>
+      JSON.stringify(await Promise.all(['templates', 'template_stages', 'template_tasks', 'template_deliverables', 'template_milestones'].map((x) => db.all(`SELECT * FROM ${x} ORDER BY 1`))))
+    const was = await rowsNow()
+    for (const [name, call] of byId) {
+      for (const bad of ids) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual(MISSING)
+    }
+    for (const [name, call] of byInput) {
+      for (const bad of inputs) expect(await call(bad as never), `${name}(${JSON.stringify(bad)})`).toEqual(BAD)
+    }
+    expect(await rowsNow()).toBe(was)
+  })
+})

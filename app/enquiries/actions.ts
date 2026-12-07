@@ -11,6 +11,7 @@ import type { EnquiryStage } from '@/lib/domain'
 import type { Result } from '@/lib/types'
 
 const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
+const GONE: Result<never> = { ok: false, error: 'That was not found.' }
 
 const done = <T,>(r: Result<T>, clientId?: string | null, won = false): Result<T> => {
   if (r.ok) {
@@ -27,7 +28,7 @@ const done = <T,>(r: Result<T>, clientId?: string | null, won = false): Result<T
 export async function addEnquiry(input: enquiries.CreateEnquiryInput): Promise<Result<{ id: string }>> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
-  return done(await enquiries.createEnquiry(me, input), input.clientId)
+  return done(await enquiries.createEnquiry(me, input), input?.clientId)
 }
 
 export async function editEnquiry(id: string, patch: enquiries.UpdateEnquiryInput): Promise<Result<{ id: string }>> {
@@ -70,5 +71,7 @@ export async function restoreEnquiry(id: string): Promise<Result<{ id: string }>
 export async function addEnquiryNote(clientId: string, enquiryId: string, body: string): Promise<Result<{ id: string }>> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
+  // addNote takes a note with no Enquiry too; this one is always on an Enquiry, so anything but an id names none.
+  if (typeof enquiryId !== 'string' || !enquiryId) return GONE
   return done(await addNote(me, clientId, { kind: 'note', body, happenedOn: today(), enquiryId }), clientId)
 }

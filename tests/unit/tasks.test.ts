@@ -624,3 +624,32 @@ describe("a Member's limits", () => {
     }
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found, and throws nothing, for an id that is not a string', async () => {
+    // What a tampered call to a server action can send where an id belongs (none at all arrives as undefined).
+    const shapes: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const me = w.manager
+    const calls: [string, (bad: string) => Promise<unknown>][] = [
+      ['createTask', (bad) => tk.createTask(me, { workstreamId: bad, title: 'A task' })],
+      ['updateTask', (bad) => tk.updateTask(me, bad, { title: 'Renamed' })],
+      ['assignTask', (bad) => tk.assignTask(me, bad, null)],
+      ['setTaskState', (bad) => tk.setTaskState(me, bad, 'in_progress')],
+      ['archiveTask', (bad) => tk.archiveTask(me, bad)],
+      ['restoreTask', (bad) => tk.restoreTask(me, bad)],
+      ['addBlockedBy, the task', (bad) => tk.addBlockedBy(me, bad, w.A.task)],
+      ['addBlockedBy, the one it waits for', (bad) => tk.addBlockedBy(me, w.A.task, bad)],
+      ['removeBlockedBy, the task', (bad) => tk.removeBlockedBy(me, bad, w.A.task)],
+      ['removeBlockedBy, the one it waits for', (bad) => tk.removeBlockedBy(me, w.A.task, bad)],
+      ['addComment', (bad) => tk.addComment(me, bad, 'A comment')],
+      ['editComment', (bad) => tk.editComment(me, bad, 'A comment')],
+      ['archiveComment', (bad) => tk.archiveComment(me, bad)],
+      ['addChecklistItem', (bad) => tk.addChecklistItem(me, bad, 'An item')],
+      ['toggleChecklistItem', (bad) => tk.toggleChecklistItem(me, bad, true)],
+      ['removeChecklistItem', (bad) => tk.removeChecklistItem(me, bad)],
+    ]
+    for (const [name, call] of calls) {
+      for (const bad of shapes) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual({ ok: false, error: 'That was not found.' })
+    }
+  })
+})

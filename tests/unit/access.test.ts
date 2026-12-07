@@ -262,6 +262,19 @@ describe('the database helpers, on the test world', () => {
     await db.run('UPDATE tasks SET deliverable_id = NULL, assignee_id = ?, archived_at = NULL WHERE id = ?', w.memberA.id, w.A.task)
   })
 
+  it('every finder answers null, without a database error, for an id that is not a string', async () => {
+    // What a tampered call to a server action can send where an id belongs (none at all arrives as undefined).
+    const shapes: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const finders = {
+      projectFor: access.projectFor, workstreamFor: access.workstreamFor, cycleFor: access.cycleFor,
+      milestoneFor: access.milestoneFor, deliverableFor: access.deliverableFor, taskFor: access.taskFor,
+    }
+    for (const [name, find] of Object.entries(finders)) {
+      for (const bad of shapes) expect(await find(bad as string, w.admin), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toBeNull()
+    }
+    await expect(access.requireProject(undefined as unknown as string, w.admin)).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/)
+  })
+
   it('the test world has its counters and Contacts', async () => {
     expect(await db.get('SELECT n FROM counters WHERE key = ?', 'project-26')).toEqual({ n: 2 })
     expect((await db.all('SELECT id FROM contacts WHERE client_id = ?', w.client)).length).toBe(2)

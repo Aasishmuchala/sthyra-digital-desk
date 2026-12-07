@@ -29,6 +29,9 @@ const staffRow = (id: string) =>
 
 /** The first message of a failed zod parse, in the plain sentences below. */
 const first = (e: z.ZodError) => e.issues[0]?.message ?? 'Check the details and try again.'
+/** A tampered call to a server action may send anything where the details belong: only a plain object is read. */
+const isInput = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v)
+const BAD_INPUT: Result<never> = { ok: false, error: 'Check the details and try again.' }
 
 const nameField = z.string({ error: 'Give the person a name (up to 80 characters).' }).trim().min(1, 'Give the person a name (up to 80 characters).').max(80, 'Give the person a name (up to 80 characters).')
 const jobField = z.string().trim().max(80, 'Keep the work line under 80 characters.')
@@ -50,6 +53,7 @@ export async function addPerson(
   input: { name: string; email: string; job?: string; phone?: string; level: string; departments: Department[] },
 ): Promise<Result<{ link: string }>> {
   if (!can(actor, 'settings.people')) return NO
+  if (!isInput(input)) return BAD_INPUT
   const p = addSchema.safeParse({ ...input, job: input.job ?? '', phone: input.phone ?? '' })
   if (!p.success) return { ok: false, error: first(p.error) }
   const v = p.data
@@ -171,6 +175,7 @@ const profileSchema = z.object({ name: nameField, job: jobField, phone: phoneFie
 export async function updateProfile(actor: User, userId: string, input: { name: string; job: string; phone: string }): Promise<Result> {
   const own = actor.id === userId && actor.active === 1
   if (!own && !can(actor, 'settings.people')) return NO
+  if (!isInput(input)) return BAD_INPUT
   const p = profileSchema.safeParse({ name: input.name, job: input.job ?? '', phone: input.phone ?? '' })
   if (!p.success) return { ok: false, error: first(p.error) }
   const row = await staffRow(userId)

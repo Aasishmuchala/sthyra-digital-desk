@@ -82,3 +82,13 @@ describe('archiving', () => {
     expect(await lk.listLinks(w.outsider)).toEqual([])
   })
 })
+
+describe('wrong-shaped arguments', () => {
+  it('answers not found, and throws nothing, for an id or an input that is not what it should be', async () => {
+    // What a tampered call to a server action can send (none at all arrives as undefined).
+    const ids: unknown[] = [undefined, null, 5, {}, [], 'x'.repeat(5000)]
+    const inputs: unknown[] = [undefined, 'text', null, [], { projectId: 5, label: 'x', url: FIGMA }]
+    for (const bad of ids) expect(await lk.archiveLink(w.manager, bad as string), `archiveLink(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual(MISSING)
+    for (const bad of inputs) expect(await lk.addLink(w.manager, bad as never), `addLink(${JSON.stringify(bad)?.slice(0, 20)})`).toEqual(MISSING)
+  })
+})
