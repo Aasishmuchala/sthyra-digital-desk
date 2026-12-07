@@ -196,6 +196,16 @@ describe('operations', () => {
     expect((await all("SELECT 1 FROM activity WHERE kind = 'assignment' AND project_id = ?", w.A.id)).length).toBeGreaterThanOrEqual(4)
   })
 
+  it('the Project’s owner is not taken off it until another is chosen', async () => {
+    const on = async () => (await all('SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.memberB.id)).length
+    expect(await projects.updateProject(w.manager, w.A.id, { owner_id: w.memberB.id })).toEqual({ ok: true, data: null })
+    expect(await projects.removeMember(w.manager, w.A.id, w.memberB.id)).toEqual({ ok: false, error: 'Choose another manager for this project first.' })
+    expect(await on()).toBe(1)
+    expect(await projects.updateProject(w.manager, w.A.id, { owner_id: w.manager.id })).toEqual({ ok: true, data: null })
+    expect(await projects.removeMember(w.manager, w.A.id, w.memberB.id)).toEqual({ ok: true, data: null })
+    expect(await on()).toBe(0)
+  })
+
   it('Contacts: only the Client’s own, replaced as a set', async () => {
     const other = await put('clients', { id: newId(), name: 'Other Co', created_at: '2026-11-02T04:30:00.000Z' })
     const stranger = await put('contacts', { id: newId(), client_id: other, name: 'Stranger', created_at: '2026-11-02T04:30:00.000Z' })

@@ -474,11 +474,12 @@ export async function addMember(actor: User, projectId: string, userId: string):
   return { ok: true, data: null }
 }
 
-/** Takes a person off a Project, unless they still have open tasks on it. */
+/** Takes a person off a Project, unless they are its owner or still have open tasks on it. */
 export async function removeMember(actor: User, projectId: string, userId: string): Promise<Result> {
   if (!can(actor, 'project.edit')) return { ok: false, error: NOT_ALLOWED }
   const found = await projectFor(projectId, actor)
   if (!found) return { ok: false, error: NOT_FOUND }
+  if (found.row.owner_id !== null && found.row.owner_id === userId) return { ok: false, error: 'Choose another manager for this project first.' }
   const open = await get(
     `SELECT 1 AS one FROM tasks WHERE project_id = ? AND assignee_id = ? AND state <> 'done' AND archived_at IS NULL LIMIT 1`,
     projectId,
