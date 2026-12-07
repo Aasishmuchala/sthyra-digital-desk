@@ -11,9 +11,24 @@ const nameOf = async (userId: string | null | undefined) =>
 
 const admins = async () => (await all<{ id: string }>("SELECT id FROM users WHERE level = 'admin' AND active = 1")).map((r) => r.id)
 
-/** The Project's owner when there is an active one. */
-const activeOwner = async (ownerId: string | null): Promise<string | null> =>
-  ownerId ? (await get<{ id: string }>('SELECT id FROM users WHERE id = ? AND active = 1', ownerId))?.id ?? null : null
+/**
+ * Of `userIds`, those who may see Project `projectId` now: active, and an Admin or a Manager, or a Member on it. An
+ * event about a Project tells nobody else.
+ */
+async function seeing(projectId: string, userIds: (string | null | undefined)[]): Promise<string[]> {
+  const ids = userIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
+  if (ids.length === 0) return []
+  const rows = await all<{ id: string }>(
+    `SELECT u.id FROM users u
+      WHERE u.id = ANY(string_to_array(?, ',')) AND u.active = 1
+        AND (u.level IN ('admin', 'manager')
+             OR (u.level = 'member' AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id)))`,
+    ids.join(','),
+    projectId,
+  )
+  const may = new Set(rows.map((r) => r.id))
+  return ids.filter((x) => may.has(x))
+}
 
 const quiet = async (work: () => Promise<void>) => {
   try {
@@ -25,6 +40,7 @@ const quiet = async (work: () => Promise<void>) => {
 
 type TaskBits = {
   id: string
+  project_id: string
   title: string
   assignee_id: string | null
   reviewer_id: string | null
@@ -36,7 +52,7 @@ type TaskBits = {
 
 function task(taskId: string): Promise<TaskBits | undefined> {
   return get<TaskBits>(
-    `SELECT t.id, t.title, t.assignee_id, t.reviewer_id, t.created_by, t.due_on, p.code, p.name AS project_name
+    `SELECT t.id, t.project_id, t.title, t.assignee_id, t.reviewer_id, t.created_by, t.due_on, p.code, p.name AS project_name
        FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`,
     taskId,
   )
@@ -73,7 +89,7 @@ export async function taskAssigned(taskId: string, byId?: string | null): Promis
     const t = await task(taskId)
     if (!t || !t.assignee_id || t.assignee_id === byId) return
     const by = await nameOf(byId)
-    await notify([t.assignee_id], {
+    await notify(await seeing(t.project_id, [t.assignee_id]), {
       kind: 'task-assigned',
       title: `New task: ${t.title}`,
       body: `${by ? `${by} gave you` : 'You have'} a task on ${t.project_name}${t.due_on ? `, due ${fmtDate(t.due_on)}` : ''}.`,
@@ -104,7 +120,7 @@ export async function taskCommented(taskId: string, byId: string): Promise<void>
   await quiet(async () => {
     const t = await task(taskId)
     if (!t) return
-    const to = [t.assignee_id, t.created_by].filter((x) => x && x !== byId)
+    const to = await seeing(t.project_id, [t.assignee_id, t.created_by].filter((x) => x !== byId))
     const by = (await nameOf(byId)) ?? 'Someone'
     await notify(to, {
       kind: 'task-comment',
@@ -121,7 +137,7 @@ export async function taskForReview(taskId: string, byId: string): Promise<void>
     const t = await task(taskId)
     if (!t || !t.reviewer_id || t.reviewer_id === byId) return
     const by = (await nameOf(byId)) ?? 'Someone'
-    await notify([t.reviewer_id], {
+    await notify(await seeing(t.project_id, [t.reviewer_id]), {
       kind: 'task-review',
       title: `Ready for review: ${t.title}`,
       body: `${by} moved "${t.title}" on ${t.project_name} to In review.`,
@@ -130,16 +146,16 @@ export async function taskForReview(taskId: string, byId: string): Promise<void>
   })
 }
 
-/** A Deliverable is ready for internal review: tells the Project's owner, or every Admin when it has none. */
+/** A Deliverable is ready for internal review: tells the Project's owner, or every Admin when it has none who may be told. */
 export async function deliverableForReview(deliverableId: string, byId: string): Promise<void> {
   await quiet(async () => {
-    const d = await get<{ id: string; name: string; code: string; project_name: string; owner_id: string | null }>(
-      `SELECT d.id, d.name, p.code, p.name AS project_name, p.owner_id
+    const d = await get<{ id: string; name: string; project_id: string; code: string; project_name: string; owner_id: string | null }>(
+      `SELECT d.id, d.name, p.id AS project_id, p.code, p.name AS project_name, p.owner_id
          FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id JOIN projects p ON p.id = w.project_id WHERE d.id = ?`,
       deliverableId,
     )
     if (!d) return
-    const owner = await activeOwner(d.owner_id)
+    const [owner] = await seeing(d.project_id, [d.owner_id])
     const to = (owner ? [owner] : await admins()).filter((x) => x !== byId)
     const by = (await nameOf(byId)) ?? 'Someone'
     await notify(to, {
@@ -154,13 +170,13 @@ export async function deliverableForReview(deliverableId: string, byId: string):
 /** A Workstream was marked Blocked: tells the Project's owner and every Admin, not the person who did it. */
 export async function workstreamBlocked(workstreamId: string, byId: string): Promise<void> {
   await quiet(async () => {
-    const w = await get<{ category: string; blocked_reason: string | null; code: string; project_name: string; owner_id: string | null }>(
-      `SELECT w.category, w.blocked_reason, p.code, p.name AS project_name, p.owner_id
+    const w = await get<{ category: string; blocked_reason: string | null; project_id: string; code: string; project_name: string; owner_id: string | null }>(
+      `SELECT w.category, w.blocked_reason, p.id AS project_id, p.code, p.name AS project_name, p.owner_id
          FROM workstreams w JOIN projects p ON p.id = w.project_id WHERE w.id = ?`,
       workstreamId,
     )
     if (!w) return
-    const to = [await activeOwner(w.owner_id), ...(await admins())].filter((x) => x !== byId)
+    const to = (await seeing(w.project_id, [w.owner_id, ...(await admins())])).filter((x) => x !== byId)
     await notify(to, {
       kind: 'workstream-blocked',
       title: `Blocked: ${CATEGORIES_LABEL[w.category as Category] ?? w.category} on ${w.project_name}`,

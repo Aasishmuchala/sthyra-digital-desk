@@ -28,6 +28,8 @@ beforeAll(async () => {
   await put('enquiries', { id: 'e2', client_id: 'c1', title: 'Other', received_on: '2026-11-01', created_at: T })
   await put('projects', { id: 'p1', client_id: 'c1', enquiry_id: 'e1', code: 'SD-26-001', name: 'Kaveri Launch', owner_id: 'mgr', created_at: T })
   await put('projects', { id: 'p2', client_id: 'c1', enquiry_id: 'e2', code: 'SD-26-002', name: 'Ownerless', created_at: T })
+  // A Member is told about a Project only while they are on it.
+  await put('project_members', { project_id: 'p1', user_id: 'mem', added_at: T })
   await put('workstreams', { id: 'w1', project_id: 'p1', category: 'website', kind: 'fixed', blocked_at: T, blocked_reason: 'Waiting for the logo', created_at: T })
   await put('workstreams', { id: 'w2', project_id: 'p2', category: 'branding', kind: 'fixed', created_at: T })
   await put('deliverables', { id: 'd1', workstream_id: 'w1', name: 'Home page', created_at: T })
@@ -119,5 +121,52 @@ describe('notify events', () => {
   it('never throws on an unknown id', async () => {
     await expect(ev.taskAssigned('nope', 'mgr')).resolves.toBeUndefined()
     await expect(ev.workstreamBlocked('nope', 'mgr')).resolves.toBeUndefined()
+  })
+})
+
+describe('a notice about a Project goes only to people who may see that Project', () => {
+  type World = import('./helpers/world').World
+  let w: World
+  let tk: typeof import('@/lib/tasks')
+  let pr: typeof import('@/lib/projects')
+  const kindFor = async (userId: string, kind: string) => (await notices(userId)).filter((x) => x.kind === kind).length
+
+  beforeAll(async () => {
+    // The test world's Projects take the codes SD-26-001 and SD-26-002: the rows above step aside.
+    await db.run("UPDATE projects SET code = replace(code, 'SD-26-', 'SD-25-')")
+    w = await (await import('./helpers/world')).makeWorld()
+    tk = await import('@/lib/tasks')
+    pr = await import('@/lib/projects')
+  })
+
+  it('a Member taken off the Project hears nothing of a comment on a task they made', async () => {
+    const made = await tk.createTask(w.memberA, { workstreamId: w.A.workstream, title: 'My own sketch', assigneeId: w.memberA.id })
+    if (!made.ok) throw new Error(made.error)
+    expect(await tk.assignTask(w.manager, made.data.id, w.manager.id)).toEqual({ ok: true, data: null })
+    expect(await tk.setTaskState(w.manager, w.A.task, 'done')).toEqual({ ok: true, data: null })
+    expect(await pr.removeMember(w.manager, w.A.id, w.memberA.id)).toEqual({ ok: true, data: null })
+    expect((await tk.addComment(w.manager, made.data.id, 'x')).ok).toBe(true)
+    expect(await kindFor(w.memberA.id, 'task-comment')).toBe(0)
+  })
+
+  it('a Member taken off the Project hears nothing of a comment on their Done task', async () => {
+    expect(await tk.setTaskState(w.manager, w.B.task, 'done')).toEqual({ ok: true, data: null })
+    expect(await pr.removeMember(w.manager, w.B.id, w.memberB.id)).toEqual({ ok: true, data: null })
+    expect((await tk.addComment(w.manager, w.B.task, 'x')).ok).toBe(true)
+    expect(await kindFor(w.memberB.id, 'task-comment')).toBe(0)
+  })
+
+  it('an owner who is a Member not on the Project is not told; the Admins are', async () => {
+    expect(await pr.updateProject(w.manager, w.A.id, { owner_id: w.outsider.id })).toEqual({ ok: true, data: null })
+    // Not something the operations do (F2 keeps the owner on the Project); made here by hand.
+    await db.run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.outsider.id)
+    const ws = await import('@/lib/workstreams')
+    expect(await ws.blockWorkstream(w.manager, w.A.workstream, 'Waiting for the logo')).toEqual({ ok: true, data: null })
+    expect(await kindFor(w.outsider.id, 'workstream-blocked')).toBe(0)
+    expect(await kindFor(w.admin.id, 'workstream-blocked')).toBe(1)
+    const dl = await import('@/lib/deliverables')
+    expect((await dl.setDeliverableState(w.manager, w.A.deliverable, 'internal_review')).ok).toBe(true)
+    expect(await kindFor(w.outsider.id, 'deliverable-review')).toBe(0)
+    expect(await kindFor(w.admin.id, 'deliverable-review')).toBe(1)
   })
 })
