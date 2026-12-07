@@ -1,10 +1,11 @@
 // The calendar: task, Milestone and Deliverable dates of one month, read-only, limited to the Projects the viewer may
-// see. A task counts when it is top-level or has an assignee.
+// see. A task counts when it is top-level or has an assignee. A task links to its panel; a Milestone and a Deliverable
+// link to their Workstream's section of the Project page (#ws-<category>).
 //   const cal = await calendarMonth(viewer, '2027-03', { projectCode: 'SD-26-001' })
 import { all } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
 import { deliverableDelayed, milestoneDelayed } from '@/lib/delayed'
-import type { DeliverableState } from '@/lib/domain'
+import type { Category, DeliverableState } from '@/lib/domain'
 import { addDays, today } from '@/lib/format'
 import type { User } from '@/lib/types'
 
@@ -54,8 +55,8 @@ export async function calendarMonth(
     put(t.due_on, { kind: 'task', id: t.id, title: t.title, project_code: t.code, href: `/tasks?t=${t.id}`, done, delayed: !done && t.due_on < on })
   }
 
-  const milestones = await all<{ id: string; name: string; code: string; due_on: string; done_on: string | null }>(
-    `SELECT m.id, m.name, p.code, m.due_on, m.done_on
+  const milestones = await all<{ id: string; name: string; code: string; category: Category; due_on: string; done_on: string | null }>(
+    `SELECT m.id, m.name, p.code, w.category, m.due_on, m.done_on
        FROM milestones m JOIN workstreams w ON w.id = m.workstream_id JOIN projects p ON p.id = w.project_id
       WHERE ${where} AND m.archived_at IS NULL AND m.due_on BETWEEN ? AND ?`,
     ...params,
@@ -66,14 +67,14 @@ export async function calendarMonth(
       id: m.id,
       title: m.name,
       project_code: m.code,
-      href: `/projects/${m.code}`,
+      href: `/projects/${m.code}#ws-${m.category}`,
       done: m.done_on !== null,
       delayed: milestoneDelayed({ archived_at: null, done_on: m.done_on, due_on: m.due_on }, on),
     })
   }
 
-  const deliverables = await all<{ id: string; name: string; code: string; due_on: string; state: DeliverableState }>(
-    `SELECT d.id, d.name, p.code, d.due_on, d.state
+  const deliverables = await all<{ id: string; name: string; code: string; category: Category; due_on: string; state: DeliverableState }>(
+    `SELECT d.id, d.name, p.code, w.category, d.due_on, d.state
        FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id JOIN projects p ON p.id = w.project_id
       WHERE ${where} AND d.archived_at IS NULL AND d.due_on BETWEEN ? AND ?`,
     ...params,
@@ -84,7 +85,7 @@ export async function calendarMonth(
       id: d.id,
       title: d.name,
       project_code: d.code,
-      href: `/projects/${d.code}?d=${d.id}`,
+      href: `/projects/${d.code}?d=${d.id}#ws-${d.category}`,
       done: d.state === 'delivered',
       delayed: deliverableDelayed({ archived_at: null, due_on: d.due_on, state: d.state }, on),
     })

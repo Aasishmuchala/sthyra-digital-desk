@@ -28,7 +28,15 @@ export type ActivityRow = {
   new_value: string | null
 }
 
-export type ActivityFilter = { projectId?: string; clientId?: string; kind?: AuditKind; limit?: number }
+export type ActivityFilter = {
+  projectId?: string
+  clientId?: string
+  kind?: AuditKind
+  limit?: number
+  /** Leave out the housekeeping rows: kind `other` with no subject (sign-ins, account and people changes, task and
+   * note upkeep). The Dashboard's feed asks for this; /settings/activity shows every row. */
+  withoutHousekeeping?: boolean
+}
 
 const AUDITED = AUDIT_KINDS.filter((k) => k !== 'other')
 const MEMBER_KINDS: readonly AuditKind[] = ['stage', 'status', 'deliverable_state', 'assignment', 'dates']
@@ -87,6 +95,7 @@ export async function recentActivity(viewer: User, filter: ActivityFilter = {}):
     where.push('a.kind = ?')
     params.push(filter.kind)
   }
+  if (filter.withoutHousekeeping) where.push("(a.kind <> 'other' OR a.subject_type IS NOT NULL)")
   const rows = await all<Selected>(
     `SELECT ${COLUMNS}
        FROM ${FROM}

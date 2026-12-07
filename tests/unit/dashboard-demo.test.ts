@@ -140,6 +140,19 @@ describe('activity and search on the demo desk', () => {
     expect((await lastChangeByClient(Ishaan, [])).size).toBe(0)
   })
 
+  it("the Admin's Dashboard feed is the work: the seeded Stage move is in it, sign-ins and people rows are not", async () => {
+    const { audit } = await import('@/lib/audit')
+    for (let i = 0; i < 15; i++) await audit(Ishaan, 'Signed in') // more than the feed holds, all newer than the seeded rows
+    expect((await recentActivity(Ishaan, { limit: 12 })).filter((r) => r.what === 'Signed in').length).toBeGreaterThan(0)
+    const feed = (await dashboardFor(Ishaan)).activity
+    expect(feed).toHaveLength(12)
+    expect(feed.find((r) => r.what === 'Moved the Stage')).toMatchObject({
+      user_name: 'Meera Pillai', subject_name: 'Website', old_value: 'Wireframes', new_value: 'Design', project_code: 'SD-26-011',
+    })
+    expect(feed.map((r) => r.what)).toContain('Added an enquiry')
+    expect(feed.some((r) => r.what === 'Signed in' || r.what === 'Added a person')).toBe(false)
+  })
+
   it('a clientId filter holds no row of another Client', async () => {
     const aranya = await clientId('Aranya Living')
     const rows = await recentActivity(Meera, { clientId: aranya })

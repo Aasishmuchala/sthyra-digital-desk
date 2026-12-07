@@ -183,8 +183,9 @@ describe('calendarMonth', () => {
     const items = cal.days.flatMap((d) => d.items)
     const byTitle = (t: string) => items.find((i) => i.title === t)
     expect(byTitle('March A')).toMatchObject({ kind: 'task', href: expect.stringMatching(/^\/tasks\?t=/), done: false, delayed: false })
-    expect(byTitle('Far milestone')).toMatchObject({ kind: 'milestone', href: '/projects/SD-26-001' })
-    expect(byTitle('March deliverable')).toMatchObject({ kind: 'deliverable', href: expect.stringMatching(/^\/projects\/SD-26-001\?d=/) })
+    // A Milestone and a Deliverable land on their Workstream's section of the Project page.
+    expect(byTitle('Far milestone')).toMatchObject({ kind: 'milestone', href: '/projects/SD-26-001#ws-branding' })
+    expect(byTitle('March deliverable')).toMatchObject({ kind: 'deliverable', href: expect.stringMatching(/^\/projects\/SD-26-001\?d=[^#]+#ws-branding$/) })
     expect(byTitle('March B')).toBeDefined()
     for (const hidden of ['March unassigned sub', 'March archived', 'March archived deliverable', 'Ghost March']) expect(byTitle(hidden)).toBeUndefined()
     expect(cal.days.find((d) => d.date === '2027-03-10')?.items.map((i) => i.title)).toEqual(['March A'])
@@ -306,5 +307,25 @@ describe('recentActivity', () => {
       subject_type: 'workstream', subject_name: 'Branding', detail: 'Waiting for the photographs',
     })
     expect(rows.find((r) => r.what === 'Row stageA')?.subject_name).toBeNull()
+  })
+
+  it("the Dashboard's feed leaves out housekeeping: a row of kind other that names no subject, such as a sign-in", async () => {
+    const { audit, record } = await import('@/lib/audit')
+    await audit(w.admin, 'Signed in')
+    await audit(w.admin, 'Added a person', 'Someone New, Member')
+    await audit(w.admin, 'Added a task', 'Tidy the files', w.A.id)
+    await record(w.admin, { kind: 'other', what: 'Added a client', detail: 'Kept in the feed', subject: { type: 'client', id: w.client }, clientId: w.client })
+    const every = whats(await recentActivity(w.admin, { limit: 200 }))
+    expect(every).toEqual(expect.arrayContaining(['Signed in', 'Added a person', 'Added a task', 'Added a client', 'Row otherA']))
+    const quiet = await recentActivity(w.admin, { limit: 200, withoutHousekeeping: true })
+    expect(whats(quiet)).toEqual(expect.arrayContaining(['Added a client', 'Moved a deliverable', 'Row stageA', 'Row datesGhost']))
+    for (const gone of ['Signed in', 'Added a person', 'Added a task', 'Row otherA', 'Row otherNone']) expect(whats(quiet)).not.toContain(gone)
+    expect(quiet.every((r) => r.kind !== 'other' || r.subject_type !== null)).toBe(true)
+    const feed = (await dashboardFor(w.admin, ON)).activity
+    expect(whats(feed)).toContain('Added a client')
+    expect(feed.every((r) => r.kind !== 'other' || r.subject_type !== null)).toBe(true)
+    // A Manager and a Member never saw kind other, so the option changes nothing for them.
+    expect(whats(await recentActivity(w.manager, { withoutHousekeeping: true }))).toEqual(whats(await recentActivity(w.manager, {})))
+    expect(whats(await recentActivity(w.memberA, { withoutHousekeeping: true }))).toEqual(whats(await recentActivity(w.memberA, {})))
   })
 })

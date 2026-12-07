@@ -1,6 +1,6 @@
 // Small wordings the Projects list and the Project page share. Pure.
 //   cycleName('2026-12')            'December'
-//   wsAnchor('social_media')        'ws-social-media'   (the id of a Workstream's section: /projects/SD-26-011#ws-social-media)
+//   wsAnchor('social_media')        'ws-social_media'   (the id of a Workstream's section: /projects/SD-26-011#ws-social_media)
 //   stageLine(line)                 'stage QA', 'December cycle · Production'
 //   lateWhy(late)                   'Website launch was 3 Dec', 'Brand guidelines was due 5 Dec', 'Was due 3 Dec'
 import type { Category } from '@/lib/domain'
@@ -21,8 +21,9 @@ export function inWords(n: number): string {
   return NUMBERS[n] ?? String(n)
 }
 
+/** The Category key as it is, because every other screen and read links to `#ws-${category}`. */
 export function wsAnchor(category: Category): string {
-  return `ws-${category.replace(/_/g, '-')}`
+  return `ws-${category}`
 }
 
 /** Where a Workstream's line stands: a Retainer's current Cycle and its Stage, else its Stage. */

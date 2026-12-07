@@ -1,5 +1,5 @@
 // The Dashboard (app/dashboard/page.tsx, design/project/Main.dc.html) on the seeded desk: the Admin's counts, Needs
-// attention, the Deliverables waiting, the open Enquiries, the overdue tasks; a Manager's Recent activity; and what a
+// attention, the Deliverables waiting, the open Enquiries, the overdue tasks; Recent activity for both; and what a
 // Member does not get (no Enquiries, no Team workload, no value, only their own tasks under "My tasks").
 // The seed moves its sample world so that its "7 Dec 2026" is today: no date, weekday or month is asserted here.
 // Changes no shared demo data.
@@ -80,15 +80,26 @@ test('the Admin sees the counts, what needs attention, the waiting Deliverables,
   await expect(panel(page, 'Milestones, next 14 days').getByRole('link', { name: 'Website launch', exact: true })).toHaveAttribute('href', '/projects/SD-26-009#ws-website')
 })
 
-test("a Manager's Recent activity names who moved what, with the change", async ({ as }) => {
-  // A Manager's feed leaves out sign-ins (kind 'other'), so the seeded Stage move is among the newest rows.
-  const page = await as(person('manager', 'Meera'))
+/** Recent activity, with the seeded Stage move in it, worded with who, what, the change and where. */
+async function recentWithTheStageMove(page: Page): Promise<Locator> {
   await page.goto('/dashboard', { waitUntil: 'networkidle' })
   const recent = panel(page, 'Recent activity')
   const moved = recent.getByRole('row').filter({ hasText: 'Meera Pillai moved the Stage' })
   await expect(moved).toHaveCount(1)
   await expect(moved).toContainText('Wireframes → Design')
   await expect(moved).toContainText('Aranya Living · Brand and launch')
+  return recent
+}
+
+test("the Admin's Recent activity names who moved what, with the change, and leaves out sign-ins and people rows", async ({ as }) => {
+  // Every browser test before this one signed someone in, and the Settings spec added people. None of that is the
+  // work, so the seeded Stage move is still among the twelve newest rows.
+  const recent = await recentWithTheStageMove(await as(person('admin')))
+  await expect(recent).not.toContainText(/signed in|sign-in failed|added a person|changed a level/i)
+})
+
+test("a Manager's Recent activity names who moved what, with the change", async ({ as }) => {
+  await recentWithTheStageMove(await as(person('manager', 'Meera')))
 })
 
 test('a Member sees no Enquiries, no Team workload, no value, and only their own tasks under "My tasks"', async ({ as }) => {
