@@ -48,6 +48,9 @@ export type EnquiryRow = {
   decided_on: string | null
   lost_reason: string | null
   project_code: string | null
+  project_name: string | null
+  source: string | null
+  description: string | null
   archived_at: string | null
 }
 
@@ -73,7 +76,8 @@ export async function listEnquiries(
   const q = (opts.q ?? '').trim().toLowerCase()
   const rows = await all<Omit<EnquiryRow, 'categories'>>(
     `SELECT e.id, e.title, e.client_id, c.name AS client_name, e.stage, u.name AS owner_name, e.received_on,
-            e.proposal_sent_on, e.decided_on, e.lost_reason, p.code AS project_code, e.archived_at
+            e.proposal_sent_on, e.decided_on, e.lost_reason, p.code AS project_code, p.name AS project_name,
+            e.source, e.description, e.archived_at
        FROM enquiries e
        JOIN clients c ON c.id = e.client_id
        LEFT JOIN users u ON u.id = e.owner_id
@@ -92,9 +96,11 @@ export type EnquiryDetail = Omit<Enquiry, 'created_by'> & {
   client_name: string
   owner_name: string | null
   contact_name: string | null
+  contact_title: string | null
   categories: Category[]
   project_id: string | null
   project_code: string | null
+  project_name: string | null
 }
 
 /** One Enquiry, or null when it is missing or the viewer may not see Enquiries. Carries no amount: ask lib/money.ts. */
@@ -103,7 +109,8 @@ export async function enquiryDetail(viewer: User, id: string): Promise<EnquiryDe
   const row = await get<Omit<EnquiryDetail, 'categories'>>(
     `SELECT e.id, e.client_id, e.title, e.description, e.source, e.stage, e.owner_id, e.contact_id, e.received_on,
             e.proposal_sent_on, e.decided_on, e.lost_reason, e.created_at, e.archived_at,
-            c.name AS client_name, u.name AS owner_name, k.name AS contact_name, p.id AS project_id, p.code AS project_code
+            c.name AS client_name, u.name AS owner_name, k.name AS contact_name, k.title AS contact_title,
+            p.id AS project_id, p.code AS project_code, p.name AS project_name
        FROM enquiries e
        JOIN clients c ON c.id = e.client_id
        LEFT JOIN users u ON u.id = e.owner_id

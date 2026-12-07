@@ -54,6 +54,10 @@ describe('reads', () => {
     const won = rows.find((r) => r.id === w.enquiries.wonA)!
     expect(won).toMatchObject({ client_name: 'Kaveri Estates', stage: 'won', owner_name: 'Meera Manager', project_code: 'SD-26-001' })
     expect(rows.find((r) => r.id === w.enquiries.open)!.project_code).toBeNull()
+    expect(rows.find((r) => r.id === w.enquiries.open)!.project_name).toBeNull()
+    expect(won.project_name).toBeTruthy()
+    for (const r of rows) expect(r).toHaveProperty('source')
+    for (const r of rows) expect(r).toHaveProperty('description')
     for (const r of rows) expect(JSON.stringify(r)).not.toMatch(/expected|agreed|amount/)
     expect((await en.listEnquiries(w.manager, { stage: 'proposal_sent', q: 'GARDENS' })).map((r) => r.id)).toEqual([w.enquiries.open])
     expect(await en.listEnquiries(w.manager, { clientId: 'nobody' })).toEqual([])
@@ -61,7 +65,8 @@ describe('reads', () => {
   })
   it('detail carries no amount; money comes from lib/money.ts', async () => {
     const d = await en.enquiryDetail(w.manager, w.enquiries.open)
-    expect(d).toMatchObject({ title: 'Launch campaign for Kaveri Gardens', contact_name: 'Priya Kaveri', project_code: null })
+    expect(d).toMatchObject({ title: 'Launch campaign for Kaveri Gardens', contact_name: 'Priya Kaveri', project_code: null, project_name: null })
+    expect(d).toHaveProperty('contact_title')
     expect(Object.keys(d!).filter((k) => /value|monthly|amount/.test(k))).toEqual([])
     expect((await money.expectedValues(w.manager, [w.enquiries.open])).get(w.enquiries.open)).toEqual({ amount: 3640000, monthly: false })
     expect(await en.enquiryDetail(w.manager, 'nope')).toBeNull()

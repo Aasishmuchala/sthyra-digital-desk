@@ -37,13 +37,22 @@ export type ClientRow = {
   name: string
   status: ClientStatus
   owner_name: string | null
+  industry: string | null
+  city: string | null
   primary_contact: string | null
+  primary_contact_title: string | null
   open_enquiries: number
   projects: number
   archived_at: string | null
+  owner_id: string | null
+  /** Who looks after the Client: its owner; else the Manager of its latest live Project (Active or Paused first);
+   * else the owner of its newest Enquiry; else nobody. */
+  manager_id: string | null
+  manager_name: string | null
 }
 
-/** Clients by name; archived ones only when asked. `q` matches part of the name, legal name or city, in any case. */
+/** Clients by name; archived ones only when asked. `q` matches part of the name, legal name or city, or the name of
+ * one of its Contacts, in any case. */
 export async function listClients(viewer: User, opts: { archived?: boolean; q?: string } = {}): Promise<ClientRow[]> {
   if (!can(viewer, 'client.view')) return []
   const q = (opts.q ?? '').trim().toLowerCase()
@@ -51,23 +60,31 @@ export async function listClients(viewer: User, opts: { archived?: boolean; q?: 
     id: string
     name: string
     owner_name: string | null
+    owner_id: string | null
+    industry: string | null
+    city: string | null
     primary_contact: string | null
+    primary_contact_title: string | null
     open_enquiries: number | string
     projects: number | string
     archived_at: string | null
   }>(
-    `SELECT c.id, c.name, c.archived_at, u.name AS owner_name,
+    `SELECT c.id, c.name, c.archived_at, c.owner_id, c.industry, c.city, u.name AS owner_name,
             (SELECT k.name FROM contacts k WHERE k.client_id = c.id AND k.is_primary = 1 AND k.archived_at IS NULL
               ORDER BY k.created_at LIMIT 1) AS primary_contact,
+            (SELECT k.title FROM contacts k WHERE k.client_id = c.id AND k.is_primary = 1 AND k.archived_at IS NULL
+              ORDER BY k.created_at LIMIT 1) AS primary_contact_title,
             (SELECT COUNT(*) FROM enquiries e WHERE e.client_id = c.id AND e.archived_at IS NULL
                 AND e.stage NOT IN ('won', 'lost')) AS open_enquiries,
             (SELECT COUNT(*) FROM projects p WHERE p.client_id = c.id AND p.archived_at IS NULL) AS projects
        FROM clients c LEFT JOIN users u ON u.id = c.owner_id
       WHERE ${opts.archived ? 'c.archived_at IS NOT NULL' : 'c.archived_at IS NULL'}
         AND (? = '' OR position(? in lower(c.name)) > 0 OR position(? in lower(COALESCE(c.legal_name, ''))) > 0
-             OR position(? in lower(COALESCE(c.city, ''))) > 0)
+             OR position(? in lower(COALESCE(c.city, ''))) > 0
+             OR EXISTS (SELECT 1 FROM contacts k WHERE k.client_id = c.id AND k.archived_at IS NULL
+                         AND position(? in lower(k.name)) > 0))
       ORDER BY lower(c.name), c.id`,
-    q, q, q, q,
+    q, q, q, q, q,
   )
   const statuses = new Map<string, ProjectStatus[]>()
   for (const r of await all<{ client_id: string; status: ProjectStatus }>('SELECT client_id, status FROM projects')) {
@@ -75,16 +92,101 @@ export async function listClients(viewer: User, opts: { archived?: boolean; q?: 
     list.push(r.status)
     statuses.set(r.client_id, list)
   }
+  const managers = await managersOf(rows.map((r) => ({ id: r.id, owner_id: r.owner_id })))
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     status: clientStatus(statuses.get(r.id) ?? []),
     owner_name: r.owner_name,
+    industry: r.industry,
+    city: r.city,
     primary_contact: r.primary_contact,
+    primary_contact_title: r.primary_contact_title,
     open_enquiries: Number(r.open_enquiries),
     projects: Number(r.projects),
     archived_at: r.archived_at,
+    owner_id: r.owner_id,
+    manager_id: managers.get(r.id)?.id ?? null,
+    manager_name: managers.get(r.id)?.name ?? null,
   }))
+}
+
+/** Who looks after each Client, from three queries shared out to all of them (never one per Client). */
+async function managersOf(clients: { id: string; owner_id: string | null }[]): Promise<Map<string, { id: string; name: string }>> {
+  const out = new Map<string, { id: string; name: string }>()
+  if (clients.length === 0) return out
+  const ids = clients.map((c) => c.id).join(',')
+  const projects = await all<{ client_id: string; code: string; status: ProjectStatus; owner_id: string | null }>(
+    "SELECT client_id, code, status, owner_id FROM projects WHERE archived_at IS NULL AND owner_id IS NOT NULL AND client_id = ANY(string_to_array(?, ','))",
+    ids,
+  )
+  const enquiries = await all<{ client_id: string; owner_id: string }>(
+    `SELECT client_id, owner_id FROM enquiries
+      WHERE archived_at IS NULL AND owner_id IS NOT NULL AND client_id = ANY(string_to_array(?, ','))
+      ORDER BY received_on DESC, created_at DESC, id`,
+    ids,
+  )
+  const people = new Map((await all<{ id: string; name: string }>('SELECT id, name FROM users')).map((u) => [u.id, u.name]))
+  const projectsOf = new Map<string, typeof projects>()
+  for (const p of projects) projectsOf.set(p.client_id, [...(projectsOf.get(p.client_id) ?? []), p])
+  const newestEnquiry = new Map<string, string>()
+  for (const e of enquiries) if (!newestEnquiry.has(e.client_id)) newestEnquiry.set(e.client_id, e.owner_id)
+  const highest = (list: typeof projects) => list.reduce<(typeof projects)[number] | null>((best, p) => (!best || p.code > best.code ? p : best), null)
+  for (const c of clients) {
+    const mine = projectsOf.get(c.id) ?? []
+    const id =
+      c.owner_id ??
+      highest(mine.filter((p) => p.status === 'active' || p.status === 'paused'))?.owner_id ??
+      highest(mine)?.owner_id ??
+      newestEnquiry.get(c.id) ??
+      null
+    const name = id ? people.get(id) : undefined
+    if (id && name) out.set(c.id, { id, name })
+  }
+  return out
+}
+
+export type ContactRow = {
+  id: string
+  client_id: string
+  name: string
+  title: string | null
+  email: string | null
+  phone: string | null
+  is_primary: number
+}
+
+/** The unarchived Contacts of one Client, or of every unarchived Client; primary first, then by name. Empty without
+ * `client.view`. */
+export async function listContacts(viewer: User, clientId?: string): Promise<ContactRow[]> {
+  if (!can(viewer, 'client.view')) return []
+  return all<ContactRow>(
+    `SELECT k.id, k.client_id, k.name, k.title, k.email, k.phone, k.is_primary
+       FROM contacts k JOIN clients c ON c.id = k.client_id
+      WHERE k.archived_at IS NULL AND (? <> '' OR c.archived_at IS NULL) AND (? = '' OR k.client_id = ?)
+      ORDER BY k.is_primary DESC, lower(k.name), k.id`,
+    clientId ?? '', clientId ?? '', clientId ?? '',
+  )
+}
+
+/** Unarchived notes matching every filter given, in the order the Client page lists them. Empty when no filter is
+ * given or without `client.view`. */
+export async function listNotes(
+  viewer: User,
+  filter: { clientId?: string; projectId?: string; enquiryId?: string },
+): Promise<(ClientNote & { author_name: string | null })[]> {
+  if (!can(viewer, 'client.view')) return []
+  if (!filter.clientId && !filter.projectId && !filter.enquiryId) return []
+  return all<ClientNote & { author_name: string | null }>(
+    `SELECT n.id, n.client_id, n.project_id, n.enquiry_id, n.kind, n.body, n.happened_on, n.author_id, n.created_at,
+            n.archived_at, u.name AS author_name
+       FROM client_notes n LEFT JOIN users u ON u.id = n.author_id
+      WHERE n.archived_at IS NULL AND (? = '' OR n.client_id = ?) AND (? = '' OR n.project_id = ?)
+        AND (? = '' OR n.enquiry_id = ?)
+      ORDER BY n.happened_on DESC, n.created_at DESC, n.id`,
+    filter.clientId ?? '', filter.clientId ?? '', filter.projectId ?? '', filter.projectId ?? '',
+    filter.enquiryId ?? '', filter.enquiryId ?? '',
+  )
 }
 
 export type ClientPage = {

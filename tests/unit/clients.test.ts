@@ -6,7 +6,7 @@ import type { World } from './helpers/world'
 // lib/clients.ts imports lib/db.ts, which reads DATABASE_URL when first imported: the scratch database comes first.
 const temp = useTempDb('ddesk_uclients')
 const clients = await import('@/lib/clients')
-const { addContact, addNote, archiveClient, archiveContact, archiveNote, clientPage, clientStatus, createClient, listClients, restoreClient, updateClient, updateContact } = clients
+const { addContact, addNote, archiveClient, archiveContact, archiveNote, clientPage, clientStatus, createClient, listClients, listContacts, listNotes, restoreClient, updateClient, updateContact } = clients
 
 let w: World
 
@@ -178,5 +178,45 @@ describe('notes', () => {
     expect((await archiveNote(w.manager, mine.data.id)).ok).toBe(true)
     const page = await clientPage(w.manager, w.client)
     expect(page?.notes.map((n) => n.body)).not.toContain('mine')
+  })
+})
+
+describe('who looks after a Client, Contacts on their own, notes on their own', () => {
+  it('lists the primary Contact title, who looks after the Client, and finds a Client by a Contact name', async () => {
+    const page = await clientPage(w.manager, w.client)
+    const row = (await listClients(w.manager, { q: 'kaveri' })).find((r) => r.id === w.client)!
+    // earlier tests changed the owner and the primary Contact: the row follows the page
+    expect(row.owner_id).toBe(page?.client.owner_id)
+    expect(row.manager_id).toBe(row.owner_id ?? row.manager_id)
+    expect(row.manager_name).toBe(page?.client.owner_name ?? row.manager_name)
+    expect(row.primary_contact).toBe(page?.contacts.find((c) => c.is_primary === 1)?.name ?? null)
+    expect(row.primary_contact_title === null || typeof row.primary_contact_title === 'string').toBe(true)
+    expect((await listClients(w.manager, { q: 'rahul iyer' })).map((r) => r.id)).toEqual([w.client])
+    const made = await createClient(w.manager, { name: 'Nobody Watches Ltd', industry: 'Retail', city: 'Goa' })
+    if (!made.ok) throw new Error('setup')
+    const bare = (await listClients(w.manager, { q: 'nobody watches' }))[0]
+    expect(bare).toMatchObject({ industry: 'Retail', city: 'Goa', owner_id: null, manager_id: null, manager_name: null })
+  })
+
+  it('lists Contacts primary first, and nothing to a Member', async () => {
+    const mine = await listContacts(w.manager, w.client)
+    expect(mine.map((c) => c.id)).toEqual((await clientPage(w.manager, w.client))?.contacts.map((c) => c.id))
+    expect(mine).toHaveLength(2)
+    expect(mine[0].is_primary).toBe(1)
+    const every = await listContacts(w.manager)
+    expect(every.length).toBeGreaterThanOrEqual(2)
+    expect(await listContacts(w.memberA)).toEqual([])
+    expect(await listContacts(w.memberA, w.client)).toEqual([])
+  })
+
+  it('lists notes by filter, in the order of the Client page', async () => {
+    expect(await listNotes(w.manager, {})).toEqual([])
+    expect(await listNotes(w.memberA, { clientId: w.client })).toEqual([])
+    const page = await clientPage(w.manager, w.client)
+    expect(await listNotes(w.manager, { clientId: w.client })).toEqual(page?.notes)
+    const forProject = await listNotes(w.manager, { projectId: w.A.id })
+    expect(forProject.length).toBeGreaterThan(0)
+    expect(forProject.every((n) => n.project_id === w.A.id)).toBe(true)
+    expect(await listNotes(w.manager, { clientId: w.client, projectId: w.B.id })).toEqual([])
   })
 })
