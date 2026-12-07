@@ -350,8 +350,11 @@ export async function winEnquiry(actor: User, id: string, input: WinEnquiryInput
       if (!isOpen(e.stage)) throw new Refused(CLOSED)
       if (e.archived_at) throw new Refused(ARCHIVED)
       await run("UPDATE enquiries SET stage = 'won', decided_on = ? WHERE id = ?", day.data, id)
+      // A Project always starts with an owner: the one chosen, else the Enquiry's owner while they still work here,
+      // else whoever marked it Won.
+      const ownerId = v.ownerId ?? (e.owner_id && (await personOk(e.owner_id)) ? e.owner_id : actor.id)
       const project = ok(
-        await createProject(actor, { clientId: e.client_id, enquiryId: id, name: v.projectName, ownerId: v.ownerId ?? undefined, startOn: v.startOn ?? undefined, dueOn: v.dueOn ?? undefined }, day.data),
+        await createProject(actor, { clientId: e.client_id, enquiryId: id, name: v.projectName, ownerId, startOn: v.startOn ?? undefined, dueOn: v.dueOn ?? undefined }, day.data),
       )
       ok(await carryValue(actor, id, project.id, v.agreedValue, v.agreedMonthly))
       for (const w of v.workstreams) ok(await addWorkstream(actor, project.id, { category: w.category, kind: w.kind }, day.data))

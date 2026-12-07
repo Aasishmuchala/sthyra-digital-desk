@@ -161,6 +161,26 @@ describe('winEnquiry', () => {
     if (!wb.ok) throw new Error(wb.error)
     expect((await money.agreedValues(w.manager, [wb.data.projectId])).get(wb.data.projectId)).toEqual({ amount: 120000, monthly: false })
   })
+  it('gives the Project an owner: the one chosen, else the Enquiry\'s owner, else whoever marked it Won', async () => {
+    const owner = async (projectId: string) => (await get<{ owner_id: string | null }>('SELECT owner_id FROM projects WHERE id = ?', projectId))!.owner_id
+    const win = async (who: typeof w.manager, id: string, extra: Record<string, unknown> = {}) => {
+      const won = await en.winEnquiry(who, id, { projectName: `Owned ${Math.random()}`, workstreams: [{ category: 'website' }], ...extra }, '2026-12-13')
+      if (!won.ok) throw new Error(won.error)
+      return won.data.projectId
+    }
+    // The Enquiry's owner, when nobody is chosen.
+    const fromEnquiry = await win(w.manager, await fresh('new', { ownerId: w.admin.id }))
+    expect(await owner(fromEnquiry)).toBe(w.admin.id)
+    // The one chosen wins over the Enquiry's owner.
+    expect(await owner(await win(w.manager, await fresh('new', { ownerId: w.admin.id }), { ownerId: w.manager.id }))).toBe(w.manager.id)
+    // An Enquiry with no owner, or one whose owner no longer works here: whoever marked it Won.
+    expect(await owner(await win(w.admin, await fresh('new')))).toBe(w.admin.id)
+    const left = await fresh('new')
+    await run('UPDATE enquiries SET owner_id = ? WHERE id = ?', w.inactive.id, left)
+    expect(await owner(await win(w.manager, left))).toBe(w.manager.id)
+    // The owner is on the Project.
+    expect(await get('SELECT 1 AS one FROM project_members WHERE project_id = ? AND user_id = ?', fromEnquiry, w.admin.id)).toBeTruthy()
+  })
   it('a repeated Category, a failing Workstream or no Workstream leaves the Enquiry open and no Project', async () => {
     const id = await fresh('proposal_sent', { expectedValue: 100000 })
     const projects = async () => (await get<{ n: number }>('SELECT count(*)::int AS n FROM projects'))!.n
