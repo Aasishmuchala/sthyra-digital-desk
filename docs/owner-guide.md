@@ -1,0 +1,100 @@
+# The Digital Desk: a guide for the owner
+
+The Desk follows a Client from the first Enquiry to delivered work. This guide says who sees what, and how the work
+moves. It has no technical words in it.
+
+## Three Levels
+
+A Level says what a person may see and do. You give each person one when you add them.
+
+**Admin.** Sees everything and changes anything. Only an Admin has Settings: adding people and choosing their Level,
+the look of the Desk, the activity log and the outbox of waiting emails. Only an Admin sees company-wide money, that is,
+any total across Clients or Projects.
+
+**Manager.** Sees every Client, every Enquiry and every Project. Creates Clients and Enquiries, marks an Enquiry Won,
+and runs the Projects. A Manager gives tasks to other people, sends a Deliverable to the Client, marks it Approved or
+Delivered, and edits the Templates. A Manager sees the value of each Enquiry and each Project, but not company-wide
+totals, and has no other part of Settings.
+
+**Member.** Sees only the Projects they are on. Does not see the Clients page, a Client's notes or the Enquiries. Does
+see the Contacts of their own Projects. A Member can make a task for themselves, change and comment on their own tasks,
+add links to working files, and move a Deliverable they work on as far as Internal review. A freelancer brought in for
+one job is a Member on that one Project.
+
+**A Member never sees money.** No amount appears for them on any page, in any list, in search or in an email.
+
+Everyone sees the Dashboard, Projects, Tasks, Team and Calendar, and everyone can search. Each person sees only what
+their Level allows in them.
+
+## From Client to Project
+
+1. **Client.** Add the organisation you work for, or want to work for. A person is never a Client: people are Contacts
+   of a Client. A Client's status works itself out. It is a Prospect with no Project yet, Active while a Project is under
+   way, and Past when every Project is finished.
+2. **Enquiry.** A request for work that is not yet agreed. It moves through New, Discovery and Proposal sent. You can
+   note what it is thought to be worth.
+3. **Won or Lost.** When the work is agreed, mark the Enquiry Won. The Desk asks for a name for the Project and which
+   Categories it covers. For a Lost Enquiry it asks for the reason, and the Enquiry stays on the Client's page.
+4. **Project.** Marking an Enquiry Won is the only way to make a Project. There is no "New project" button. Work that was
+   already running when you began is entered as an Enquiry and marked Won. The Project gets one **Workstream** for each
+   Category you chose: Branding, Website, Social Media, Campaigns, Performance Marketing, Branding Strategy or Brand
+   Experience. Each Workstream starts from that Category's **Template**, which gives it its Stages, first tasks and usual
+   Deliverables. After that, the Workstream is its own: changing a Template later does not touch Workstreams already made.
+   The value you noted on the Enquiry becomes the Project's agreed value.
+
+A Project has an owner and a Project status you set by hand: Active, Paused, Completed or Cancelled. A Project is shown
+as Delayed when its date has passed and it is not finished. Nobody sets Delayed; the Desk works it out from the dates.
+
+## Stages and Deliverables
+
+Each Workstream has its own **Stages**, for example a website goes Discovery, Wireframes, Design, Development, QA and
+Launch. The Stage says where the work itself stands. A Manager moves a Workstream on with "Move to next stage". A
+Workstream that cannot move until something outside the team happens is marked **Blocked**, and it always carries the
+reason. A Project's progress is worked out from its Workstreams.
+
+A **Deliverable** is a named item the Client receives, such as "Logo options" or "Home page design". It has a state:
+
+- Not started
+- In progress
+- Internal review
+- With client
+- Changes requested
+- Approved
+- Delivered
+
+A Member moves a Deliverable they work on up to Internal review. Sending it to the Client, and marking it Approved or
+Delivered, is for an Admin or a Manager. "Changes requested" can only follow "With client".
+
+Each time the Client asks for changes, that is one **Revision round**. Internal review never counts as one. Each
+Deliverable has an agreed number of Revision rounds, two unless you say otherwise. Go past that number and the
+Deliverable shows an **Out of scope** mark, so you can talk to the Client before more unpaid work is done. Work the
+agreed value never covered can carry the same mark.
+
+## Retainers and Cycles
+
+Some work repeats every month, such as Social Media. A Workstream like that is a **Retainer**. It has no end date. Work
+that runs once and finishes is Fixed-scope. One Project can hold both kinds.
+
+A Retainer works in **Cycles**. A Cycle is one calendar month, with its own tasks and Deliverables. The Desk makes next
+month's Cycle five days before that month begins, copying the repeating items of the month before. If a night is missed
+it catches up. The Project page lists earlier months, so you can look back.
+
+A Manager can **pause** a Retainer: no new Cycle is made until it is resumed. A Manager can also **end** one: it
+stops for good, and its past Cycles stay to be read.
+
+## Nothing is deleted
+
+The Desk never deletes a Client, Project, Deliverable or task. It **archives** it: it leaves the lists and the
+calendar, and nothing is lost. To find an archived thing, open the page where it lives and choose "Show archived":
+for Clients on the Clients page, for tasks on the Tasks page, and for Deliverables and Workstreams on the Project page.
+Press "Restore" beside it and it comes back as it was. The activity log keeps a record of each change.
+
+## The morning email
+
+Every morning at 8:00 India time, each person gets one email, and a notice in the Desk, listing the tasks of theirs that
+are due today and the ones that are overdue. If a person has nothing due, they get nothing. Tasks on archived or paused
+Projects are left out. Nobody is told twice in a day. Each person can switch it off under their own Account, in
+"Morning email".
+
+Emails also go out when someone is invited, when a password is reset and when a task is given to someone. If email is not
+connected yet, the Desk still works: notices show inside it, and the emails wait in Settings, under Outbox.
