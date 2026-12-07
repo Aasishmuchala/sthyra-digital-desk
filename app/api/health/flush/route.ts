@@ -11,6 +11,7 @@ async function flush(request: Request) {
   if (!fromCron(request)) return notFound()
   try {
     const { flushOutbox } = await import('@/lib/notify/mail')
+    // Takes no new email after 30 seconds (the default), so the route ends inside its minute.
     const { sent, failed } = await flushOutbox(50)
     return answer({ ok: true, sent, failed })
   } catch (e) {

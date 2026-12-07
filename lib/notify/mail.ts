@@ -169,13 +169,22 @@ const MAX_TRIES = 5
 const WAIT_MINUTES = [1, 5, 30, 120] // after the first, second, third and fourth failed try
 const CLAIM_MINUTES = 10 // a row being sent is set aside this long, so two flushes never send it twice
 
+// A mail server that takes the connection and then says nothing counts as a failed try within seconds, not minutes
+// (nodemailer's own limits are 2 minutes to connect, 30 seconds for the greeting and 10 minutes of silence).
+const LIMITS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 }
+/** How long one flush keeps taking new emails; the rest stay queued for the next run. */
+export const FLUSH_BUDGET_MS = 30_000
+
 type Holder = typeof globalThis & { __deskMail?: { key: string; t: Transporter } }
 
 function transporter(smtp: Smtp): Transporter {
   const g = globalThis as Holder
   const key = typeof smtp === 'string' ? smtp : JSON.stringify(smtp)
   if (!g.__deskMail || g.__deskMail.key !== key) {
-    g.__deskMail = { key, t: typeof smtp === 'string' ? nodemailer.createTransport(smtp) : nodemailer.createTransport(smtp) }
+    g.__deskMail = {
+      key,
+      t: nodemailer.createTransport(typeof smtp === 'string' ? { url: smtp, ...LIMITS } : { ...smtp, ...LIMITS }),
+    }
   }
   return g.__deskMail.t
 }
@@ -193,9 +202,11 @@ type Queued = { id: string; to_email: string; to_name: string | null; subject: s
  * and is marked 'failed' after five tries. Refuses to send anything until email is fully set up. Never throws.
  * Several may run at once (one per serverless function): each row is claimed in the database before it is sent.
  * An email to a person whose login has been switched off since is not sent: it is marked failed, and says why.
+ * Once `budgetMs` has passed it claims no more emails (the one being sent finishes); the rest wait for the next run.
  */
-export async function flushOutbox(max = 20): Promise<{ sent: number; failed: number }> {
+export async function flushOutbox(max = 20, budgetMs = FLUSH_BUDGET_MS): Promise<{ sent: number; failed: number }> {
   const out = { sent: 0, failed: 0 }
+  const stopAt = Date.now() + budgetMs
   try {
     const s = mailSettings()
     if (emailProblem(s) || !s.smtp || !s.from || !s.publicUrl) return out
@@ -207,6 +218,7 @@ export async function flushOutbox(max = 20): Promise<{ sent: number; failed: num
       at, Math.max(1, Math.min(200, Math.floor(max))),
     )
     for (const row of rows) {
+      if (Date.now() >= stopAt) break
       const claimed = await run(
         "UPDATE outbox SET next_at = ? WHERE id = ? AND status = 'queued' AND (next_at IS NULL OR next_at <= ?)",
         later(CLAIM_MINUTES), row.id, at,

@@ -1,11 +1,16 @@
+import { createServer, type Server, type Socket } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { useTempDb, put } from './helpers/tempdb'
 
-// No email leaves the test: the transport only notes who each one was for.
+// No email leaves the test: the transport only notes who each one was for. One test switches to the real nodemailer,
+// pointed at a local listener that never answers.
 const sentTo = vi.hoisted(() => [] as string[])
-vi.mock('nodemailer', () => ({
-  default: { createTransport: () => ({ sendMail: async (m: { to: string | { address: string } }) => void sentTo.push(typeof m.to === 'string' ? m.to : m.to.address) }) },
-}))
+const realMail = vi.hoisted(() => ({ on: false }))
+vi.mock('nodemailer', async (importOriginal) => {
+  const real = ((await importOriginal()) as { default: { createTransport: (...a: unknown[]) => unknown } }).default
+  const fake = { sendMail: async (m: { to: string | { address: string } }) => void sentTo.push(typeof m.to === 'string' ? m.to : m.to.address) }
+  return { default: { createTransport: (...a: unknown[]) => (realMail.on ? real.createTransport(...a) : fake) } }
+})
 
 const tmp = useTempDb('ddesk_unotify')
 const T = '2026-12-07T09:00:00.000Z'
@@ -212,4 +217,53 @@ describe('nothing is sent to a person whose login is switched off', () => {
     expect(await mail.requeue(toNobody!)).toBeNull()
     expect((await row(toNobody))?.status).toBe('queued')
   })
+})
+
+describe('a mail server that accepts the connection and then says nothing', () => {
+  let server: Server
+  const sockets: Socket[] = []
+  let port = 0
+  let mail: typeof import('@/lib/notify/mail')
+  const letter = (toEmail: string) => ({ toEmail, toName: null, kind: 'task-assigned', subject: 'A task', paragraphs: ['Hello.'], href: '/tasks', linkLabel: 'Open it' })
+  const row = (id: string | null) => db.get<{ status: string; tries: number; last_error: string | null }>('SELECT status, tries, last_error FROM outbox WHERE id = ?', id)
+
+  beforeAll(async () => {
+    server = createServer((s) => void sockets.push(s)) // accepts, never writes a greeting
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    port = (server.address() as { port: number }).port
+    Object.assign(process.env, { SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM: 'desk@example.test', DESK_PUBLIC_URL: 'https://desk.example.test' })
+    mail = await import('@/lib/notify/mail')
+    realMail.on = true
+    // Only this test's emails wait in the queue.
+    await db.run("UPDATE outbox SET status = 'held' WHERE status = 'queued'")
+  })
+  afterAll(async () => {
+    realMail.on = false
+    for (const k of ['SMTP_URL', 'MAIL_FROM', 'DESK_PUBLIC_URL']) delete process.env[k]
+    for (const s of sockets) s.destroy()
+    await new Promise<void>((done) => server.close(() => done()))
+  })
+
+  it('flushOutbox(3) comes back within 25 seconds and counts a failed try', async () => {
+    const first = await mail.queueEmail(letter('silent1@example.com'))
+    const started = Date.now()
+    const out = await mail.flushOutbox(3)
+    expect(Date.now() - started).toBeLessThan(25_000)
+    expect(out).toEqual({ sent: 0, failed: 0 })
+    const r = await row(first)
+    expect(r?.status).toBe('queued')
+    expect(r?.tries).toBe(1)
+    expect(r?.last_error).toBeTruthy()
+  }, 40_000)
+
+  it('stops taking new emails once its time is spent; the rest stay queued untried', async () => {
+    await db.run("UPDATE outbox SET status = 'held' WHERE status = 'queued'")
+    const ids = [await mail.queueEmail(letter('silent2@example.com')), await mail.queueEmail(letter('silent3@example.com')), await mail.queueEmail(letter('silent4@example.com'))]
+    const started = Date.now()
+    await mail.flushOutbox(3, 1_000)
+    expect(Date.now() - started).toBeLessThan(25_000)
+    const rows = await Promise.all(ids.map(row))
+    expect(rows.map((r) => r?.tries)).toEqual([1, 0, 0])
+    expect(rows.every((r) => r?.status === 'queued')).toBe(true)
+  }, 40_000)
 })
