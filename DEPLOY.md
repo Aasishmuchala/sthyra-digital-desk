@@ -68,7 +68,7 @@ You will deploy from this folder with the Vercel command-line tool, so no GitHub
    |---|---|
    | `DATABASE_URL` | the line from A4 |
    | `DESK_PUBLIC_URL` | the address you choose (by default the project's own address ending in `vercel.app`) |
-   | `DESK_SETUP_CODE` | a short secret: `openssl rand -hex 12` |
+   | `DESK_SETUP_CODE` | a secret of at least 12 characters: `openssl rand -hex 12` |
    | `CRON_SECRET` | a long secret: `openssl rand -hex 32` |
 
    Email settings can wait (part D). No storage settings are needed in Phase 1. **Never add `DESK_DEMO` or

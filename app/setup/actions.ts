@@ -1,8 +1,11 @@
 'use server'
 
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { hashPassword, signIn } from '@/lib/auth'
 import { checkPassword, MAX_LENGTH } from '@/lib/password'
+import { allow } from '@/lib/security/limit'
+import { senderAddress } from '@/lib/security/sender'
 import { DEFAULT_THEME } from '@/lib/themes'
 import { get, newId, now, run, tx } from '@/lib/db'
 import { MISSING_CODE, setupCodeMatches, setupCodeState } from './code'
@@ -31,7 +34,13 @@ export async function makeFirstAdmin(_prev: SetupState, form: FormData): Promise
   if (password !== again) return { error: 'The two passwords are not the same.' }
   const code = setupCodeState()
   if (code === 'missing') return { error: MISSING_CODE }
-  if (code === 'ask' && !setupCodeMatches(form.get('code'))) return { error: 'That setup code is not right.' }
+  if (code === 'ask') {
+    // Every try counts, before the compare: ten in ten minutes from one sender, so the code cannot be guessed.
+    const head = await headers()
+    const sender = senderAddress(head.get('x-forwarded-for'), head.get('x-real-ip'), 'local').slice(0, 100)
+    if (!(await allow(`setup-code:${sender}`, 10, 600))) return { error: 'Too many tries. Wait ten minutes and try again.' }
+    if (!setupCodeMatches(form.get('code'))) return { error: 'That setup code is not right.' }
+  }
   const refused = checkPassword(password, { email: mail, name: who })
   if (refused) return { error: refused }
 
