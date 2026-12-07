@@ -29,7 +29,7 @@ test('the activity page lists added people, sign-ins, and one project\'s or one 
 
   // One project's record: the seeded Stage move and Deliverable changes on SD-26-011, and nothing from elsewhere.
   await admin.goto('/settings/activity', { waitUntil: 'networkidle' })
-  await admin.getByLabel('Project').selectOption({ label: 'SD-26-011 · Brand and launch' })
+  await admin.getByLabel('Project', { exact: true }).selectOption({ label: 'SD-26-011 · Brand and launch' })
   await admin.getByRole('button', { name: 'Show', exact: true }).click()
   await admin.waitForURL(/project=/)
   const move = lines.filter({ hasText: 'Moved the Website Workstream from Wireframes to Design' })

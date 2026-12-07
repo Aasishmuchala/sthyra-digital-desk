@@ -1,0 +1,58 @@
+/* What the shared screen parts need beyond desk.css (which is a byte copy of the approved stylesheet and is never
+   edited). Layout and theme variables only: no colour is written here, so every one of the 22 designs works. */
+
+/* Dialog (Dialog.tsx). The design's surface is laid over its room colour, so glass designs are not see-through. */
+.dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--ink);
+  background: linear-gradient(var(--raise2), var(--raise2)), var(--room);
+  border: var(--bw) solid var(--edge);
+  border-radius: var(--rp);
+  box-shadow: var(--shadow);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dialog > * { margin-left: 28px; margin-right: 28px; }
+.dialog > :last-child { margin-bottom: 28px; }
+.dialog::backdrop { background: var(--room); opacity: 0.72; }
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 22px 0 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .dialog > * { margin-left: 16px; margin-right: 16px; }
+  .dialog > :last-child { margin-bottom: 20px; }
+  .dialogHead { padding-top: 16px; }
+}
+
+/* FilterTabs: the link in force looks like a pressed button. */
+.tabs a[aria-current='page'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: var(--glow); }
+.tabs a[aria-current='page']:hover { color: var(--on-accent); }
+
+/* StageStrip, as the Project page draws it. */
+.strip { margin: 22px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
+.strip > li { padding: 14px; }
+.strip :global(.code) { color: var(--ink3); }
+.strip .later { color: var(--ink3); font-weight: 500; }
+.strip .skipped { color: var(--ink3); font-weight: 500; text-decoration: line-through; }
+
+/* Empty */
+.empty { padding: 14px 0; }
+
+/* Avatar, the small one on task cards. */
+:global(.avatar).avatarSmall { width: 24px; height: 24px; font-size: 10px; }
+
+/* The top bar (components/shell/Bars.tsx): the notices chip is a finger's height on phones and tablets. */
+@media (max-width: 1024px) {
+  :global(.bar) .barChip { min-height: 40px; }
+}
