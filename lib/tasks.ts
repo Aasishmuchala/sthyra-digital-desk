@@ -113,8 +113,9 @@ export type TaskDetail = {
   /** The tasks waiting for it. */
   blocks: RelatedTask[]
   links: TaskLink[]
-  /** `subtask`: the viewer may add a subtask under this task (what createTask with this parent allows). */
-  can: { edit: boolean; assign: boolean; state: boolean; comment: boolean; subtask: boolean }
+  /** `subtask`: the viewer may add a subtask under this task (what createTask with this parent allows). `checklist`: the
+   * viewer may add, tick and remove its checklist items (never on an archived task). */
+  can: { edit: boolean; assign: boolean; state: boolean; comment: boolean; subtask: boolean; checklist: boolean }
 }
 
 // ---- finding and checking -------------------------------------------------------------------------------------
@@ -385,6 +386,7 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
       state: mayState(viewer, found.row),
       comment: can(viewer, 'task.comment', { onProject }),
       subtask: parentOpen && can(viewer, 'task.create', { onProject, self: found.row.assignee_id === viewer.id }),
+      checklist: !found.row.archived_at && mayChecklist(viewer, found.row),
     },
   }
 }
@@ -602,7 +604,8 @@ export async function assignTask(actor: User, id: string, assigneeId: string | n
 /**
  * Moves a task to another state. Entering In review sets its reviewer (`reviewerId`, an Admin or Manager, else the
  * Project's Manager) and tells them; Done sets `done_at`, leaving Done clears it. The reviewer may move it out of In
- * review too.
+ * review too. On a task already In review, a different `reviewerId` changes the reviewer (whoever may move it there
+ * may) and tells the new one; the same one, or none, changes nothing.
  */
 export async function setTaskState(actor: User, id: string, state: TaskState, opts: { reviewerId?: string | null } = {}): Promise<Result> {
   const found = await editable(actor, id, (t) => mayState(actor, t, state))
@@ -610,7 +613,17 @@ export async function setTaskState(actor: User, id: string, state: TaskState, op
   const { row: t, project } = found.data
   if (t.archived_at) return fail(ARCHIVED)
   if (!(TASK_STATES as readonly string[]).includes(state)) return fail('Choose a state from the list.')
-  if (state === t.state) return ok(null)
+  if (state === t.state) {
+    if (state !== 'in_review' || !opts.reviewerId || opts.reviewerId === t.reviewer_id) return ok(null)
+    if (!(await canReview(opts.reviewerId))) return fail('Choose an Admin or Manager to review it.')
+    const to = opts.reviewerId
+    await tx(async () => {
+      await run('UPDATE tasks SET reviewer_id = ? WHERE id = ?', to, id)
+    })
+    await audit(actor, 'Changed the reviewer', `${t.title}: ${(await nameOf(t.reviewer_id)) ?? 'nobody'} → ${await nameOf(to)}`, project.id)
+    await taskForReview(id, actor.id)
+    return ok(null)
+  }
   let reviewer: string | null = null
   if (state === 'in_review') {
     if (opts.reviewerId) {

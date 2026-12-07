@@ -1,6 +1,7 @@
 // The task panel ('?t=<id>'), from taskDetail: every field, then subtasks, the checklist, what blocks it and what it
 // blocks, comments and Working-file links. Each control is drawn only where the viewer may use it (taskDetail's
-// `can`; the checklist and links by the same can() rules their operations ask). No activity aside.
+// `can`; links by the same can() rule their operation asks). On a task In review, whoever may move it chooses its
+// reviewer. No activity aside.
 import Link from 'next/link'
 import { can } from '@/lib/access'
 import { CATEGORIES_LABEL, LINK_KINDS_LABEL, TASK_STATES_LABEL } from '@/lib/domain'
@@ -11,9 +12,10 @@ import type { User } from '@/lib/types'
 import { ActivityWhen } from '@/components/ui/ActivityLine'
 import { Avatar } from '@/components/ui/Avatar'
 import { PriorityChip, TaskStateChip } from '@/components/ui/Chips'
-import { ArchiveTask, AssigneeControl, BlockedBy, Checklist, Comments, EditTask, Links, StateControl, Subtasks } from './PanelParts'
+import { ArchiveTask, AssigneeControl, BlockedBy, Checklist, Comments, EditTask, Links, ReviewerControl, StateControl, Subtasks } from './PanelParts'
 import { tasksHref, type TaskQuery } from './query'
 import { lateWords } from './words'
+import s from './tasks.module.css'
 
 const hostOf = (url: string) => {
   try {
@@ -48,8 +50,10 @@ export function TaskPanel({
   const live = !archived
   const late = t.state === 'done' ? null : lateWords(t.due_on, on)
   const category = CATEGORIES_LABEL[t.category]
-  // The checklist follows `task.checklist` (the assignee, a Manager or an Admin), as its operations ask.
-  const mayChecklist = live && can(viewer, 'task.checklist', { ownTask: t.assignee_id === viewer.id })
+  // Who reviews a task In review is chosen by whoever may move it (Active Admins and Managers to choose from).
+  const mayReviewer = t.state === 'in_review' && may.state && live
+  const reviewers = [...(options?.reviewers ?? [])]
+  if (t.reviewer_id && t.reviewer_name && !reviewers.some((r) => r.id === t.reviewer_id)) reviewers.unshift({ id: t.reviewer_id, name: t.reviewer_name })
   // Adding a link asks the same as commenting: being on the Project for a Member, anyone for Admin and Manager.
   const mayLink = live && may.comment
   const blockers = new Set(detail.blockedBy.map((b) => b.id))
@@ -62,7 +66,7 @@ export function TaskPanel({
   const created = dayOf(t.created_at)
 
   return (
-    <section className="panel" id="task-detail" aria-labelledby="td-title" style={{ marginTop: 36 }}>
+    <section className={`panel ${s.opened}`} id="task-detail" aria-labelledby="td-title" style={{ marginTop: 36 }}>
       <div className="panel-head" style={{ alignItems: 'flex-end' }}>
         <div>
           <p className="eyebrow">
@@ -136,7 +140,12 @@ export function TaskPanel({
             )}
           </dd>
         </div>
-        {t.reviewer_name ? (
+        {mayReviewer ? (
+          <div>
+            <dt><label htmlFor="td-reviewer">Reviewer</label></dt>
+            <dd><ReviewerControl taskId={t.id} reviewerId={t.reviewer_id} reviewers={reviewers} /></dd>
+          </div>
+        ) : t.reviewer_name ? (
           <div>
             <dt>Reviewer</dt>
             <dd>{t.reviewer_name}</dd>
@@ -195,9 +204,11 @@ export function TaskPanel({
           <section aria-labelledby="td-check" style={{ marginTop: 36 }}>
             <div className="panel-head">
               <h3 className="h3" id="td-check">Checklist</h3>
-              <span className="small">{detail.checklist.filter((i) => i.done === 1).length} of {detail.checklist.length} ticked</span>
+              {detail.checklist.length > 0 ? (
+                <span className="small">{detail.checklist.filter((i) => i.done === 1).length} of {detail.checklist.length} ticked</span>
+              ) : null}
             </div>
-            <Checklist taskId={t.id} canChange={mayChecklist} items={detail.checklist.map((i) => ({ id: i.id, text: i.text, done: i.done === 1 }))} />
+            <Checklist taskId={t.id} canChange={may.checklist} items={detail.checklist.map((i) => ({ id: i.id, text: i.text, done: i.done === 1 }))} />
           </section>
 
           <section aria-labelledby="td-links" style={{ marginTop: 36 }}>

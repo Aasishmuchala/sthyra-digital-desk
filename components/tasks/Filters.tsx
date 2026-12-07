@@ -1,5 +1,6 @@
 // The Tasks screen's filters, all in the address. "Show", "Due" and "View" are links that keep every other filter;
 // Project, Person, Category, Priority and the words are one GET form, which keeps the others in hidden fields.
+import Link from 'next/link'
 import { CATEGORIES, CATEGORIES_LABEL, PRIORITIES_LABEL, type Priority } from '@/lib/domain'
 import { FilterTabs } from '@/components/ui/FilterTabs'
 import { tasksHref, type Due, type TaskQuery } from './query'
@@ -14,6 +15,7 @@ export function Filters({
   due,
   dueByLabel,
   view,
+  archived,
   projects,
   people,
 }: {
@@ -26,6 +28,8 @@ export function Filters({
   /** 'Due by 14 Dec'. */
   dueByLabel: string
   view: 'board' | 'list'
+  /** The list shows only archived tasks. */
+  archived: boolean
   projects: { code: string; name: string }[]
   people: { id: string; name: string }[]
 }) {
@@ -52,16 +56,22 @@ export function Filters({
         <FilterTabs
           label="View"
           tabs={[
-            { label: 'Board', href: keep({ view: 'board' }), current: view === 'board' },
+            { label: 'Board', href: keep({ view: 'board', archived: '' }), current: view === 'board' },
             { label: 'List', href: keep({ view: 'list' }), current: view === 'list' },
           ]}
         />
+        {view === 'list' ? (
+          <Link className={`textbtn ${s.archivedLink}`} href={keep({ archived: archived ? '' : '1' })}>
+            {archived ? 'Hide archived' : 'Show archived'}
+          </Link>
+        ) : null}
       </div>
 
       <form method="get" action="/tasks" aria-label="Filter tasks" className={s.filters} style={{ marginTop: 18 }}>
         {q.due ? <input type="hidden" name="due" value={q.due} /> : null}
         {q.view ? <input type="hidden" name="view" value={q.view} /> : null}
         {q.state ? <input type="hidden" name="state" value={q.state} /> : null}
+        {q.archived ? <input type="hidden" name="archived" value={q.archived} /> : null}
         <div className={`field ${s.wide}`}>
           <label htmlFor="f-project">Project</label>
           <select id="f-project" name="project" defaultValue={q.project ?? ''}>
@@ -100,7 +110,7 @@ export function Filters({
         </div>
         <div className={`field ${s.wide}`}>
           <label htmlFor="f-q">Words in the task</label>
-          <input id="f-q" name="q" type="search" defaultValue={q.q ?? ''} />
+          <input id="f-q" name="q" type="search" placeholder="Search tasks" defaultValue={q.q ?? ''} />
         </div>
         <button type="submit" className="btn sm">Apply</button>
       </form>

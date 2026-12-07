@@ -62,7 +62,7 @@ export function Board({ cards, openId }: { cards: Card[]; openId: string | null 
             >
               <div className="lane-head">
                 <h3 className="h3" id={`lane-${state}`}>{TASK_STATES_LABEL[state]}</h3>
-                <span className="code">{lane.length}</span>
+                <span className={`small ${s.laneCount}`}>{lane.length}</span>
               </div>
               {lane.map((c) => (
                 <article
@@ -104,34 +104,34 @@ export function Board({ cards, openId }: { cards: Card[]; openId: string | null 
                     )}
                   </div>
                   {c.state === 'in_review' && c.reviewer ? <p className="card-meta" style={{ marginTop: 6 }}>Reviewer: {c.reviewer}</p> : null}
-                  {c.state !== 'done' ? (
-                    <div className="row" style={{ marginTop: 8, fontSize: 13, color: c.late ? undefined : 'var(--ink2)' }}>
-                      <span className={c.late ? 'late' : undefined}>{c.dueText}</span>
-                      {c.blockedBy > 0 ? <span className="chip" style={{ marginLeft: 'auto' }}>Blocked by {c.blockedBy}</span> : null}
-                      {c.subtasksTotal > 0 ? (
-                        <span className="chip mute" style={{ marginLeft: c.blockedBy > 0 ? undefined : 'auto' }}>
+                  {c.state !== 'done' || c.canState ? (
+                    // The card's last line: when it is due, what holds it, and its small state control at the end.
+                    <div className={`row ${s.cardFoot}`} style={{ marginTop: 8, color: c.late ? undefined : 'var(--ink2)' }}>
+                      {c.state !== 'done' ? <span className={c.late ? 'late' : undefined}>{c.dueText}</span> : null}
+                      {c.state !== 'done' && c.blockedBy > 0 ? <span className="chip">Blocked by {c.blockedBy}</span> : null}
+                      {c.state !== 'done' && c.subtasksTotal > 0 ? (
+                        <span className="chip mute">
                           {c.subtasksDone} of {c.subtasksTotal}<span className="sr"> subtasks done</span>
                         </span>
                       ) : null}
-                    </div>
-                  ) : null}
-                  {c.canState ? (
-                    <div className={s.stateRow}>
-                      <select
-                        key={`${c.state} ${tries}`}
-                        aria-label={`State of ${c.title}`}
-                        defaultValue={c.state}
-                        disabled={pending}
-                        onChange={(e) => move(c, e.target.value as TaskState)}
-                      >
-                        {TASK_STATES.map((x) => <option key={x} value={x}>{TASK_STATES_LABEL[x]}</option>)}
-                      </select>
+                      {c.canState ? (
+                        <select
+                          key={`${c.state} ${tries}`}
+                          className={s.cardState}
+                          aria-label={`State of ${c.title}`}
+                          defaultValue={c.state}
+                          disabled={pending}
+                          onChange={(e) => move(c, e.target.value as TaskState)}
+                        >
+                          {TASK_STATES.map((x) => <option key={x} value={x}>{TASK_STATES_LABEL[x]}</option>)}
+                        </select>
+                      ) : null}
                     </div>
                   ) : null}
                 </article>
               ))}
               {lane.length === 0 ? <Empty>Nothing here.</Empty> : null}
-              {state === 'done' ? <p className="small" style={{ margin: '12px 4px 0' }}>Done in the last 7 days.</p> : null}
+              {state === 'done' ? <p className={`small ${s.laneNote}`}>Done in the last 7 days.</p> : null}
             </section>
           )
         })}

@@ -34,10 +34,11 @@ export async function assignTask(id: string, assigneeId: string | null): Promise
   if (!me) return NO
   return done(await tasks.assignTask(me, id, assigneeId))
 }
-export async function setTaskState(id: string, state: TaskState): Promise<Result> {
+/** With `reviewerId` on a task already In review, this changes who reviews it. */
+export async function setTaskState(id: string, state: TaskState, reviewerId?: string): Promise<Result> {
   const me = await actionUser()
   if (!me) return NO
-  return done(await tasks.setTaskState(me, id, state))
+  return done(await tasks.setTaskState(me, id, state, { reviewerId }))
 }
 export async function archiveTask(id: string): Promise<Result> {
   const me = await actionUser()

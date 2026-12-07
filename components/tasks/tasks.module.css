@@ -4,9 +4,27 @@
 .board { min-width: 0; max-width: 100%; }
 .board > * { min-width: 0; overflow-wrap: anywhere; }
 
-/* The state control at a card's foot, and the small selects and inputs in the panel, drawn as the mock-up's fields. */
-.stateRow { margin-top: 10px; }
-.stateRow select,
+/* A card's last line: the due words and chips on the left, the small state control at the end. */
+.cardFoot { flex-wrap: wrap; align-items: center; font-size: 13px; }
+.cardState {
+  margin-left: auto;
+  width: auto;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  background: var(--well);
+  border: var(--bw) solid var(--edge);
+  border-radius: var(--r);
+  color: var(--ink2);
+  font-family: var(--sans);
+  font-size: 12px;
+}
+/* On a phone and a tablet the stylesheet makes every select 40 px tall, which is right for a finger. */
+@media (max-width: 1024px) {
+  .cardState { min-height: 40px; font-size: 13px; }
+}
+
+/* The small selects and inputs in the panel, drawn as the mock-up's fields. */
 .inline select,
 .inline input {
   min-height: 36px;
@@ -19,7 +37,6 @@
   font-size: 14px;
   max-width: 100%;
 }
-.stateRow select { width: 100%; }
 
 /* A row of small form parts that wraps on a phone. */
 .inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; }
@@ -38,3 +55,20 @@
 .line .doneText { color: var(--ink3); text-decoration: line-through; }
 .plain { list-style: none; margin: 6px 0 0; padding: 0; }
 .end { margin-left: auto; }
+
+/* A lane's count: one face and figure width for every number, 0 included. */
+.laneCount { font-variant-numeric: tabular-nums; }
+
+/* A lane's closing note sits on the same left edge as its cards and its "Nothing here." */
+.laneNote { margin: 12px 0 0; }
+
+/* On a phone, where everything stacks, an opened task comes first under the page head, above the counts, the filters
+   and the board; elsewhere it follows the board. */
+@media (max-width: 640px) {
+  .body { display: flex; flex-direction: column; }
+  .body > * { min-width: 0; }
+  .body > .opened { order: -1; }
+}
+
+/* "Show archived" beside the View tabs: a quiet link on the tabs' line. */
+.archivedLink { align-self: flex-end; margin-bottom: 2px; }

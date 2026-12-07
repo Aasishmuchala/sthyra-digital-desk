@@ -187,6 +187,80 @@ describe('states', () => {
   })
 })
 
+describe('changing the reviewer of a task In review', () => {
+  const second = { id: '', name: 'Kabir Manager' }
+  beforeAll(async () => {
+    second.id = await put('users', { id: newId(), email: 'kabir.manager@world.test', name: second.name, level: 'manager', job: null, theme: 'lavender', active: 1, client_id: null, password_hash: 'unusable', created_at: AT })
+  })
+  const changed = (id: string) => count("activity WHERE what = 'Changed the reviewer' AND detail LIKE ?", `${id}%`)
+  const reviewNotices = (userId: string) => count("notices WHERE user_id = ? AND kind = 'task-review'", userId)
+  const allRows = async () => ({ activity: await count('activity'), notices: await count('notices') })
+
+  it('a Manager changes it to another Manager: the row, one record, one notice for the new reviewer only', async () => {
+    const t = await make({ title: 'Reviewer swap', assigneeId: w.memberA.id })
+    expect(await tk.setTaskState(w.memberA, t, 'in_review')).toEqual(OK)
+    expect((await taskRow(t))!.reviewer_id).toBe(w.manager.id)
+    const oldTold = await reviewNotices(w.manager.id)
+    const newTold = await reviewNotices(second.id)
+    expect(await tk.setTaskState(w.manager, t, 'in_review', { reviewerId: second.id })).toEqual(OK)
+    expect(await taskRow(t)).toMatchObject({ state: 'in_review', reviewer_id: second.id })
+    expect(await all("SELECT kind, detail, project_id, user_id FROM activity WHERE what = 'Changed the reviewer' AND detail LIKE 'Reviewer swap%'")).toEqual([
+      { kind: 'other', detail: 'Reviewer swap: Meera Manager → Kabir Manager', project_id: w.A.id, user_id: w.manager.id },
+    ])
+    expect(await reviewNotices(second.id)).toBe(newTold + 1)
+    expect(await reviewNotices(w.manager.id)).toBe(oldTold)
+  })
+
+  it('a Member as reviewer is refused and nothing changes; the same reviewer again writes nothing', async () => {
+    const t = await make({ title: 'Reviewer kept', assigneeId: w.memberA.id })
+    expect(await tk.setTaskState(w.memberA, t, 'in_review')).toEqual(OK)
+    const before = await allRows()
+    expect(await tk.setTaskState(w.manager, t, 'in_review', { reviewerId: w.memberA.id })).toEqual({ ok: false, error: 'Choose an Admin or Manager to review it.' })
+    expect(await tk.setTaskState(w.manager, t, 'in_review', { reviewerId: w.inactive.id })).toEqual({ ok: false, error: 'Choose an Admin or Manager to review it.' })
+    expect((await taskRow(t))!.reviewer_id).toBe(w.manager.id)
+    expect(await allRows()).toEqual(before)
+    expect(await tk.setTaskState(w.manager, t, 'in_review', { reviewerId: w.manager.id })).toEqual(OK)
+    expect(await tk.setTaskState(w.manager, t, 'in_review')).toEqual(OK)
+    expect(await allRows()).toEqual(before)
+    expect(await changed('Reviewer kept')).toBe(0)
+  })
+
+  it('the assignee may change it too, from nobody; someone who may not move the task gets the answer setTaskState gives', async () => {
+    const t = await make({ title: 'Reviewer rules', assigneeId: w.memberA.id })
+    expect(await tk.setTaskState(w.memberA, t, 'in_review')).toEqual(OK)
+    await run('UPDATE tasks SET reviewer_id = NULL WHERE id = ?', t) // as when the Project has no Manager
+    expect(await tk.setTaskState(w.memberA, t, 'in_review', { reviewerId: w.admin.id })).toEqual(OK)
+    expect(await get("SELECT detail FROM activity WHERE what = 'Changed the reviewer' AND detail LIKE 'Reviewer rules%'")).toEqual({ detail: 'Reviewer rules: nobody → Asha Admin' })
+    const before = await allRows()
+    // The reviewer may move it out of In review, not choose who reviews it.
+    const mgrs = await make({ title: 'Reviewer rules, manager’s', assigneeId: w.manager.id })
+    expect(await tk.setTaskState(w.manager, mgrs, 'in_review')).toEqual(OK)
+    const mid = await allRows()
+    expect(await tk.setTaskState(w.memberA, mgrs, 'in_review', { reviewerId: second.id })).toEqual(DENIED)
+    expect(await tk.setTaskState(w.memberB, t, 'in_review', { reviewerId: second.id })).toEqual(MISSING)
+    expect(await tk.setTaskState(w.outsider, t, 'in_review', { reviewerId: second.id })).toEqual(MISSING)
+    expect(await allRows()).toEqual(mid)
+    expect(mid.activity).toBeGreaterThan(before.activity)
+    expect((await taskRow(t))!.reviewer_id).toBe(w.admin.id)
+    expect((await taskRow(mgrs))!.reviewer_id).toBe(w.manager.id)
+  })
+})
+
+describe('can.checklist in the detail', () => {
+  it('true for the assignee, an Admin and a Manager; false for another Member on the Project and for an archived task', async () => {
+    const t = await make({ title: 'Checklist rights', assigneeId: w.memberA.id })
+    const other = await make({ title: 'Checklist rights, other', assigneeId: w.manager.id })
+    // memberB on Project A too, so "another Member on the Project".
+    await put('project_members', { project_id: w.A.id, user_id: w.memberB.id, added_by: w.manager.id, added_at: AT })
+    for (const who of [w.memberA, w.admin, w.manager]) expect((await tk.taskDetail(who, t))!.can.checklist, who.name).toBe(true)
+    expect((await tk.taskDetail(w.memberB, t))!.can.checklist).toBe(false)
+    expect((await tk.taskDetail(w.memberA, other))!.can.checklist).toBe(false)
+    expect(await tk.archiveTask(w.manager, t)).toEqual(OK)
+    for (const who of [w.memberA, w.admin, w.manager]) expect((await tk.taskDetail(who, t))!.can.checklist, who.name).toBe(false)
+    await run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.memberB.id)
+  })
+})
+
 describe('blocked by', () => {
   it('refuses a loop of two, of three, and a task waiting on itself; refuses two Projects', async () => {
     const [x, y, z] = [await make({ title: 'Loop X' }), await make({ title: 'Loop Y' }), await make({ title: 'Loop Z' })]
@@ -396,8 +470,8 @@ describe("a Member's limits", () => {
     expect((await tk.listTasks(w.memberA, { q: 'Secret' }, ON))).toEqual([])
 
     const d = (await tk.taskDetail(w.memberA, managers))!
-    expect(d.can).toEqual({ edit: false, assign: false, state: false, comment: true, subtask: false })
-    expect((await tk.taskDetail(w.memberA, mine))!.can).toEqual({ edit: true, assign: false, state: true, comment: true, subtask: true })
+    expect(d.can).toEqual({ edit: false, assign: false, state: false, comment: true, subtask: false, checklist: false })
+    expect((await tk.taskDetail(w.memberA, mine))!.can).toEqual({ edit: true, assign: false, state: true, comment: true, subtask: true, checklist: true })
     const own = (await tk.listTasks(w.memberA, {}, ON)).find((r) => r.id === mine)!
     expect(own.can).toEqual({ edit: true, state: true })
   })

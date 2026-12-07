@@ -44,6 +44,35 @@ export function StateControl({ taskId, state }: { taskId: string; state: TaskSta
   )
 }
 
+/** The "Reviewer" select, on a task In review that the viewer may move. Its label is drawn by the page. */
+export function ReviewerControl({ taskId, reviewerId, reviewers }: { taskId: string; reviewerId: string | null; reviewers: { id: string; name: string }[] }) {
+  const { pending, error, act } = useAct()
+  const [tries, setTries] = useState(0)
+  return (
+    <span className={s.inline} style={{ marginTop: 0 }}>
+      <select
+        id="td-reviewer"
+        key={`${reviewerId ?? ''} ${tries}`}
+        defaultValue={reviewerId ?? ''}
+        disabled={pending}
+        onChange={(e) => {
+          const to = e.target.value
+          if (!to) return
+          act(async () => {
+            const r = await setTaskState(taskId, 'in_review', to)
+            if (!r.ok) setTries((n) => n + 1)
+            return r
+          })
+        }}
+      >
+        {reviewerId ? null : <option value="" disabled>Nobody yet</option>}
+        {reviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <ActError error={error} />
+    </span>
+  )
+}
+
 /** The "Assignee" select (Admin and Manager). Its label is drawn by the page, in the facts list. */
 export function AssigneeControl({ taskId, assigneeId, people }: { taskId: string; assigneeId: string | null; people: { id: string; name: string }[] }) {
   const { pending, error, act } = useAct()
@@ -262,7 +291,7 @@ export function Checklist({ taskId, items, canChange }: { taskId: string; items:
         >
           <div className={`field ${s.grow}`}>
             <label htmlFor="td-newitem">New checklist item</label>
-            <input id="td-newitem" required maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+            <input id="td-newitem" required maxLength={200} value={text} placeholder="Add an item" onChange={(e) => setText(e.target.value)} />
           </div>
           <button type="submit" className="btn sm" disabled={pending}>Add item</button>
         </form>

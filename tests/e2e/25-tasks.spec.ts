@@ -3,7 +3,10 @@
 // real day, so no date is asserted.
 // Changes shared demo data: Zoya Fernandes's "Icon set for the website" goes to In progress and back to To do (two
 // audit rows); Ishaan Rao adds one task for Zoya on SD-26-011 (Branding), which gives her a notice and a held
-// 'task-assigned' email. Steps run in order: the test that counts Zoya's two tasks comes before the one that adds hers.
+// 'task-assigned' email; Ishaan changes the reviewer of "Reel 03 edit" from Meera Pillai to Kabir Sethi (one audit row,
+// one 'task-review' notice for Kabir); Meera adds an unassigned task on SD-26-009 (Website), archives it and restores
+// it (three audit rows; the task stays, live and in To do). Steps run in order: the test that counts Zoya's two tasks
+// comes before the one that adds hers.
 import { randomBytes } from 'node:crypto'
 import { expect, person, row, rows, test, until, userId } from './fixtures'
 
@@ -59,6 +62,31 @@ test('the panel of "Fix form validation on the enquiry page" shows its subtasks,
   await panel.getByRole('link', { name: 'Close', exact: true }).click()
   await page.waitForURL((u) => !u.searchParams.has('t') && u.searchParams.get('due') === 'overdue')
   await expect(main.getByRole('region', { name: FIX, exact: true })).toHaveCount(0)
+})
+
+test('Ishaan changes the reviewer of a task In review, and the new reviewer is told', async ({ as }) => {
+  const page = await as(person('admin'))
+  const REEL = 'Reel 03 edit'
+  const id = await idOf(REEL)
+  const kabir = await userId('Kabir Sethi')
+  expect(await row('SELECT state, reviewer_id FROM tasks WHERE id = ?', id)).toEqual({ state: 'in_review', reviewer_id: await userId('Meera Pillai') })
+  await page.goto(`/tasks?t=${id}`, { waitUntil: 'networkidle' })
+  const panel = page.locator('main').getByRole('region', { name: REEL, exact: true })
+  const reviewer = panel.getByLabel('Reviewer', { exact: true })
+  await expect(reviewer).toHaveValue(await userId('Meera Pillai'))
+  await reviewer.selectOption({ label: 'Kabir Sethi' })
+  await until(() => row<{ reviewer_id: string }>('SELECT reviewer_id FROM tasks WHERE id = ?', id), (r) => r?.reviewer_id === kabir, 'Kabir to review it')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+  await page.reload({ waitUntil: 'networkidle' })
+  await expect(page.locator('main').getByRole('region', { name: REEL, exact: true }).getByLabel('Reviewer', { exact: true })).toHaveValue(kabir)
+  expect(await row('SELECT state FROM tasks WHERE id = ?', id)).toEqual({ state: 'in_review' })
+  const told = await until(
+    () => rows<{ title: string }>("SELECT title FROM notices WHERE user_id = ? AND kind = 'task-review' AND href = ?", kabir, `/tasks?t=${id}`),
+    (r) => r.length === 1,
+    "Kabir's notice",
+  )
+  expect(told[0].title).toBe(`Ready for review: ${REEL}`)
+  expect(await rows("SELECT detail FROM activity WHERE what = 'Changed the reviewer'")).toEqual([{ detail: `${REEL}: Meera Pillai → Kabir Sethi` }])
 })
 
 test('Zoya opens on My tasks with her two tasks, moves one with its state control, and sees no other project', async ({ as }) => {
@@ -157,11 +185,55 @@ test('a new task for Zoya on SD-26-011 gives her a notice and a held email', asy
   expect(emails[0].status).toBe('held')
 })
 
+test('Meera archives a task, finds it under "Show archived" and restores it', async ({ as }) => {
+  const page = await as(person('manager', 'Meera'))
+  const title = `Check the clinic map pins ${randomBytes(3).toString('hex')}`
+  const main = page.locator('main')
+  await page.goto('/tasks?new=1&project=SD-26-009', { waitUntil: 'networkidle' })
+  const dialog = page.getByRole('dialog', { name: 'New task' })
+  await dialog.getByLabel('Workstream', { exact: true }).selectOption({ label: 'Website' })
+  await dialog.getByLabel('Title', { exact: true }).fill(title)
+  await dialog.getByRole('button', { name: 'Add task', exact: true }).click()
+  const id = (await until(() => row<{ id: string }>('SELECT id FROM tasks WHERE title = ?', title), (r) => !!r, 'the new task'))!.id
+  await page.waitForURL((u) => u.searchParams.get('t') === id)
+  await page.waitForLoadState('networkidle')
+
+  await main.getByRole('region', { name: title, exact: true }).getByRole('button', { name: 'Archive task', exact: true }).click()
+  await until(() => row<{ archived_at: string | null }>('SELECT archived_at FROM tasks WHERE id = ?', id), (r) => !!r?.archived_at, 'the task archived')
+  await page.waitForURL((u) => !u.searchParams.has('t'))
+
+  // It leaves the list; "Show archived" lists it under its own heading.
+  await page.goto(`/tasks?view=list&q=${encodeURIComponent(title)}`, { waitUntil: 'networkidle' })
+  await expect(main.getByText('No tasks match these filters.', { exact: true })).toBeVisible()
+  await main.getByRole('link', { name: 'Show archived', exact: true }).click()
+  await page.waitForURL((u) => u.searchParams.get('archived') === '1' && u.searchParams.get('q') === title)
+  await page.waitForLoadState('networkidle')
+  await expect(main.getByRole('heading', { name: 'Archived tasks', exact: true })).toBeVisible()
+  const list = main.getByRole('table', { name: 'Tasks', exact: true })
+  await expect(list.getByRole('link', { name: title, exact: true })).toBeVisible()
+
+  // Its panel offers "Restore task", which brings it back to the live list.
+  await list.getByRole('link', { name: title, exact: true }).click()
+  await page.waitForURL((u) => u.searchParams.get('t') === id && u.searchParams.get('archived') === '1')
+  await page.waitForLoadState('networkidle')
+  await main.getByRole('region', { name: title, exact: true }).getByRole('button', { name: 'Restore task', exact: true }).click()
+  await until(() => row<{ archived_at: string | null }>('SELECT archived_at FROM tasks WHERE id = ?', id), (r) => r?.archived_at === null, 'the task restored')
+  await page.goto(`/tasks?view=list&q=${encodeURIComponent(title)}`, { waitUntil: 'networkidle' })
+  await expect(main.getByRole('table', { name: 'Tasks', exact: true }).getByRole('link', { name: title, exact: true })).toBeVisible()
+  await main.getByRole('link', { name: 'Show archived', exact: true }).click()
+  await page.waitForURL((u) => u.searchParams.get('archived') === '1')
+  await expect(main.getByText('No archived tasks.', { exact: true })).toBeVisible()
+})
+
 test('at phone width the board and the panel stay inside the screen', async ({ as }) => {
   const page = await as(person('admin'))
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto(`/tasks?t=${await idOf(FIX)}`, { waitUntil: 'networkidle' })
   await expect(page.locator('main').getByRole('region', { name: FIX, exact: true })).toBeVisible()
+  // The opened task comes first under the page head, above the counts, the filters and the board.
+  const top = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y
+  expect(await top('#task-detail')).toBeLessThan(await top('main .counts'))
+  expect(await top('#task-detail')).toBeGreaterThan(await top('main h1'))
   const { scroll, view } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }))
   expect(scroll, 'no sideways scroll at 390 px').toBeLessThanOrEqual(view)
 })
