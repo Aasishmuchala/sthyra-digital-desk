@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, projectFor, projectScope } from './access'
 import { record } from './audit'
+import { CURRENT_CYCLE_ORDER, cycleMonthOf } from './cycle-rule'
 import { projectDelayed, workstreamDelayed, workstreamLate, type Late, type MilestoneDates } from './delayed'
 import { PRIORITIES, PROJECT_STATUSES, PROJECT_STATUSES_LABEL, type Category, type Department, type DeliverableState, type Level, type Priority, type ProjectStatus, type RetainerStatus, type WorkstreamKind } from './domain'
 import { today } from './format'
@@ -42,7 +43,8 @@ export type ProjectRow = {
   workstreams: ProjectRowWorkstream[]
   /** The earliest dated, unfinished Milestone of its Workstreams; `delayed` when its day has passed. */
   next_milestone: { id: string; name: string; due_on: string; category: Category; delayed: boolean } | null
-  /** Over the Deliverables that count now: `approved` is Approved and Delivered; `cycle` when one Workstream is a Retainer. */
+  /** Over the unarchived Deliverables of its Fixed-scope Workstreams and, for a Retainer, only those of its current
+   * Cycle (lib/cycle-rule.ts): `approved` is Approved and Delivered; `cycle` when one Workstream is a Retainer. */
   deliverables: { approved: number; total: number; cycle: boolean }
 }
 
@@ -52,14 +54,16 @@ export type ProjectRowWorkstream = {
   category: Category
   kind: WorkstreamKind
   stage_name: string | null
-  /** A Retainer's latest Cycle, 'YYYY-MM'. */
+  /** A Retainer's current Cycle, 'YYYY-MM' (lib/cycle-rule.ts: the month of `on`'s, else the latest). Its Stage and
+   * progress are that Cycle's too. */
   cycle_month: string | null
   retainer_status: RetainerStatus | null
   done_on: string | null
   blocked_reason: string | null
   blocked_at: string | null
   late: Late | null
-  /** Of the Deliverables that count now, those past their agreed Revision rounds. */
+  /** Its unarchived Deliverables past their agreed Revision rounds and not Delivered, whichever Cycle. `late` too looks
+   * at every unarchived Deliverable, whichever Cycle: lateness is never hidden. */
   out_of_scope: number
 }
 
@@ -87,32 +91,34 @@ type WsRow = {
   blocked_reason: string | null
   blocked_at: string | null
   retainer_status: RetainerStatus | null
+  /** A Retainer's current Cycle and its month; null for a Fixed-scope Workstream. */
+  cycle_id: string | null
   cycle_month: string | null
   archived_at: string | null
 }
 type StageRow = { id: string; workstream_id: string; name: string; sort: number; skipped: number }
 type MsRow = MilestoneDates & { id: string; name: string; workstream_id: string }
-type DelRow = { workstream_id: string; name: string; state: DeliverableState; due_on: string | null; archived_at: string | null; out_of_scope: number }
+type DelRow = { workstream_id: string; cycle_id: string | null; name: string; state: DeliverableState; due_on: string | null; archived_at: string | null; out_of_scope: number }
 
 const ids = (list: string[]) => list.join(',')
 
-/** Each unarchived Workstream of these Projects with its Stages, Milestones and the Deliverables that count now (a
- * Retainer's are its latest Cycle's), ready for the roll-ups. A Retainer's current Stage is its latest Cycle's. */
-async function workstreamsOf(projectIds: string[]) {
+/** Each unarchived Workstream of these Projects with its Stages, Milestones and every unarchived Deliverable, whichever
+ * Cycle, ready for the roll-ups. A Retainer's Stage and month are its current Cycle's on `on` (lib/cycle-rule.ts);
+ * rollUp counts only that Cycle's Deliverables, but looks at all of them for `late` and `out_of_scope`. */
+async function workstreamsOf(projectIds: string[], on: string) {
   if (projectIds.length === 0) return { ws: [] as WsRow[], stages: [] as StageRow[], milestones: [] as MsRow[], deliverables: [] as DelRow[] }
   const ws = await all<WsRow>(
     `SELECT w.id, w.project_id, w.category, w.kind,
-            CASE WHEN w.kind = 'retainer'
-                 THEN (SELECT c.stage_id FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1)
-                 ELSE w.stage_id END AS stage_id,
+            CASE WHEN w.kind = 'retainer' THEN cc.stage_id ELSE w.stage_id END AS stage_id,
             w.due_on, w.done_on, w.blocked_reason, w.blocked_at, w.retainer_status,
-            CASE WHEN w.kind = 'retainer'
-                 THEN (SELECT c.month FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1)
-                 ELSE NULL END AS cycle_month,
+            cc.id AS cycle_id, cc.month AS cycle_month,
             w.archived_at
        FROM workstreams w
+       LEFT JOIN LATERAL (SELECT c.id, c.month, c.stage_id FROM cycles c WHERE c.workstream_id = w.id
+                           ORDER BY ${CURRENT_CYCLE_ORDER} LIMIT 1) cc ON w.kind = 'retainer'
       WHERE w.project_id = ANY(string_to_array(?, ',')) AND w.archived_at IS NULL
       ORDER BY w.sort, w.created_at`,
+    cycleMonthOf(on),
     ids(projectIds),
   )
   const wsIds = ids(ws.map((w) => w.id))
@@ -126,10 +132,9 @@ async function workstreamsOf(projectIds: string[]) {
     wsIds,
   )
   const deliverables = await all<DelRow>(
-    `SELECT d.workstream_id, d.name, d.state, d.due_on, d.archived_at, (d.rounds_used > d.rounds_agreed)::int AS out_of_scope
-       FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id
+    `SELECT d.workstream_id, d.cycle_id, d.name, d.state, d.due_on, d.archived_at, (d.rounds_used > d.rounds_agreed)::int AS out_of_scope
+       FROM deliverables d
       WHERE d.workstream_id = ANY(string_to_array(?, ',')) AND d.archived_at IS NULL
-        AND (w.kind <> 'retainer' OR d.cycle_id = (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1))
       ORDER BY d.sort, d.created_at, d.id`,
     wsIds,
   )
@@ -151,7 +156,8 @@ function rollUp(
     milestones: milestones.filter((m) => m.workstream_id === w.id),
     deliverables: deliverables.filter((d) => d.workstream_id === w.id),
   }))
-  const counted = items.flatMap((i) => i.deliverables)
+  // The Deliverables that count now: a Fixed-scope Workstream's, and a Retainer's current Cycle's only.
+  const counted = items.flatMap((i) => i.deliverables.filter((d) => i.w.kind !== 'retainer' || (i.w.cycle_id !== null && d.cycle_id === i.w.cycle_id)))
   const next = items
     .flatMap((i) => i.milestones.filter((m) => !m.archived_at && !m.done_on && m.due_on).map((m) => ({ m, category: i.w.category })))
     .sort((a, b) => a.m.due_on!.localeCompare(b.m.due_on!) || a.m.name.localeCompare(b.m.name) || a.m.id.localeCompare(b.m.id))[0]
@@ -168,7 +174,7 @@ function rollUp(
         blocked_reason: i.w.blocked_reason,
         blocked_at: i.w.blocked_at,
         late: workstreamLate(i.w, i.milestones.filter((m) => !m.archived_at), i.deliverables, on),
-        out_of_scope: i.deliverables.filter((d) => d.out_of_scope === 1).length,
+        out_of_scope: i.deliverables.filter((d) => d.out_of_scope === 1 && d.state !== 'delivered').length,
       }),
     ),
     next_milestone: next
@@ -219,7 +225,7 @@ export async function listProjects(viewer: User, filter: ListFilter = {}, on = t
       ORDER BY p.code DESC`,
     ...params,
   )
-  const { ws, stages, milestones, deliverables } = await workstreamsOf(rows.map((r) => r.id))
+  const { ws, stages, milestones, deliverables } = await workstreamsOf(rows.map((r) => r.id), on)
   return rows.map((r) => {
     const mine = ws.filter((w) => w.project_id === r.id)
     const roll = rollUp(r, mine, stages, milestones, deliverables, on)
@@ -263,7 +269,7 @@ export async function projectPage(viewer: User, code: string, on = today()): Pro
       WHERE pc.project_id = ? AND c.archived_at IS NULL ORDER BY c.is_primary DESC, c.name`,
     project.id,
   )
-  const { ws, stages, milestones, deliverables } = await workstreamsOf([project.id])
+  const { ws, stages, milestones, deliverables } = await workstreamsOf([project.id], on)
   const roll = rollUp(project, ws, stages, milestones, deliverables, on)
   const workstreams = roll.items.map((i, n) => ({
     ...roll.lines[n],

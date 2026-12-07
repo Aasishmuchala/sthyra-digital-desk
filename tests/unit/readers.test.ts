@@ -55,8 +55,9 @@ beforeAll(async () => {
   await run("UPDATE milestones SET due_on = '2026-12-05' WHERE id = ?", B.milestone)
   await put('milestones', { id: newId(), workstream_id: A.workstream, name: 'Archived milestone', due_on: '2026-12-09', archived_at: AT, created_at: AT })
   await put('milestones', { id: newId(), workstream_id: A.workstream, name: 'Far milestone', due_on: '2027-03-15', created_at: AT })
-  // A running Retainer on B.
-  await put('workstreams', { id: newId(), project_id: B.id, category: 'social_media', kind: 'retainer', retainer_status: 'running', created_at: AT })
+  // A running Retainer on B, with its December Cycle.
+  const retainer = await put('workstreams', { id: newId(), project_id: B.id, category: 'social_media', kind: 'retainer', retainer_status: 'running', created_at: AT })
+  await put('cycles', { id: newId(), workstream_id: retainer, month: '2026-12', starts_on: '2026-12-01', ends_on: '2026-12-31', made_by: 'job', created_at: AT })
 
   // An archived Project that memberA is on, with a task and an activity row.
   const e = await put('enquiries', { id: newId(), client_id: w.client, title: 'Old job', stage: 'won', received_on: '2026-09-01', created_by: w.manager.id, created_at: AT })
@@ -108,7 +109,7 @@ describe('dashboardFor', () => {
     expect(d.milestones.map((m) => m.name)).toEqual(['Handover signed off'])
     expect(d.attention).toMatchObject({ delayedWorkstreams: 0, blockedWorkstreams: 0, delayedDeliverables: 1, outOfScope: 0 })
     expect(d.attention.rows.map((r) => r.kind)).toEqual(['deliverable_delayed'])
-    expect(d.nextCycleOn).toBeNull()
+    expect(d.nextCycle).toBeNull()
   })
 
   it('a Manager counts both Projects, every task with the assignee, and the Manager-only panels', async () => {
@@ -144,10 +145,13 @@ describe('dashboardFor', () => {
     expect(arjun?.open).toBe(6)
   })
 
-  it('names the next Cycle when a running Retainer is in scope and the month turns within 14 days', async () => {
-    expect((await dashboardFor(w.manager, '2026-12-20')).nextCycleOn).toBe('2027-01-01')
-    expect((await dashboardFor(w.manager, ON)).nextCycleOn).toBeNull()
-    expect((await dashboardFor(w.memberA, '2026-12-20')).nextCycleOn).toBeNull()
+  it('names the next Cycle when a running Retainer in scope waits for it and the job makes it within 14 days', async () => {
+    expect((await dashboardFor(w.manager, '2026-12-20')).nextCycle).toEqual({ made_on: '2026-12-27', month: '2027-01', retainers: 1 })
+    expect((await dashboardFor(w.manager, '2026-12-13')).nextCycle).toEqual({ made_on: '2026-12-27', month: '2027-01', retainers: 1 })
+    expect((await dashboardFor(w.manager, '2026-12-12')).nextCycle).toBeNull()
+    expect((await dashboardFor(w.manager, '2026-12-28')).nextCycle).toBeNull()
+    expect((await dashboardFor(w.manager, ON)).nextCycle).toBeNull()
+    expect((await dashboardFor(w.memberA, '2026-12-20')).nextCycle).toBeNull()
   })
 
   it('a Member on no Project, and the Client Level, get an empty dashboard', async () => {

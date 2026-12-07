@@ -82,15 +82,16 @@ describe('listProjects on the demo desk', () => {
     }
   })
 
-  it('every Project: deliverables equals a plain SQL count', async () => {
+  it('every Project: deliverables equals a plain SQL count (a Retainer\'s current Cycle only)', async () => {
     for (const r of await projects.listProjects(ishaan)) {
       const sql = await db.get<{ total: number; approved: number }>(
         `SELECT count(*)::int AS total, count(*) FILTER (WHERE d.state IN ('approved','delivered'))::int AS approved
            FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id
           WHERE w.project_id = ? AND w.archived_at IS NULL AND d.archived_at IS NULL
-            AND (w.kind = 'fixed' OR d.cycle_id IN (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id
-                  AND c.month = (SELECT max(c2.month) FROM cycles c2 WHERE c2.workstream_id = w.id)))`,
+            AND (w.kind = 'fixed' OR d.cycle_id = (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id
+                  ORDER BY (c.month = ?) DESC, c.month DESC LIMIT 1))`,
         r.id,
+        TODAY.slice(0, 7),
       )
       expect({ approved: r.deliverables.approved, total: r.deliverables.total }).toEqual({ approved: sql?.approved, total: sql?.total })
     }

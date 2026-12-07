@@ -6,10 +6,12 @@
 //   const d = await dashboardFor(viewer)       d.tasks.overdue, d.deliverables.withClient, d.workload (null for a Member)
 import { all, get } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
+import { CURRENT_CYCLE_ORDER, cycleMonthOf } from '@/lib/cycle-rule'
 import { deliverableDelayed, workstreamLate, type MilestoneDates, type WorkstreamDates } from '@/lib/delayed'
-import { DEPARTMENTS, type Category, type DeliverableState, type Department, type EnquiryStage, type Priority } from '@/lib/domain'
+import { CATEGORIES, DEPARTMENTS, type Category, type DeliverableState, type Department, type EnquiryStage, type Priority } from '@/lib/domain'
 import { addDays, dayOf, daysBetween, today } from '@/lib/format'
 import { listProjects } from '@/lib/projects'
+import { nextCycleMadeOn, nextMonth } from '@/lib/retainers'
 import { recentActivity, type ActivityRow } from '@/lib/activity'
 import { workload } from '@/lib/team'
 import type { User } from '@/lib/types'
@@ -87,16 +89,18 @@ export type Dashboard = {
   tasks: { dueToday: DashTask[]; overdue: DashTask[]; upcoming: DashTask[] }
   deliverables: { internalReview: DashDeliverable[]; withClient: DashDeliverable[] }
   milestones: DashMilestone[]
-  /** The first day of next month, when a running Retainer is in scope and that day is within 14 days. */
-  nextCycleOn: string | null
+  /**
+   * Next month's Cycles: `made_on` is the day the job makes them (nextCycleMadeOn), `month` the month after the month
+   * of `on`, `retainers` how many unarchived, running Retainers in scope on unarchived Active Projects have a Cycle and
+   * none yet for `month`. Null when that is none, or when `made_on` is not from `on` to 14 days on.
+   */
+  nextCycle: { made_on: string; month: string; retainers: number } | null
   enquiries: {
     open: { id: string; title: string; client_id: string; client_name: string; stage: EnquiryStage; received_on: string; categories: Category[] }[]
     lastWon: { client_name: string; title: string; decided_on: string } | null
   } | null
   newClients: { id: string; name: string; first_project_on: string }[] | null
   workload: { user_id: string; name: string; open: number; overdue: number; departments: Department[]; job: string | null }[] | null
-  /** Running Retainers in scope on Active Projects. */
-  nextCycleRetainers: number
   activity: ActivityRow[]
 }
 
@@ -111,22 +115,15 @@ function emptyDashboard(): Dashboard {
     tasks: { dueToday: [], overdue: [], upcoming: [] },
     deliverables: { internalReview: [], withClient: [] },
     milestones: [],
-    nextCycleOn: null,
+    nextCycle: null,
     enquiries: null,
     newClients: null,
     workload: null,
-    nextCycleRetainers: 0,
     activity: [],
   }
 }
 
-/** The first day of the month after `on`. */
-function nextMonthStart(on: string): string {
-  const [y, m] = on.split('-').map(Number)
-  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
-}
-
-/** Open Enquiries with their Categories, and the newest Won one. */
+/** Open Enquiries with their Categories (in CATEGORIES order, as listEnquiries gives them), and the newest Won one. */
 async function openEnquiries(): Promise<NonNullable<Dashboard['enquiries']>> {
   const open = await all<{ id: string; title: string; client_id: string; client_name: string; stage: EnquiryStage; received_on: string }>(
     `SELECT e.id, e.title, e.client_id, c.name AS client_name, e.stage, e.received_on
@@ -136,7 +133,7 @@ async function openEnquiries(): Promise<NonNullable<Dashboard['enquiries']>> {
   )
   const cats = open.length
     ? await all<{ enquiry_id: string; category: Category }>(
-        "SELECT enquiry_id, category FROM enquiry_categories WHERE enquiry_id = ANY(string_to_array(?, ',')) ORDER BY enquiry_id, ctid",
+        "SELECT enquiry_id, category FROM enquiry_categories WHERE enquiry_id = ANY(string_to_array(?, ','))",
         open.map((e) => e.id).join(','),
       )
     : []
@@ -147,7 +144,7 @@ async function openEnquiries(): Promise<NonNullable<Dashboard['enquiries']>> {
       ORDER BY COALESCE(e.decided_on, e.received_on) DESC, e.created_at DESC, e.id LIMIT 1`,
   )
   return {
-    open: open.map((e) => ({ ...e, categories: cats.filter((c) => c.enquiry_id === e.id).map((c) => c.category) })),
+    open: open.map((e) => ({ ...e, categories: CATEGORIES.filter((c) => cats.some((x) => x.enquiry_id === e.id && x.category === c)) })),
     lastWon: won ?? null,
   }
 }
@@ -185,24 +182,26 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
     delayed: list.filter((p) => p.delayed).length,
   }
 
-  // Workstreams, Milestones and Deliverables on live Projects. A Retainer's Deliverables are those of its latest Cycle.
-  const latestCycle = '(SELECT c.id FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1)'
+  // Workstreams, Milestones and Deliverables on live Projects. A Retainer's Stage is its current Cycle's
+  // (lib/cycle-rule.ts); its Deliverables are all of them, whichever Cycle, so nothing waiting or late is hidden.
   const ws = await all<
     WorkstreamDates & {
       id: string; category: Category; blocked_reason: string | null; blocked_at: string | null; retainer_status: string | null
       stage_name: string | null; lead_name: string | null; manager_name: string | null
-      client_name: string; code: string; project_name: string; project_status: string
+      client_name: string; code: string; project_name: string
     }
   >(
     `SELECT w.id, w.category, w.kind, w.due_on, w.done_on, w.blocked_reason, w.blocked_at, w.retainer_status, w.archived_at,
             s.name AS stage_name, l.name AS lead_name, mg.name AS manager_name, c.name AS client_name,
-            p.code, p.name AS project_name, p.status AS project_status
+            p.code, p.name AS project_name
        FROM workstreams w JOIN projects p ON p.id = w.project_id JOIN clients c ON c.id = p.client_id
        LEFT JOIN users l ON l.id = w.lead_id
        LEFT JOIN users mg ON mg.id = p.owner_id
-       LEFT JOIN workstream_stages s ON s.id = CASE WHEN w.kind = 'retainer'
-            THEN (SELECT cy.stage_id FROM cycles cy WHERE cy.workstream_id = w.id ORDER BY cy.month DESC LIMIT 1) ELSE w.stage_id END
+       LEFT JOIN LATERAL (SELECT c.stage_id FROM cycles c WHERE c.workstream_id = w.id
+                           ORDER BY ${CURRENT_CYCLE_ORDER} LIMIT 1) cc ON w.kind = 'retainer'
+       LEFT JOIN workstream_stages s ON s.id = CASE WHEN w.kind = 'retainer' THEN cc.stage_id ELSE w.stage_id END
       WHERE ${scope.sql} AND ${LIVE}`,
+    cycleMonthOf(on),
     ...scope.params,
   )
   const ms = await all<
@@ -230,7 +229,6 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
        LEFT JOIN users l ON l.id = w.lead_id
        LEFT JOIN users mg ON mg.id = p.owner_id
       WHERE ${scope.sql} AND ${LIVE} AND d.archived_at IS NULL
-        AND (w.kind <> 'retainer' OR d.cycle_id IS NOT DISTINCT FROM ${latestCycle})
       ORDER BY d.due_on IS NULL, d.due_on, d.name, d.id`,
     ...scope.params,
   )
@@ -284,7 +282,7 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
     ...wsLate.sort((a, b) => b.days - a.days || byCode(a.row, b.row)).map((x) => x.row),
     ...byWs.sort((a, b) => (a.blocked_at ?? '').localeCompare(b.blocked_at ?? '') || byCode(a, b)),
     ...delayedDl.sort((a, b) => b.days - a.days || byCode(a.row, b.row) || (a.row.name ?? '').localeCompare(b.row.name ?? '')).map((x) => x.row),
-    ...dl.filter((d) => d.rounds_used > d.rounds_agreed).map((d) => dlRow(d, 'out_of_scope'))
+    ...dl.filter((d) => d.rounds_used > d.rounds_agreed && d.state !== 'delivered').map((d) => dlRow(d, 'out_of_scope'))
       .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || byCode(a, b)),
   ]
   const attention = {
@@ -313,8 +311,21 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
       client_name: m.client_name, category: m.category,
     }))
 
-  const nextStart = nextMonthStart(on)
-  const nextCycleOn = nextStart <= soon && ws.some((w) => w.kind === 'retainer' && w.retainer_status === 'running') ? nextStart : null
+  // Next month's Cycles: the Retainers the job will make one for (lib/jobs/cycles.ts picks the same ones).
+  const madeOn = nextCycleMadeOn(on)
+  const month = nextMonth(cycleMonthOf(on))
+  const waiting = madeOn >= on && madeOn <= soon
+    ? ((await get<{ n: number }>(
+        `SELECT count(*)::int AS n FROM workstreams w JOIN projects p ON p.id = w.project_id
+          WHERE ${scope.sql} AND p.archived_at IS NULL AND p.status = 'active' AND w.archived_at IS NULL
+            AND w.kind = 'retainer' AND w.retainer_status = 'running'
+            AND EXISTS (SELECT 1 FROM cycles c WHERE c.workstream_id = w.id)
+            AND NOT EXISTS (SELECT 1 FROM cycles c WHERE c.workstream_id = w.id AND c.month = ?)`,
+        ...scope.params,
+        month,
+      ))?.n ?? 0)
+    : 0
+  const nextCycle = waiting > 0 ? { made_on: madeOn, month, retainers: waiting } : null
 
   // Tasks: a Member's own; everything in scope for Admin and Manager.
   const rows = await all<DashTask>(
@@ -356,11 +367,10 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
     tasks,
     deliverables,
     milestones,
-    nextCycleOn,
+    nextCycle,
     enquiries,
     newClients,
     workload: people,
-    nextCycleRetainers: ws.filter((w) => w.kind === 'retainer' && w.retainer_status === 'running' && w.project_status === 'active').length,
     activity: await recentActivity(viewer, { limit: 12 }),
   }
 }

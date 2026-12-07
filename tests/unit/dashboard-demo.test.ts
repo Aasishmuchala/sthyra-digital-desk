@@ -9,6 +9,9 @@ let dashboardFor: typeof import('@/lib/dashboard').dashboardFor
 let recentActivity: typeof import('@/lib/activity').recentActivity
 let lastChangeByClient: typeof import('@/lib/activity').lastChangeByClient
 let search: typeof import('@/lib/search').search
+let listEnquiries: typeof import('@/lib/enquiries').listEnquiries
+let nextCycleMadeOn: typeof import('@/lib/retainers').nextCycleMadeOn
+let nextMonth: typeof import('@/lib/retainers').nextMonth
 let addDays: typeof import('@/lib/format').addDays
 let TODAY: string
 let Ishaan: User, Zoya: User, Meera: User
@@ -23,6 +26,8 @@ beforeAll(async () => {
   ;({ dashboardFor } = await import('@/lib/dashboard'))
   ;({ recentActivity, lastChangeByClient } = await import('@/lib/activity'))
   ;({ search } = await import('@/lib/search'))
+  ;({ listEnquiries } = await import('@/lib/enquiries'))
+  ;({ nextCycleMadeOn, nextMonth } = await import('@/lib/retainers'))
   const format = await import('@/lib/format')
   addDays = format.addDays
   TODAY = format.today()
@@ -72,14 +77,17 @@ describe('dashboardFor on the demo desk', () => {
     expect(d.tasks.overdue.find((t) => t.title === 'Fix form validation on the enquiry page')?.category).toBe('website')
     expect(d.enquiries?.open).toHaveLength(4)
     const halcyon = d.enquiries!.open.find((e) => e.client_name === 'Halcyon Hotels')!
-    expect(halcyon.categories).toEqual(['website', 'branding'])
+    const listed = (await listEnquiries(Ishaan, {})).find((e) => e.id === halcyon.id)!
+    expect(halcyon.categories).toEqual(listed.categories)
+    expect(halcyon.categories).toEqual(['branding', 'website'])
     expect(halcyon.client_id).toBe(await clientId('Halcyon Hotels'))
     expect(d.enquiries?.lastWon?.client_name).toBe('Tessera Tiles')
     expect(d.workload?.[0]).toMatchObject({ name: 'Ananya Iyer', open: 11, overdue: 1, departments: ['creative'] })
     const open = d.workload!.map((p) => p.open)
     expect(open).toEqual([...open].sort((a, b) => b - a))
     expect(d.milestones[0]).toMatchObject({ name: 'Website launch', client_name: 'Northlight Clinics', category: 'website', delayed: true })
-    expect(d.nextCycleRetainers).toBe(3)
+    const next = await dashboardFor(Ishaan, nextCycleMadeOn(TODAY))
+    expect(next.nextCycle).toEqual({ made_on: nextCycleMadeOn(TODAY), month: nextMonth(TODAY.slice(0, 7)), retainers: 3 })
   })
 
   it('a Member sees only their own Project, and no enquiries or workload', async () => {

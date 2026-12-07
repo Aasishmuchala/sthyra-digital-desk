@@ -490,13 +490,13 @@ describe('why a line reads late, and who Blocked it', () => {
     expect((await ws.workstreamDetail(w.admin, id, '2026-12-12'))?.late?.what).toBe('deliverable')
   })
 
-  it('a Retainer counts only its latest Cycle\'s Deliverables', async () => {
+  it('a Retainer\'s late looks at every Cycle\'s unarchived Deliverables', async () => {
     const jan = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-01'", social))!.id
     const feb = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-02'", social))!.id
     const old = await put('deliverables', { id: newId(), workstream_id: social, cycle_id: jan, name: 'January posts', due_on: '2027-01-10', created_at: AT })
-    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toBeNull()
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toEqual({ days: 41, was_due_on: '2027-01-10', what: 'deliverable', name: 'January posts' })
     await put('deliverables', { id: newId(), workstream_id: social, cycle_id: feb, name: 'February posts', due_on: '2027-02-10', created_at: AT })
-    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toEqual({ days: 10, was_due_on: '2027-02-10', what: 'deliverable', name: 'February posts' })
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.late).toEqual({ days: 41, was_due_on: '2027-01-10', what: 'deliverable', name: 'January posts' })
     expect((await ws.workstreamDetail(w.manager, social, '2027-02-20'))?.delayed).toBe(false)
     await run('UPDATE deliverables SET archived_at = ? WHERE workstream_id = ? AND name IN (?, ?)', AT, social, 'January posts', 'February posts')
     expect(old).toBeTruthy()

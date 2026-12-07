@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, cycleFor, milestoneFor, projectFor, workstreamFor, type Found } from './access'
 import { audit, record } from './audit'
+import { CURRENT_CYCLE_ORDER, currentCycleOf, cycleMonthOf } from './cycle-rule'
 import { workstreamDelayed, workstreamLate, type Late } from './delayed'
 import { CATEGORIES, CATEGORIES_LABEL, WORKSTREAM_KINDS, type Category, type DeliverableState, type WorkstreamKind } from './domain'
 import { dueFromRule } from './duerules'
@@ -74,12 +75,12 @@ function nextLive(stages: WorkstreamStage[], currentId: string | null): Workstre
   return stages.slice(at + 1).find((s) => !s.skipped) ?? null
 }
 
-/** A Retainer's current Cycle: the one for the month of `on`, else the latest. */
+/** A Retainer's current Cycle (lib/cycle-rule.ts): the one for the month of `on`, else the latest. */
 async function currentCycle(workstreamId: string, on: string): Promise<Cycle | null> {
   const row = await get<Cycle>(
-    'SELECT * FROM cycles WHERE workstream_id = ? ORDER BY (month = ?) DESC, month DESC LIMIT 1',
+    `SELECT * FROM cycles c WHERE c.workstream_id = ? ORDER BY ${CURRENT_CYCLE_ORDER} LIMIT 1`,
     workstreamId,
-    monthOf(on),
+    cycleMonthOf(on),
   )
   return row ?? null
 }
@@ -631,15 +632,16 @@ export type WorkstreamDetail = {
   workstream: Workstream
   /** Every Stage, skipped ones too, in order. */
   stages: WorkstreamStage[]
-  /** Fixed-scope: the Workstream's. Retainer: the Cycle's for the month of `on`, else the latest Cycle's. */
+  /** Fixed-scope: the Workstream's. Retainer: its current Cycle's (lib/cycle-rule.ts: the Cycle for the month of `on`,
+   * else the latest). */
   currentStageId: string | null
   cycles: { id: string; month: string; stage_id: string | null }[]
   /** The unarchived Milestones, in order. */
   milestones: Milestone[]
   progress: number | null
   delayed: boolean
-  /** Why it reads late and since when: its unarchived Milestones, its own date and its Deliverables that count now
-   * (a Retainer's: its latest Cycle's). Null when nothing is late. */
+  /** Why it reads late and since when: its unarchived Milestones, its own date and all its unarchived Deliverables,
+   * whichever Cycle (lateness is never hidden). Null when nothing is late. */
   late: Late | null
   /** Who marked it Blocked; null when not Blocked. */
   blocked_by_name: string | null
@@ -657,19 +659,13 @@ export async function workstreamDetail(viewer: User, id: string, on = today()): 
   ])
   let currentStageId = workstream.stage_id
   if (workstream.kind === 'retainer') {
-    const c = cycles.find((x) => x.month === monthOf(on)) ?? cycles[cycles.length - 1]
-    currentStageId = c?.stage_id ?? null
+    currentStageId = currentCycleOf(cycles, on)?.stage_id ?? null
   }
-  // The Deliverables that count now: a Retainer's latest Cycle's only.
-  const latest = workstream.kind === 'retainer' ? (cycles[cycles.length - 1]?.id ?? null) : null
-  const deliverables =
-    workstream.kind === 'retainer' && !latest
-      ? []
-      : await all<{ name: string; state: DeliverableState; due_on: string | null; archived_at: string | null }>(
-          `SELECT name, state, due_on, archived_at FROM deliverables
-            WHERE workstream_id = ? AND archived_at IS NULL ${latest ? 'AND cycle_id = ?' : ''}`,
-          ...(latest ? [id, latest] : [id]),
-        )
+  // Lateness looks at every unarchived Deliverable, whichever Cycle.
+  const deliverables = await all<{ name: string; state: DeliverableState; due_on: string | null; archived_at: string | null }>(
+    'SELECT name, state, due_on, archived_at FROM deliverables WHERE workstream_id = ? AND archived_at IS NULL',
+    id,
+  )
   return {
     workstream,
     stages,
