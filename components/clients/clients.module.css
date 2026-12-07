@@ -1,0 +1,6 @@
+/* The Clients screens' layout beyond desk.css: widths only, no colour, so every one of the 22 designs works. */
+
+/* The Manager picker and "Search clients" box, as wide as the mock-up draws them and never wider than a phone. */
+.filters { align-items: flex-end; }
+.manager { width: 200px; max-width: 100%; }
+.find { width: 280px; max-width: 100%; }
