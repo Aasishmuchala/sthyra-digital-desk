@@ -532,20 +532,24 @@ export async function copyTemplateInto(input: CopyInput): Promise<{ stageIds: st
       )
     }
 
-    // Tasks: parents before their subtasks.
-    const want = tTasks.filter((k) => (k.first_cycle_only === 1 ? !!cycle?.first : true))
+    // Tasks: parents before their subtasks. The "first Cycle only" set-up tasks come into a Retainer's first Cycle, and
+    // into a Fixed-scope Workstream as ordinary tasks (its Template may be a Retainer's).
+    const want = tTasks.filter((k) => (k.first_cycle_only === 1 ? !cycle || cycle.first : true))
     const ids = new Map<string, string>()
     const ordered = [...want.filter((k) => !k.parent_id), ...want.filter((k) => k.parent_id)]
     for (const k of ordered) {
-      const firstOnly = k.first_cycle_only === 1
+      const firstOnly = k.first_cycle_only === 1 && !!cycle
       const id = newId()
       ids.set(k.id, id)
       let due: string | null = null
       let stage: string | null = null
       if (!firstOnly) {
         stage = k.stage_id ? (stageMap.get(k.stage_id) ?? null) : null
-        if (cycle) due = dueFromRule(k.due_rule, { cycleMonth: cycle.month, notBefore: startOn })
-        else if (stage && stage === firstStageId) due = dueFromRule(k.due_rule, { stageStart: startOn })
+        const fromStage = stage && stage === firstStageId
+        // A `stage:N` rule counts from the first Stage's start, a Cycle's too (its Template may be a Fixed-scope
+        // one's); `day:`, `before:` and `next:` need a Cycle's month, so they stay undated in a Fixed-scope Workstream.
+        if (cycle && !k.due_rule?.startsWith('stage:')) due = dueFromRule(k.due_rule, { cycleMonth: cycle.month, notBefore: startOn })
+        else if (fromStage) due = dueFromRule(k.due_rule, { stageStart: startOn })
       }
       await run(
         `INSERT INTO tasks (id, project_id, workstream_id, cycle_id, stage_id, parent_id, title, description, priority, due_on, due_rule,

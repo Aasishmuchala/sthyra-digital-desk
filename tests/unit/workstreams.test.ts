@@ -700,3 +700,33 @@ describe('a move names the Stage it moves to', () => {
     expect(await get('SELECT stage_id FROM cycles WHERE id = ?', cycle)).toEqual({ stage_id: stages[0].id })
   })
 })
+
+describe('a Workstream made with the kind its Template is not written for', () => {
+  it('a Retainer from a Fixed-scope Template: its first Cycle dates the first Stage\'s stage:N tasks from the start', async () => {
+    const project = await projectStarting('SD-26-095', '2026-12-01')
+    // Wednesday 9 December: "Kick-off call" (Discovery, stage:2) is due on the second working day, Thursday the 10th.
+    const id = madeId(await ws.addWorkstream(w.manager, project, { category: 'website', kind: 'retainer', startOn: '2026-12-09' }, '2026-12-07'))
+    const cycle = (await get<{ id: string; month: string }>('SELECT id, month FROM cycles WHERE workstream_id = ?', id))!
+    expect(cycle.month).toBe('2026-12')
+    const tasks = await tasksOf(id)
+    const by = (t: string) => tasks.find((k) => k.title === t)
+    expect(by('Kick-off call')).toMatchObject({ due_on: '2026-12-10', due_rule: 'stage:2', cycle_id: cycle.id, recurring: 1 })
+    // A later Stage's task waits for its Stage, as in a Fixed-scope Workstream.
+    expect(by('Draw the wireframes')).toMatchObject({ due_on: null, due_rule: 'stage:3' })
+    expect(by('Go live')).toMatchObject({ due_on: null })
+    expect(by('Keep the sitemap')).toMatchObject({ due_on: null })
+  })
+
+  it('a Fixed-scope Workstream from a Retainer Template gets its set-up tasks as ordinary tasks', async () => {
+    const project = await projectStarting('SD-26-096', '2026-12-01')
+    const id = madeId(await ws.addWorkstream(w.manager, project, { category: 'social_media', kind: 'fixed', startOn: '2026-12-09' }, '2026-12-07'))
+    expect(await row(id)).toMatchObject({ kind: 'fixed', retainer_status: null })
+    expect(await all('SELECT 1 FROM cycles WHERE workstream_id = ?', id)).toEqual([])
+    const tasks = await tasksOf(id)
+    const by = (t: string) => tasks.find((k) => k.title === t)
+    expect(by('Brand audit')).toMatchObject({ cycle_id: null, recurring: 0, due_on: null })
+    // day:, before: and next: name a day of a month a Fixed-scope Workstream does not have: undated.
+    for (const t of ['Content calendar', 'Post designs', 'Next month brief', 'Monthly report']) expect(by(t), t).toMatchObject({ due_on: null, cycle_id: null, recurring: 0 })
+    expect(tasks).toHaveLength(5)
+  })
+})
