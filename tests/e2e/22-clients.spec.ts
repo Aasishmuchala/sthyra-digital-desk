@@ -93,6 +93,8 @@ test('"New client" adds a Prospect; the same name again is refused', async ({ as
   await main(page).getByRole('button', { name: 'New client', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'New client' })
   await expect(dialog).toBeVisible()
+  // A dialog opens with the keyboard in its first field (components/ui/Dialog.tsx).
+  await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused()
   await dialog.getByLabel('Name', { exact: true }).fill(NEW_CLIENT)
   await dialog.getByLabel('Sector', { exact: true }).fill('Bakery')
   await dialog.getByLabel('City', { exact: true }).fill('Pune')
