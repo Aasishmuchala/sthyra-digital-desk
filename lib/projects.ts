@@ -175,7 +175,8 @@ function rollUp(
         done_on: i.w.done_on,
         blocked_reason: i.w.blocked_reason,
         blocked_at: i.w.blocked_at,
-        late: workstreamLate(i.w, i.milestones.filter((m) => !m.archived_at), i.deliverables, on),
+        // Only an Active or Paused Project is late (lib/delayed.ts): a closed one's open Milestone is history.
+        late: p.status === 'active' || p.status === 'paused' ? workstreamLate(i.w, i.milestones.filter((m) => !m.archived_at), i.deliverables, on) : null,
         out_of_scope: i.deliverables.filter((d) => d.out_of_scope === 1 && d.state !== 'delivered').length,
       }),
     ),

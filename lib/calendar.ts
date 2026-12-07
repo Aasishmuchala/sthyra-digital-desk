@@ -1,5 +1,5 @@
 // The calendar: task, Milestone and Deliverable dates of one month, read-only, limited to the Projects the viewer may
-// see. A task counts when it is top-level or has an assignee. A task links to its panel; a Milestone and a Deliverable
+// see; across all Projects only the Active and Paused ones (a Completed or Cancelled one only when asked for by code). A task counts when it is top-level or has an assignee. A task links to its panel; a Milestone and a Deliverable
 // link to their Workstream's section of the Project page (#ws-<category>).
 //   const cal = await calendarMonth(viewer, '2027-03', { projectCode: 'SD-26-001' })
 import { all } from '@/lib/db'
@@ -40,7 +40,10 @@ export async function calendarMonth(
   if (!can(viewer, 'calendar.view')) return { month: ym, days }
 
   const scope = projectScope(viewer)
-  const where = `${scope.sql} AND p.archived_at IS NULL AND w.archived_at IS NULL${opts.projectCode ? ' AND p.code = ?' : ''}`
+  // All Projects: the Active and Paused ones, as Tasks and the Dashboard list them. One Project asked for by its code:
+  // whatever its status.
+  const which = opts.projectCode ? ' AND p.code = ?' : " AND p.status IN ('active', 'paused')"
+  const where = `${scope.sql} AND p.archived_at IS NULL AND w.archived_at IS NULL${which}`
   const params = [...scope.params, ...(opts.projectCode ? [opts.projectCode] : []), first, last]
   const put = (date: string, item: CalendarItem) => days.find((d) => d.date === date)?.items.push(item)
 
