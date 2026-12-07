@@ -134,7 +134,8 @@ export async function signOut(): Promise<void> {
   const jar = await cookies()
   const token = jar.get(COOKIE)?.value
   if (token) await run('DELETE FROM sessions WHERE id = ?', sha(token))
-  jar.delete(COOKIE)
+  // With the attributes it was set with: a browser refuses to clear a __Host- cookie by a deletion without Secure.
+  jar.delete({ name: COOKIE, httpOnly: true, sameSite: 'lax', secure: SECURE, path: '/' })
 }
 
 /** The signed-in person, or null. Reads the cookie; safe to call from any page, layout or action. */
