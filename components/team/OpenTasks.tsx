@@ -1,5 +1,5 @@
-// One person's open tasks, under the People table when their row is opened (`/team?p=<id>`). Each task links to its
-// panel on the Tasks screen. No hooks: the page draws it on the server.
+// One person's panel, under the People table when their row is opened (`/team?p=<id>`): their email and phone, and
+// their open tasks, each a link to its panel on the Tasks screen. No hooks: the page draws it on the server.
 import Link from 'next/link'
 import { CATEGORIES_LABEL } from '@/lib/domain'
 import { daysBetween, fmtDay, fmtShort } from '@/lib/format'
@@ -17,11 +17,24 @@ function Due({ on, due }: { on: string; due: string | null }) {
   return <>{fmtDay(due)}</>
 }
 
-export function OpenTasks({ name, whoParam, tasks, on }: { name: string; whoParam: string; tasks: TaskRow[]; on: string }) {
+export function OpenTasks({ name, email, phone, whoParam, tasks, on }: {
+  name: string
+  email: string
+  phone: string | null
+  whoParam: string
+  tasks: TaskRow[]
+  on: string
+}) {
   return (
     <section className="panel" id="tasks" style={{ marginTop: 20 }} aria-labelledby="open-tasks">
       <div className="panel-head">
-        <h2 className="h2" id="open-tasks">Open tasks · {name}</h2>
+        <div>
+          <h2 className="h2" id="open-tasks">Open tasks · {name}</h2>
+          <p className="small" style={{ marginTop: 6 }}>
+            <a href={`mailto:${email}`}>{email}</a>
+            {phone ? <> · <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a></> : null}
+          </p>
+        </div>
         <span className="row" style={{ gap: 10 }}>
           <Link className="btn sm" href={`/tasks?who=${whoParam}`}>Open in Tasks</Link>
           <Link className="btn sm quiet" href="/team">Close</Link>

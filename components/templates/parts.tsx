@@ -1,9 +1,21 @@
 'use client'
-// What every Template table shares: a cell whose input carries a visually hidden label, the Stage picker, and the
-// buttons at a row's end ("Save", then quiet "Move up", "Move down", "Remove"), with the row's refusal under them.
+// What every Template table shares: fixed columns, a cell whose input carries a visually hidden label, the Stage
+// picker, and the row's end ("Save", then the quiet `textbtn`s "Move up", "Move down", "Remove", against the right
+// edge), with the row's refusal under them.
 //   <Cell id={`${p}-name`} label={`Name, ${s.name}`}><input id={`${p}-name`} … /></Cell>
 import type { ReactNode } from 'react'
 import { ActError } from '@/components/ui/useAct'
+import t from './templates.module.css'
+
+/** The fixed-layout table class and column widths every Template table uses (templates.module.css). */
+export const gridClass = `tbl ${t.grid}`
+export const textClass = t.text
+export const numClass = t.num
+export const whenClass = t.when
+/** The actions column: wide enough for "Save", "Move up", "Move down" and "Remove" on one line. */
+export const END_WIDE = 300
+/** The actions column of a table whose rows only "Save" and "Remove". */
+export const END = 150
 
 export type StageOption = { id: string; name: string }
 
@@ -32,6 +44,12 @@ export function StageSelect({ id, value, onChange, stages, none = 'No Stage' }: 
   )
 }
 
+/** "Move up" or "Move down" on a Stage's row; a move the row cannot make keeps its room, unseen. */
+export function MoveButton({ label, can, pending, onClick }: { label: string; can: boolean; pending: boolean; onClick: () => void }) {
+  if (!can) return <span className={`textbtn ${t.hold}`} aria-hidden="true">{label}</span>
+  return <button className="textbtn" type="button" disabled={pending} onClick={onClick}>{label}</button>
+}
+
 /** The end of a row: "Save" and the quiet buttons, then "Saved" or the refusal as the library wrote it. */
 export function RowEnd({ pending, error, saved, onSave, onRemove, children }: {
   pending: boolean
@@ -44,12 +62,12 @@ export function RowEnd({ pending, error, saved, onSave, onRemove, children }: {
 }) {
   return (
     <>
-      <div className="row" style={{ gap: 8 }}>
+      <div className={t.end}>
         <button className="btn sm" type="button" disabled={pending} onClick={onSave}>Save</button>
         {children}
-        <button className="btn sm quiet" type="button" disabled={pending} onClick={onRemove}>Remove</button>
+        <button className="textbtn" type="button" disabled={pending} onClick={onRemove}>Remove</button>
       </div>
-      {saved && !error && <p className="small" role="status" style={{ marginTop: 6 }}>Saved</p>}
+      {saved && !error && <p className={`small ${t.said}`} role="status" style={{ marginTop: 6 }}>Saved</p>}
       <ActError error={error} />
     </>
   )

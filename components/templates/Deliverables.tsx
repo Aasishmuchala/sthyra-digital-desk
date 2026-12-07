@@ -9,7 +9,7 @@ import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { Empty } from '@/components/ui/Empty'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addDeliverable, removeDeliverable, updateDeliverable } from '@/app/settings/templates/actions'
-import { Cell, RowEnd, StageSelect, type StageOption } from './parts'
+import { Cell, END, RowEnd, StageSelect, gridClass, numClass, textClass, type StageOption } from './parts'
 
 export type DeliverableItem = { id: string; name: string; stage_id: string | null; rounds_agreed: number; description: string | null }
 
@@ -32,7 +32,8 @@ export function Deliverables({ category, deliverables, stages, retainer }: {
         <Empty>No Deliverables yet.</Empty>
       ) : (
         <div className="scroll">
-          <table className="tbl" style={{ minWidth: 1080 }}>
+          <table className={gridClass} style={{ minWidth: 1080 }}>
+            <colgroup><col style={{ width: 300 }} /><col style={{ width: 180 }} /><col style={{ width: 160 }} /><col /><col style={{ width: END }} /></colgroup>
             <thead>
               <tr>
                 <th scope="col">Deliverable</th>
@@ -68,17 +69,17 @@ function DeliverableRow({ item: d, stages }: { item: DeliverableItem; stages: St
   const p = `td-${d.id}`
   return (
     <tr>
-      <td style={{ minWidth: 240 }}>
+      <td>
         <Cell id={`${p}-name`} label={`Name, ${d.name}`}><input id={`${p}-name`} value={name} maxLength={120} onChange={(e) => edit(setName)(e.target.value)} /></Cell>
       </td>
-      <td style={{ minWidth: 170 }}>
+      <td>
         <Cell id={`${p}-stage`} label={`Made in, ${d.name}`}><StageSelect id={`${p}-stage`} value={stage} onChange={edit(setStage)} stages={stages} /></Cell>
       </td>
-      <td style={{ minWidth: 100 }}>
-        <Cell id={`${p}-rounds`} label={`Revision rounds, ${d.name}`}><input id={`${p}-rounds`} value={count} inputMode="numeric" maxLength={3} onChange={(e) => edit(setCount)(e.target.value)} /></Cell>
+      <td>
+        <Cell id={`${p}-rounds`} label={`Revision rounds, ${d.name}`}><input id={`${p}-rounds`} className={numClass} value={count} inputMode="numeric" maxLength={3} onChange={(e) => edit(setCount)(e.target.value)} /></Cell>
       </td>
-      <td style={{ minWidth: 260 }}>
-        <Cell id={`${p}-notes`} label={`Notes, ${d.name}`}><input id={`${p}-notes`} value={notes} maxLength={500} onChange={(e) => edit(setNotes)(e.target.value)} /></Cell>
+      <td>
+        <Cell id={`${p}-notes`} label={`Notes, ${d.name}`}><textarea id={`${p}-notes`} className={textClass} rows={2} value={notes} maxLength={500} onChange={(e) => edit(setNotes)(e.target.value)} /></Cell>
       </td>
       <td>
         <RowEnd

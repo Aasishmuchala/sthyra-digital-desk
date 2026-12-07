@@ -1,5 +1,6 @@
 // The table on the Projects list (design/project/Projects.dc.html): Active Projects first, then Paused, Completed and
-// Cancelled under their own heading. One line per Workstream with where it stands and what is late or Blocked on it.
+// Cancelled under their own heading. One line per Workstream, as the mock-up draws it: the Category, its Stage (or
+// '<Month> cycle · <Stage>') in a quieter tone, then its chips, flowing as text so no line starts with a separator.
 // Server component; plain rows in. `values` is empty for a Member, and then the Agreed value column is left out.
 import Link from 'next/link'
 import type { ProjectRow } from '@/lib/projects'
@@ -9,10 +10,19 @@ import { daysBetween, dayOf, fmtDate, fmtShort } from '@/lib/format'
 import { BlockedChip, DelayedChip, OutOfScopeChip, ProjectStatusChip, RetainerStatusChip } from '@/components/ui/Chips'
 import { Money } from '@/components/ui/Money'
 import { Progress } from '@/components/ui/Progress'
-import { lateWhy, stageLine } from './words'
+import { cycleName, lateWhy } from './words'
 
 const ORDER: Record<ProjectStatus, number> = { active: 0, paused: 1, completed: 2, cancelled: 3 }
-const LINE = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px' } as const
+// The gaps sit after each part, never before, so a part that wraps starts flush at the line's left edge.
+const NAME = { marginRight: 6 } as const
+const STAGE = { color: 'var(--ink2)', marginRight: 6, whiteSpace: 'nowrap' } as const
+const CHIP = { marginRight: 6 } as const
+
+/** Where a Workstream stands, as the list writes it after its Category: 'Handover', 'December cycle · Production'. */
+function where(w: { kind: string; stage_name: string | null; cycle_month: string | null }): string {
+  const month = w.kind === 'retainer' ? cycleName(w.cycle_month) : ''
+  return [month ? `${month} cycle` : '', w.stage_name ?? ''].filter(Boolean).join(' · ')
+}
 
 /** Active first, then Paused, Completed and Cancelled; by code inside each. */
 export function inListOrder(rows: ProjectRow[]): ProjectRow[] {
@@ -72,16 +82,16 @@ function Row({ p, value, money, staff, on, quiet = false }: { p: ProjectRow; val
       </td>
       <td>
         {p.workstreams.map((w, i) => {
-          const stage = stageLine(w)
+          const stage = where(w)
           return (
             <div key={w.id} style={i > 0 ? { marginTop: 8 } : undefined}>
-              <div style={LINE}>
-                <b>{CATEGORIES_LABEL[w.category]}</b>
-                {stage ? <span>· {stage}</span> : null}
-                {w.retainer_status && w.retainer_status !== 'running' ? <RetainerStatusChip status={w.retainer_status} /> : null}
-                {w.late ? <DelayedChip days={w.late.days} /> : null}
-                {w.blocked_reason ? <BlockedChip /> : null}
-                {w.out_of_scope > 0 ? <OutOfScopeChip label={`${w.out_of_scope} Out of scope`} /> : null}
+              <div>
+                <b style={NAME}>{CATEGORIES_LABEL[w.category]}</b>
+                {stage ? <>{' '}<span style={STAGE}>{stage}</span></> : null}
+                {w.retainer_status && w.retainer_status !== 'running' ? <>{' '}<RetainerStatusChip status={w.retainer_status} style={CHIP} /></> : null}
+                {w.late ? <>{' '}<DelayedChip days={w.late.days} style={CHIP} /></> : null}
+                {w.blocked_reason ? <>{' '}<BlockedChip style={CHIP} /></> : null}
+                {w.out_of_scope > 0 ? <>{' '}<OutOfScopeChip label={`${w.out_of_scope} Out of scope`} style={CHIP} /></> : null}
               </div>
               {w.late ? <span className="sub late">{lateWhy(w.late)}</span> : null}
               {w.blocked_reason ? (

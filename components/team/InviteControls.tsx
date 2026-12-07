@@ -6,13 +6,14 @@ import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { cancelInvite, resendInvite } from '@/app/team/actions'
 import { OneTimeLink } from './OneTimeLink'
+import s from './team.module.css'
 
 export function InviteControls({ id, name }: { id: string; name: string }) {
   const { pending, error, act } = useAct()
   const [link, setLink] = useState<string | null>(null)
   return (
     <>
-      <span className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+      <span className={`row ${s.inviteButtons}`}>
         <button type="button" className="btn sm" disabled={pending} onClick={() => act(() => resendInvite(id), (d) => setLink(d.link))}>Resend</button>
         <Dialog title={`Cancel the invite for ${name}`} trigger="Cancel invite" triggerClass="btn sm quiet" closeLabel="Keep it">
           <CancelForm id={id} />

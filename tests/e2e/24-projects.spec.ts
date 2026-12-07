@@ -39,8 +39,9 @@ test('Ishaan sees every seeded project, the Paused tab and the Agreed values', a
 test('Meera filters the list by Manager', async ({ as }) => {
   const meera = await as(person('manager', 'Meera'))
   await meera.goto('/projects', { waitUntil: 'networkidle' })
+  // Picking a Manager sends the filter at once, as on the Clients list: there is no "Show" button.
+  await expect(main(meera).getByRole('button', { name: 'Show', exact: true })).toHaveCount(0)
   await main(meera).getByLabel('Manager', { exact: true }).selectOption({ label: 'Meera Pillai' })
-  await main(meera).getByRole('button', { name: 'Show', exact: true }).click()
   const id = await userId('Meera Pillai')
   await meera.waitForURL((u) => u.searchParams.get('manager') === id)
   // SD-26-009 and SD-26-011 are Meera's; SD-26-013 is Kabir's.

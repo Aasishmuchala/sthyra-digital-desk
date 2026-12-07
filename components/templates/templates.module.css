@@ -1,0 +1,20 @@
+/* The Template editor's tables: fixed columns, so every row of a table puts its controls at the same x. A sentence
+   gets the room and shows whole (a two-line box), a number is a narrow box, and the row's actions sit in one
+   right-hand column, ending at the same right edge in every table. Layout and theme variables only. */
+.grid { table-layout: fixed; width: 100%; }
+.grid td { vertical-align: top; }
+
+/* A sentence: as many lines as it has (field-sizing), never the 96 px of a notes box, so it always shows whole. */
+:global(.field) textarea.text { min-height: 44px; height: auto; field-sizing: content; resize: none; line-height: 1.4; }
+
+/* A number ("Days", "Day of month", "Revision rounds"). */
+:global(.field) input.num { width: 80px; }
+
+/* "Closes <Stage>" or "A line of its own", and the line beside it. */
+.when { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px; align-items: start; }
+
+/* The row's actions: "Save", then quiet "Move up", "Move down", "Remove", against the right edge. A move a row
+   cannot make keeps its room, so "Remove" and "Save" stand at the same x on every row. */
+.end { display: flex; justify-content: flex-end; align-items: center; gap: 4px 12px; flex-wrap: nowrap; min-height: 44px; }
+.hold { visibility: hidden; }
+.said { text-align: right; }

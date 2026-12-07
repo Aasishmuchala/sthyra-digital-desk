@@ -15,6 +15,7 @@ const one = (v: string | string[] | undefined, max = 64): string => {
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+// A task is plain text; a Milestone and a Deliverable carry a chip naming what they are.
 const KIND_WORD: Record<CalendarItem['kind'], string> = { task: 'Task', milestone: 'Milestone', deliverable: 'Deliverable' }
 
 /** 'YYYY-MM' moved by `by` months. */
@@ -62,7 +63,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             </select>
           </div>
           <div className="row" style={{ gap: 10 }}>
-            <button className="btn solid" type="submit">Show</button>
+            <button className="btn" type="submit">Show</button>
             {project && <Link className="btn quiet" href={`/calendar?m=${cal.month}`}>Every project</Link>}
           </div>
         </form>
@@ -91,7 +92,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   <ul className={s.items}>
                     {d.items.map((it) => (
                       <li key={`${it.kind}-${it.id}`} className={`${s.item}${it.delayed ? ' late' : ''}${it.done ? ` ${s.done}` : ''}`}>
-                        <span className={`chip${it.done ? ' mute' : ''}`}>{KIND_WORD[it.kind]}</span>
+                        {it.kind === 'task' ? null : <span className={`chip${it.done ? ' mute' : ''}`}>{KIND_WORD[it.kind]}</span>}
                         <Link href={it.href}>{it.title}</Link>
                       </li>
                     ))}

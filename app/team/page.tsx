@@ -1,12 +1,14 @@
 // Team (design/project/Team.dc.html): who is here, their Level and Departments, the Active Projects they are on or
 // manage, and how much each one is carrying. `?p=<userId>` lists that person's open tasks under the table.
-// Admin: "Invite person", "Edit" on a row, "Resend" and "Cancel invite" on a pending invite. A Manager sees
-// everything but those controls. A Member sees the directory and only their own numbers and tasks.
+// Admin: "Invite person", "Edit" on a row, and the Pending invites panel with "Resend" and "Cancel invite". A Manager
+// sees everyone's numbers but none of those. A Member sees the directory without the number columns, and only their
+// own numbers (under their name) and tasks.
 import { requireUser } from '@/lib/guard'
 import { directory, workload, type Person, type Workload } from '@/lib/team'
 import { listTasks, type TaskRow } from '@/lib/tasks'
 import { DEPARTMENTS_LABEL, LEVELS_LABEL, type Level } from '@/lib/domain'
-import { fmtDay, fmtShort, today, two } from '@/lib/format'
+import { fmtDate, fmtShort, today, two } from '@/lib/format'
+import { weekday } from '@/components/dashboard/words'
 import { DeskBar } from '@/components/shell/Bars'
 import { PageHead } from '@/components/ui/PageHead'
 import { Empty } from '@/components/ui/Empty'
@@ -14,6 +16,7 @@ import { InvitePerson } from '@/components/team/InvitePerson'
 import { InviteControls } from '@/components/team/InviteControls'
 import { PeopleTable } from '@/components/team/PeopleTable'
 import { OpenTasks } from '@/components/team/OpenTasks'
+import s from '@/components/team/team.module.css'
 
 const RANK: Record<Level, number> = { admin: 0, manager: 1, member: 2, client: 3 }
 
@@ -49,7 +52,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <DeskBar user={user} current="team" />
       <main className="wrap">
         <PageHead
-          eyebrow={`Sthyra Digital · ${fmtDay(on)} ${on.slice(0, 4)}`}
+          eyebrow={`Sthyra Digital · ${weekday(on)} ${fmtDate(on)}`}
           title="Team"
           lead="Who is here, what each person can see, and how much each one is carrying."
         >
@@ -73,40 +76,40 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 : 'Admin and Managers first, then Members by name. You see your own tasks and due dates, not other people’s.'}
             </p>
           </div>
-          <PeopleTable people={listed} loads={loads} chosenId={chosen?.id ?? null} mayOpen={mayOpen} admin={isAdmin} totals={totals} />
+          <PeopleTable people={listed} loads={loads} chosenId={chosen?.id ?? null} mayOpen={mayOpen} admin={isAdmin} counts={staff} totals={totals} />
           <p className="small" style={{ marginTop: 16 }}>Workload is open tasks and due dates, not hours. There is no time tracking.</p>
         </section>
 
-        {chosen && tasks ? <OpenTasks name={chosen.name} whoParam={chosen.id === user.id ? 'me' : chosen.id} tasks={tasks} on={on} /> : null}
+        {chosen && tasks ? <OpenTasks name={chosen.name} email={chosen.email} phone={chosen.phone} whoParam={chosen.id === user.id ? 'me' : chosen.id} tasks={tasks} on={on} /> : null}
 
         <div className="tiles" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
-          <section className="panel" aria-labelledby="invites">
-            <div className="panel-head"><h2 className="h2" id="invites">Pending invites</h2><span className="code">{invites.length}</span></div>
-            {invites.length === 0 ? (
-              <Empty>No invites waiting.</Empty>
-            ) : (
-              <table className="tbl" aria-label="Invites not yet accepted">
-                <tbody>
-                  {invites.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <b>{p.name}</b> <span className="chip mute" style={{ marginLeft: 6 }}>Pending invite</span>
-                        <span className="sub">
-                          {LEVELS_LABEL[p.level]}
-                          {p.departments.length ? ` · ${p.departments.map((d) => DEPARTMENTS_LABEL[d]).join(', ')}` : ''}
-                        </span>
-                        <span className="sub">{p.invited_on ? `Invite sent ${fmtShort(p.invited_on)} · not yet accepted` : 'Not yet accepted'}</span>
-                      </td>
-                      {isAdmin ? (
-                        <td style={{ textAlign: 'right', paddingRight: 0 }}><InviteControls id={p.id} name={p.name} /></td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <p className="small" style={{ marginTop: 16 }}>Login is email and password. The invite link sets the password.</p>
-          </section>
+          {isAdmin ? (
+            <section className="panel" aria-labelledby="invites">
+              <div className="panel-head"><h2 className="h2" id="invites">Pending invites</h2><span className="code">{invites.length}</span></div>
+              {invites.length === 0 ? (
+                <Empty>No invites waiting.</Empty>
+              ) : (
+                <table className="tbl" aria-label="Invites not yet accepted">
+                  <tbody>
+                    {invites.map((p) => (
+                      <tr key={p.id} className={s.invite}>
+                        <td>
+                          <b>{p.name}</b> <span className="chip mute" style={{ marginLeft: 6 }}>Pending invite</span>
+                          <span className="sub">
+                            {LEVELS_LABEL[p.level]}
+                            {p.departments.length ? ` · ${p.departments.map((d) => DEPARTMENTS_LABEL[d]).join(', ')}` : ''}
+                          </span>
+                          <span className="sub">{p.invited_on ? `Invite sent ${fmtShort(p.invited_on)} · not yet accepted` : 'Not yet accepted'}</span>
+                        </td>
+                        <td className={s.inviteActions}><InviteControls id={p.id} name={p.name} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="small" style={{ marginTop: 16 }}>Login is email and password. The invite link sets the password.</p>
+            </section>
+          ) : null}
 
           <section className="panel" aria-labelledby="levels">
             <div className="panel-head"><h2 className="h2" id="levels">What each level sees</h2></div>

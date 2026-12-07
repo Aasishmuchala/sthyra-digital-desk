@@ -9,7 +9,8 @@ import { listClients, listContacts, listNotes } from '@/lib/clients'
 import { canSeeMoney, expectedValues, pipelineTotals } from '@/lib/money'
 import { listTemplates } from '@/lib/templates'
 import { directory } from '@/lib/team'
-import { fmtDay, fmtShort, today, two } from '@/lib/format'
+import { fmtDate, fmtShort, today, two } from '@/lib/format'
+import { weekday } from '@/components/dashboard/words'
 import type { Category, WorkstreamKind } from '@/lib/domain'
 import { DeskBar } from '@/components/shell/Bars'
 import { PageHead } from '@/components/ui/PageHead'
@@ -82,7 +83,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
       <DeskBar user={user} current="enquiries" />
       <main className="wrap">
         <PageHead
-          eyebrow={`Sthyra Digital · ${fmtDay(day)} ${year}`}
+          eyebrow={`Sthyra Digital · ${weekday(day)} ${fmtDate(day)}`}
           title="Enquiries"
           lead="Requests for work that are not yet agreed. Each one ends as Won, which creates its project, or as Lost."
         >

@@ -36,16 +36,16 @@ function ContactCard({ clientId, contact: c }: { clientId: string; contact: Cont
           {c.phone && <span className="num" style={{ display: 'block', color: 'var(--ink2)' }}>{c.phone}</span>}
         </p>
       )}
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <Dialog title={`Edit ${c.name}`} trigger="Edit contact" triggerClass="btn sm quiet">
+      <div className="row" style={{ gap: '0 14px', marginTop: 8 }}>
+        <Dialog title={`Edit ${c.name}`} trigger="Edit contact" triggerClass="textbtn">
           <ContactForm clientId={clientId} contact={c} />
         </Dialog>
         {!c.is_primary && (
-          <button className="btn sm quiet" type="button" disabled={pending} onClick={() => act(() => updateContact(clientId, c.id, { isPrimary: true }))}>
+          <button className="textbtn" type="button" disabled={pending} onClick={() => act(() => updateContact(clientId, c.id, { isPrimary: true }))}>
             Make primary
           </button>
         )}
-        <button className="btn sm quiet" type="button" disabled={pending} onClick={() => act(() => archiveContact(clientId, c.id))}>
+        <button className="textbtn" type="button" disabled={pending} onClick={() => act(() => archiveContact(clientId, c.id))}>
           Archive contact
         </button>
       </div>

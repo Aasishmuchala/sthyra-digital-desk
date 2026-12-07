@@ -1,7 +1,8 @@
 // The People table of the Team screen (design/project/Team.dc.html): one row per person who has signed in or been
 // invited and accepted, with their Level, Departments, the Active Projects they are on or manage, and their workload.
-// No hooks: the page draws it on the server. A person's numbers are drawn only when `loads` holds them (a Member's
-// page holds only their own); the name links to `?p=<id>` only when the viewer may see that person's tasks.
+// No hooks: the page draws it on the server. The row is the name with the job under it, as the mock-up draws it; the
+// email and phone are in the person's panel (OpenTasks). A Member's table has no number columns: their own numbers
+// sit under their name. The name links to `?p=<id>` only when the viewer may see that person's tasks.
 import Link from 'next/link'
 import { DEPARTMENTS_LABEL, LEVELS_LABEL } from '@/lib/domain'
 import type { Person, Workload } from '@/lib/team'
@@ -39,6 +40,7 @@ export function PeopleTable({
   chosenId,
   mayOpen,
   admin,
+  counts,
   totals,
 }: {
   people: Person[]
@@ -48,22 +50,29 @@ export function PeopleTable({
   mayOpen: (id: string) => boolean
   /** The Admin gets "Edit" on every row. */
   admin: boolean
+  /** The three number columns, for an Admin or a Manager. A Member's page leaves them out and shows their own
+   *  numbers under their name. */
+  counts: boolean
   /** The "Whole team" line, for an Admin or a Manager. */
   totals: { open: number; dueThisWeek: number; overdue: number } | null
 }) {
   const scale = Math.max(0, ...[...loads.values()].map((w) => w.open)) + 1
   return (
     <div className="scroll">
-      <table className="tbl" style={{ minWidth: admin ? 1120 : 1040 }}>
+      <table className="tbl" style={{ minWidth: !counts ? 760 : admin ? 1120 : 1040 }}>
         <thead>
           <tr>
-            <th scope="col">Person</th>
+            <th scope="col" style={{ width: 230 }}>Person</th>
             <th scope="col">Level</th>
             <th scope="col">Departments</th>
             <th scope="col">Projects</th>
-            <th scope="col" style={{ width: 220 }}>Open tasks</th>
-            <th scope="col">Due this week</th>
-            <th scope="col">Overdue</th>
+            {counts ? (
+              <>
+                <th scope="col" style={{ width: 220 }}>Open tasks</th>
+                <th scope="col">Due this week</th>
+                <th scope="col">Overdue</th>
+              </>
+            ) : null}
             {admin ? <th scope="col"><span className="sr">Actions</span></th> : null}
           </tr>
         </thead>
@@ -81,26 +90,31 @@ export function PeopleTable({
                         ? <Link href={`/team?p=${p.id}#tasks`} aria-current={chosen ? 'true' : undefined}><b>{p.name}</b></Link>
                         : <b>{p.name}</b>}
                       {p.job ? <span className="sub">{p.job}</span> : null}
-                      <span className={`sub ${s.contact}`}>
-                        <a href={`mailto:${p.email}`}>{p.email}</a>
-                        {p.phone ? <> · <a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>{p.phone}</a></> : null}
-                      </span>
+                      {!counts && w ? (
+                        <span className="sub" data-own="numbers">
+                          {w.open} open · {w.dueThisWeek} due this week · {w.overdue > 0 ? <span className="late">{w.overdue} overdue</span> : '0 overdue'}
+                        </span>
+                      ) : null}
                     </span>
                   </span>
                 </td>
                 <td>{LEVELS_LABEL[p.level]}</td>
                 <td>{p.departments.length ? p.departments.map((d) => DEPARTMENTS_LABEL[d]).join(', ') : <span className="small">None</span>}</td>
                 <td><Projects p={p} /></td>
-                <td data-col="open">
-                  {w ? (
-                    <span className={s.load}>
-                      <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${Math.round((w.open / scale) * 100)}%` }} /></span>
-                      <span className={`num ${s.loadNum}`}>{w.open}</span>
-                    </span>
-                  ) : null}
-                </td>
-                <td className="num" data-col="week">{w ? (w.dueThisWeek > 0 ? w.dueThisWeek : <span className="small">0</span>) : null}</td>
-                <td className="num" data-col="overdue">{w ? (w.overdue > 0 ? <span className="late">{w.overdue}</span> : <span className="small">0</span>) : null}</td>
+                {counts ? (
+                  <>
+                    <td data-col="open">
+                      {w ? (
+                        <span className={s.load}>
+                          <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${Math.round((w.open / scale) * 100)}%` }} /></span>
+                          <span className={`num ${s.loadNum}`}>{w.open}</span>
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="num" data-col="week">{w ? (w.dueThisWeek > 0 ? w.dueThisWeek : <span className="small">0</span>) : null}</td>
+                    <td className="num" data-col="overdue">{w ? (w.overdue > 0 ? <span className="late">{w.overdue}</span> : <span className="small">0</span>) : null}</td>
+                  </>
+                ) : null}
                 {admin ? (
                   <td style={{ textAlign: 'right' }}>
                     <EditPerson person={{ id: p.id, name: p.name, job: p.job, phone: p.phone, level: p.level, departments: p.departments }} />

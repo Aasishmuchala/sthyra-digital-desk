@@ -8,6 +8,8 @@ import { DeskBar } from '@/components/shell/Bars'
 import { FilterTabs } from '@/components/ui/FilterTabs'
 import { Empty } from '@/components/ui/Empty'
 import { ProjectTable, inListOrder } from '@/components/project/ProjectTable'
+import { ProjectFilters } from './ProjectFilters'
+import ps from './projects.module.css'
 
 // The Projects list (design/project/Projects.dc.html), from listProjects with the viewer. Filters live in the address:
 // ?status=<active|paused|completed|cancelled>, ?manager=<owner_id> (Admin and Manager), ?archived=1 (the archived
@@ -60,7 +62,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             <p className="lead">Every agreed engagement. Project status is set by hand; Stage belongs to each Workstream inside it.</p>
           </div>
           {staff ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
+            <div className={ps.start}>
               <p className="small">A project starts when an enquiry is Won.</p>
               <Link className="btn" href="/enquiries">Go to Enquiries</Link>
             </div>
@@ -73,7 +75,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
 
-        <div className="row" style={{ marginTop: 32, alignItems: 'flex-end', gap: '16px 24px' }}>
+        <div className="split" style={{ marginTop: 28 }}>
           <FilterTabs
             label="Project status"
             tabs={[
@@ -82,20 +84,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             ]}
           />
           {staff ? (
-            <form method="get" action="/projects" className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
-              {status ? <input type="hidden" name="status" value={status} /> : null}
-              {archived ? <input type="hidden" name="archived" value="1" /> : null}
-              <div className="field" style={{ width: 190 }}>
-                <label htmlFor="f-mgr">Manager</label>
-                <select id="f-mgr" name="manager" defaultValue={manager ?? ''}>
-                  <option value="">All managers</option>
-                  {managers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </div>
-              <button className="btn sm" type="submit">Show</button>
-            </form>
+            <ProjectFilters
+              key={manager ?? ''}
+              managers={managers.map(([id, name]) => ({ id, name }))}
+              manager={manager ?? ''}
+              status={status ?? ''}
+              archived={archived}
+            />
           ) : null}
-          <Link className="btn sm quiet" href={href({ archived: !archived })}>{archived ? 'Hide archived' : 'Show archived'}</Link>
         </div>
 
         <section className="panel" style={{ marginTop: 28 }} aria-labelledby="all">
@@ -109,6 +105,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             {staff ? 'Members see only the projects they are on and never see values.' : 'You see only the projects you are on.'}
           </p>
         </section>
+
+        <p className="small" style={{ marginTop: 20 }}>
+          {archived ? (
+            <>These projects are archived and hidden from the list. <Link href={href({ archived: false })}>Hide archived</Link>.</>
+          ) : (
+            <>Nothing is deleted, only archived. Archived projects are hidden from this list. <Link href={href({ archived: true })}>Show archived</Link>.</>
+          )}
+        </p>
       </main>
     </>
   )

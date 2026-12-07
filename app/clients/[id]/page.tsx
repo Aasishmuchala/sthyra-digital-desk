@@ -20,6 +20,7 @@ import { Contacts } from '@/components/clients/Contacts'
 import { Notes } from '@/components/clients/Notes'
 import { ArchiveClient } from '@/components/clients/ArchiveClient'
 import { statusSince, wsDetail } from '@/components/clients/words'
+import cs from '@/components/clients/clients.module.css'
 
 // One Client's page (design/project/Client.dc.html): the facts, its Projects, its Enquiries (Lost ones kept), the
 // recent activity, its Contacts and the notes log. An unknown id is a 404.
@@ -143,15 +144,19 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                                 const detail = wsDetail(w)
                                 return (
                                   <div key={w.id} style={i > 0 ? { marginTop: 10 } : undefined}>
-                                    <Link href={`/projects/${p.code}#ws-${w.category}`}><b>{CATEGORIES_LABEL[w.category]}</b></Link>
-                                    {detail.length > 0 && ` · ${detail.join(' · ')}`}
-                                    {(w.late || w.blocked_reason || w.out_of_scope > 0) && (
-                                      <span className="sub">
-                                        {w.late && <DelayedChip days={w.late.days} />}
-                                        {w.blocked_reason && <> <BlockedChip /></>}
-                                        {w.out_of_scope > 0 && <> <OutOfScopeChip /></>}
+                                    <div className={cs.wsLine}>
+                                      <span>
+                                        <Link href={`/projects/${p.code}#ws-${w.category}`}><b>{CATEGORIES_LABEL[w.category]}</b></Link>
+                                        {detail.length > 0 && ` · ${detail.join(' · ')}`}
                                       </span>
-                                    )}
+                                      {(w.late || w.blocked_reason || w.out_of_scope > 0) && (
+                                        <span className={cs.wsChips}>
+                                          {w.late && <DelayedChip days={w.late.days} />}
+                                          {w.blocked_reason && <BlockedChip />}
+                                          {w.out_of_scope > 0 && <OutOfScopeChip />}
+                                        </span>
+                                      )}
+                                    </div>
                                     {w.blocked_reason && (
                                       <span className="sub">{w.blocked_reason}{w.blocked_at ? ` since ${fmtShort(dayOf(w.blocked_at))}` : ''}</span>
                                     )}

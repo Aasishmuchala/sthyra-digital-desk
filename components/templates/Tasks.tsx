@@ -12,7 +12,7 @@ import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { Empty } from '@/components/ui/Empty'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addTask, removeTask, updateTask } from '@/app/settings/templates/actions'
-import { Cell, RowEnd, StageSelect, type StageOption } from './parts'
+import { Cell, END, RowEnd, StageSelect, gridClass, numClass, type StageOption } from './parts'
 
 /** `due` is the rule as a person types it ('' for none). */
 export type TaskItem = { id: string; title: string; stage_id: string | null; department: Department | null; due: string }
@@ -53,7 +53,14 @@ export function Tasks({ category, kind, tasks, stages, firstCycle = false }: {
         <Empty>No tasks yet.</Empty>
       ) : (
         <div className="scroll">
-          <table className="tbl" style={{ minWidth: firstCycle ? 860 : 1080 }}>
+          <table className={gridClass} style={{ minWidth: firstCycle ? 860 : 1080 }}>
+            <colgroup>
+              {!firstCycle && <col style={{ width: 180 }} />}
+              <col />
+              <col style={{ width: 190 }} />
+              {!firstCycle && <col style={{ width: 130 }} />}
+              <col style={{ width: END }} />
+            </colgroup>
             <thead>
               <tr>
                 {!firstCycle && <th scope="col">Stage</th>}
@@ -101,19 +108,19 @@ function TaskRow({ task: t, kind, stages, firstCycle }: { task: TaskItem; kind: 
   return (
     <tr>
       {!firstCycle && (
-        <td style={{ minWidth: 170 }}>
+        <td>
           <Cell id={`${p}-stage`} label={`Stage, ${t.title}`}><StageSelect id={`${p}-stage`} value={stage} onChange={edit(setStage)} stages={stages} /></Cell>
         </td>
       )}
-      <td style={{ minWidth: 320 }}>
+      <td>
         <Cell id={`${p}-title`} label={`Task, ${t.title}`}><input id={`${p}-title`} value={title} maxLength={120} onChange={(e) => edit(setTitle)(e.target.value)} /></Cell>
       </td>
-      <td style={{ minWidth: 160 }}>
+      <td>
         <Cell id={`${p}-dept`} label={`Department, ${t.title}`}><DepartmentSelect id={`${p}-dept`} value={department} onChange={edit(setDepartment)} /></Cell>
       </td>
       {!firstCycle && (
-        <td style={{ minWidth: 110 }}>
-          <Cell id={`${p}-due`} label={`${dueWord(kind)}, ${t.title}`}><input id={`${p}-due`} value={due} maxLength={12} onChange={(e) => edit(setDue)(e.target.value)} /></Cell>
+        <td>
+          <Cell id={`${p}-due`} label={`${dueWord(kind)}, ${t.title}`}><input id={`${p}-due`} className={numClass} value={due} maxLength={12} onChange={(e) => edit(setDue)(e.target.value)} /></Cell>
         </td>
       )}
       <td>

@@ -9,7 +9,7 @@ import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { Empty } from '@/components/ui/Empty'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addMilestone, removeMilestone, updateMilestone } from '@/app/settings/templates/actions'
-import { Cell, RowEnd, type StageOption } from './parts'
+import { Cell, END, RowEnd, gridClass, textClass, whenClass, type StageOption } from './parts'
 
 export type MilestoneItem = { id: string; name: string; stage_id: string | null; when_note: string | null }
 
@@ -38,7 +38,8 @@ export function Milestones({ category, milestones, stages }: { category: Categor
         <Empty>No Milestones yet.</Empty>
       ) : (
         <div className="scroll">
-          <table className="tbl" style={{ minWidth: 1000 }}>
+          <table className={gridClass} style={{ minWidth: 1000 }}>
+            <colgroup><col style={{ width: 280 }} /><col /><col style={{ width: END }} /></colgroup>
             <thead>
               <tr>
                 <th scope="col">Milestone</th>
@@ -71,14 +72,14 @@ function MilestoneRow({ item: m, stages }: { item: MilestoneItem; stages: StageO
   const p = `tm-${m.id}`
   return (
     <tr>
-      <td style={{ minWidth: 240 }}>
+      <td>
         <Cell id={`${p}-name`} label={`Name, ${m.name}`}><input id={`${p}-name`} value={name} maxLength={120} onChange={(e) => edit(setName)(e.target.value)} /></Cell>
       </td>
-      <td style={{ minWidth: 380 }}>
-        <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+      <td>
+        <div className={whenClass}>
           <Cell id={`${p}-when`} label={`When, ${m.name}`}><WhenSelect id={`${p}-when`} value={stage} onChange={edit(setStage)} stages={stages} /></Cell>
           {stage === OWN && (
-            <Cell id={`${p}-line`} label={`Line, ${m.name}`}><input id={`${p}-line`} value={line} maxLength={200} onChange={(e) => edit(setLine)(e.target.value)} /></Cell>
+            <Cell id={`${p}-line`} label={`Line, ${m.name}`}><textarea id={`${p}-line`} className={textClass} rows={2} value={line} maxLength={200} onChange={(e) => edit(setLine)(e.target.value)} /></Cell>
           )}
         </div>
       </td>

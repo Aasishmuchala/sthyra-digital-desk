@@ -8,8 +8,14 @@
 tr.foot td { padding: 16px 16px 4px 0; border-top: 1px solid var(--line2); border-bottom: 0; }
 tr.foot td:last-child { padding-right: 0; }
 
-/* The row whose open tasks are listed under the table. */
+/* The row whose open tasks are listed under the table: a quiet background, nothing moves. */
 tr.chosen td { background: var(--well); }
-tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 
-.contact { overflow-wrap: anywhere; }
+/* A pending invite: its text, then "Resend" and "Cancel invite" at the right; on a phone they go under the text. */
+td.inviteActions { text-align: right; padding-right: 0; }
+.inviteButtons { justify-content: flex-end; gap: 8px; flex-wrap: nowrap; }
+@media (max-width: 640px) {
+  tr.invite td { display: block; }
+  tr.invite td.inviteActions { text-align: left; padding-top: 0; }
+  .inviteButtons { justify-content: flex-start; }
+}

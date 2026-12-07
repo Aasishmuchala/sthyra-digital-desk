@@ -12,10 +12,11 @@ import type { ProjectRow } from '@/lib/projects'
 import { CATEGORIES_LABEL, CLIENT_STATUSES_LABEL, type ClientStatus } from '@/lib/domain'
 import { dayOf, fmtShort } from '@/lib/format'
 import { ActivityLine, ActivityWhen } from '@/components/ui/ActivityLine'
-import { BlockedChip, DelayedChip, EnquiryStageChip, ProjectStatusChip } from '@/components/ui/Chips'
+import { BlockedChip, DelayedChip, EnquiryStageChip, OutOfScopeChip, ProjectStatusChip } from '@/components/ui/Chips'
 import { Money } from '@/components/ui/Money'
 import { ArchiveClient } from './ArchiveClient'
-import { statusSince, wsLine } from './words'
+import { lateText, statusSince, wsLine } from './words'
+import s from './clients.module.css'
 
 const GROUP_WORDS: Record<ClientStatus, string> = {
   active: 'a Project is under way',
@@ -39,11 +40,11 @@ export function ClientTable({ groups, projects, enquiries, values, last, archive
       <table className="tbl" style={{ minWidth: 1120 }}>
         <thead>
           <tr>
-            <th scope="col">Client</th>
-            <th scope="col">Primary Contact</th>
+            <th scope="col" style={{ width: '17%' }}>Client</th>
+            <th scope="col" style={{ width: '14%' }}>Primary Contact</th>
             <th scope="col">Projects and open enquiries</th>
-            <th scope="col">Manager</th>
-            <th scope="col">Last change</th>
+            <th scope="col" style={{ width: '10%' }}>Manager</th>
+            <th scope="col" style={{ width: '22%' }}>Last change</th>
             {archived && <th scope="col"><span className="sr">Restore</span></th>}
           </tr>
         </thead>
@@ -73,7 +74,7 @@ export function ClientTable({ groups, projects, enquiries, values, last, archive
                   <td>
                     {change && (
                       <>
-                        <ActivityLine row={change} where={false} />
+                        <span className={s.last}><ActivityLine row={change} where={false} /></span>
                         <span className="sub"><ActivityWhen at={change.at} /></span>
                       </>
                     )}
@@ -89,7 +90,8 @@ export function ClientTable({ groups, projects, enquiries, values, last, archive
   )
 }
 
-/** A Client's live Projects (one line per Workstream), its finished ones, then its open Enquiries. */
+/** A Client's live Projects (one line per Workstream, or a sum for more than two), its finished ones, then its open
+ *  Enquiries. */
 function Work({ projects, enquiries, values }: { projects: ProjectRow[]; enquiries: EnquiryRow[]; values: Map<string, Value> }) {
   const live = projects.filter((p) => p.status === 'active' || p.status === 'paused')
   const finished = projects.filter((p) => p.status === 'completed' || p.status === 'cancelled')
@@ -145,9 +147,13 @@ function LiveProject({ p }: { p: ProjectRow }) {
       {p.blocked > 0 && <> <BlockedChip /></>}
       {p.status === 'paused' && <> <ProjectStatusChip status={p.status} /></>}
       {p.status === 'paused' && p.status_note && <span className="sub">{p.status_note}</span>}
-      {p.workstreams.map((w) => (
-        <span key={w.id} className="sub">{wsLine(w)}</span>
-      ))}
+      {p.workstreams.length > 2 ? (
+        <Summed p={p} />
+      ) : (
+        p.workstreams.map((w) => (
+          <span key={w.id} className="sub">{wsLine(w)}</span>
+        ))
+      )}
       {p.workstreams
         .filter((w) => w.blocked_reason)
         .map((w) => (
@@ -157,5 +163,25 @@ function LiveProject({ p }: { p: ProjectRow }) {
           </span>
         ))}
     </div>
+  )
+}
+
+const COUNT_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six']
+
+/** More than two Workstreams, summed up as the mock-up does: what is late, then '4 Workstreams · one a Retainer' with
+ *  the Out of scope chip when one applies (Delayed and Blocked are already beside the Project's name). */
+function Summed({ p }: { p: ProjectRow }) {
+  const retainers = p.workstreams.filter((w) => w.kind === 'retainer').length
+  const outOfScope = p.workstreams.reduce((n, w) => n + w.out_of_scope, 0)
+  const word = COUNT_WORDS[retainers] ?? String(retainers)
+  return (
+    <>
+      {p.workstreams.flatMap((w) => (w.late ? [<span key={`l-${w.id}`} className="sub">{lateText(w.late)}</span>] : []))}
+      <span className="sub">
+        {p.workstreams.length} Workstreams
+        {retainers === 1 ? ' · one a Retainer' : retainers > 1 ? ` · ${word} are Retainers` : ''}
+        {outOfScope > 0 ? <> <OutOfScopeChip label={`${outOfScope} Out of scope`} /></> : null}
+      </span>
+    </>
   )
 }

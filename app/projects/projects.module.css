@@ -1,0 +1,11 @@
+/* The Projects list's layout beyond desk.css: widths only, no colour, so every one of the 22 designs works. */
+
+/* The Manager picker, as the Clients list draws it. */
+.filters { align-items: flex-end; }
+.manager { width: 200px; max-width: 100%; }
+
+/* "A project starts when an enquiry is Won." and "Go to Enquiries": at the right of the header, one left edge on a phone. */
+.start { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+@media (max-width: 640px) {
+  .start { align-items: flex-start; }
+}

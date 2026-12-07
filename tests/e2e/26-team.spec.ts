@@ -1,7 +1,7 @@
 // The Team screen (app/team/page.tsx): the seeded people with their Level and workload, a pending invite, a
-// person's open tasks under the table (?p=), the Admin's "Invite person" with its one-time link, "Resend" and
-// "Cancel invite"; a Manager without those controls; a Member who sees the directory and only their own numbers
-// and tasks. Nothing on a phone scrolls sideways.
+// person's panel under the table (?p=: email and open tasks), the Admin's "Invite person" with its one-time link,
+// and the Pending invites panel with "Resend" and "Cancel invite"; a Manager without those; a Member who sees the
+// directory without number columns, and only their own numbers and tasks. Nothing on a phone scrolls sideways.
 // Changes shared demo data: adds one person (Priya Team-<tag>, a Member), resends her invite and cancels it (her
 // access ends switched off). No seeded person is changed.
 import type { Page } from '@playwright/test'
@@ -55,6 +55,9 @@ test('the Admin sees the seeded people, their workload, a pending invite and one
   await admin.waitForLoadState('networkidle')
   const his = main(admin).getByRole('region', { name: 'Open tasks · Rohan Das', exact: true })
   await expect(his).toBeVisible()
+  // The email is in his panel, not in the table's row.
+  await expect(his.getByRole('link', { name: 'rohan@sthyradigital.example', exact: true })).toBeVisible()
+  await expect(personRow(admin, 'Rohan Das')).not.toContainText('@')
   const tasks = await openTasksOf('Rohan Das')
   expect(tasks).toHaveLength(6)
   await expect(his.locator('a[href^="/tasks?t="]')).toHaveCount(6)
@@ -107,8 +110,8 @@ test('a Manager sees every number but none of the Admin\'s controls', async ({ a
   await kabir.goto('/team', { waitUntil: 'networkidle' })
   await expect(main(kabir).getByRole('button', { name: 'Invite person' })).toHaveCount(0)
   await expect(main(kabir).getByRole('button', { name: 'Edit' })).toHaveCount(0)
-  await expect(invitesPanel(kabir).getByRole('row').filter({ hasText: 'Aditi Bose' })).toContainText('Pending invite')
-  await expect(invitesPanel(kabir).getByRole('button')).toHaveCount(0)
+  // Only the Admin can act on an invite, so only the Admin gets the Pending invites panel.
+  await expect(invitesPanel(kabir)).toHaveCount(0)
   await expect(cell(kabir, 'Rohan Das', 'open')).toHaveText('6')
   await expect(cell(kabir, 'Nikhil Verma', 'open')).toHaveText(/^\d+$/)
   await expect(personRow(kabir, 'Nikhil Verma').getByRole('link', { name: 'Nikhil Verma', exact: true })).toHaveAttribute('href', /\/team\?p=/)
@@ -119,14 +122,17 @@ test('a Member sees the directory and only her own numbers and tasks', async ({ 
   await zoya.goto('/team', { waitUntil: 'networkidle' })
   for (const name of SEEDED) await expect(personRow(zoya, name), name).toHaveCount(1)
   await expect(personRow(zoya, 'Nikhil Verma')).toContainText('Member')
-  await expect(personRow(zoya, 'Nikhil Verma')).toContainText('nikhil@sthyradigital.example')
+  await expect(personRow(zoya, 'Nikhil Verma')).not.toContainText('@')
+  await expect(invitesPanel(zoya)).toHaveCount(0)
   await expect(main(zoya).getByRole('button', { name: 'Invite person' })).toHaveCount(0)
   await expect(main(zoya).getByRole('button', { name: 'Edit' })).toHaveCount(0)
 
-  // Her own numbers; nobody else's, and no team total.
-  await expect(cell(zoya, 'Zoya Fernandes', 'open')).toHaveText(/^\d+$/)
+  // No number columns: her own numbers are under her name; nobody else's, and no team total.
+  await expect(peopleTable(zoya).getByRole('columnheader', { name: 'Open tasks' })).toHaveCount(0)
+  await expect(peopleTable(zoya).locator('td[data-col]')).toHaveCount(0)
+  await expect(personRow(zoya, 'Zoya Fernandes')).toContainText(/\d+ open · \d+ due this week · \d+ overdue/)
   for (const name of SEEDED.filter((n) => n !== 'Zoya Fernandes')) {
-    for (const col of ['open', 'week', 'overdue'] as const) await expect(cell(zoya, name, col), `${name} ${col}`).toHaveText('')
+    await expect(personRow(zoya, name), name).not.toContainText(' open · ')
     await expect(personRow(zoya, name).getByRole('link', { name, exact: true }), name).toHaveCount(0)
   }
   await expect(peopleTable(zoya).getByRole('row').filter({ hasText: 'Whole team' })).toHaveCount(0)

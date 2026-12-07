@@ -45,8 +45,8 @@ function NoteCard({ clientId, note: n, today, mine }: { clientId: string; note: 
       <span className="small">{head}</span>
       <p style={{ whiteSpace: 'pre-line' }}>{n.body}</p>
       {mine && (
-        <p>
-          <button className="btn sm quiet" type="button" disabled={pending} onClick={() => act(() => archiveNote(clientId, n.id))}>Archive note</button>
+        <p style={{ marginTop: 4 }}>
+          <button className="textbtn" type="button" disabled={pending} onClick={() => act(() => archiveNote(clientId, n.id))}>Archive note</button>
         </p>
       )}
       <ActError error={error} />

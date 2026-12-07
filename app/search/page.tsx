@@ -6,6 +6,13 @@ import { PageHead } from '@/components/ui/PageHead'
 
 type Search = { q?: string | string[] }
 
+/** A hit's line under its title, with a Project's code set in `code` as everywhere else ('SD-26-011 · Aranya Living'). */
+function Sub({ text }: { text: string }) {
+  const m = /^([A-Z]+-\d{2}-\d{3,})( · .*)?$/.exec(text)
+  if (!m) return <span className="small">{text}</span>
+  return <span className="small"><span className="code">{m[1]}</span>{m[2] ?? ''}</span>
+}
+
 function Group({ title, hits }: { title: string; hits: Hit[] }) {
   if (hits.length === 0) return null
   return (
@@ -18,7 +25,7 @@ function Group({ title, hits }: { title: string; hits: Hit[] }) {
         {hits.map((h) => (
           <li key={h.id} style={{ display: 'grid', gap: 2, minWidth: 0, overflowWrap: 'anywhere' }}>
             <Link href={h.href}>{h.title}</Link>
-            <span className="small">{h.sub}</span>
+            <Sub text={h.sub} />
           </li>
         ))}
       </ul>
@@ -47,7 +54,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <input id="search-q" name="q" type="search" defaultValue={q} maxLength={100} />
           </div>
           <div className="row" style={{ gap: 10 }}>
-            <button className="btn solid" type="submit">Search</button>
+            <button className="btn" type="submit">Search</button>
           </div>
         </form>
 

@@ -9,7 +9,7 @@ import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { Empty } from '@/components/ui/Empty'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addStage, moveStage, removeStage, updateStage } from '@/app/settings/templates/actions'
-import { Cell, RowEnd } from './parts'
+import { Cell, END_WIDE, MoveButton, RowEnd, gridClass, textClass } from './parts'
 
 export type StageItem = { id: string; name: string; what_happens: string | null; finished_when: string | null }
 
@@ -24,7 +24,8 @@ export function Stages({ category, stages, retainer }: { category: Category; sta
         <Empty>No Stages yet.</Empty>
       ) : (
         <div className="scroll">
-          <table className="tbl" style={{ minWidth: 1080 }}>
+          <table className={gridClass} style={{ minWidth: 1080 }}>
+            <colgroup><col style={{ width: 190 }} /><col /><col style={{ width: '30%' }} /><col style={{ width: END_WIDE }} /></colgroup>
             <thead>
               <tr>
                 <th scope="col">Stage</th>
@@ -58,14 +59,14 @@ function StageRow({ stage: s, index, last }: { stage: StageItem; index: number; 
   const p = `ts-${s.id}`
   return (
     <tr>
-      <td style={{ minWidth: 180 }}>
+      <td>
         <Cell id={`${p}-name`} label={`Name, ${s.name}`}><input id={`${p}-name`} value={name} maxLength={120} onChange={edit(setName)} /></Cell>
       </td>
-      <td style={{ minWidth: 300 }}>
-        <Cell id={`${p}-what`} label={`What happens, ${s.name}`}><input id={`${p}-what`} value={what} maxLength={500} onChange={edit(setWhat)} /></Cell>
+      <td>
+        <Cell id={`${p}-what`} label={`What happens, ${s.name}`}><textarea id={`${p}-what`} className={textClass} rows={2} value={what} maxLength={500} onChange={edit(setWhat)} /></Cell>
       </td>
-      <td style={{ minWidth: 220 }}>
-        <Cell id={`${p}-done`} label={`Finished when, ${s.name}`}><input id={`${p}-done`} value={finished} maxLength={500} onChange={edit(setFinished)} /></Cell>
+      <td>
+        <Cell id={`${p}-done`} label={`Finished when, ${s.name}`}><textarea id={`${p}-done`} className={textClass} rows={2} value={finished} maxLength={500} onChange={edit(setFinished)} /></Cell>
       </td>
       <td>
         <RowEnd
@@ -75,8 +76,8 @@ function StageRow({ stage: s, index, last }: { stage: StageItem; index: number; 
           onSave={() => act(() => updateStage(s.id, { name, whatHappens: what, finishedWhen: finished }), () => setSaved(true))}
           onRemove={() => act(() => removeStage(s.id))}
         >
-          {index > 0 && <button className="btn sm quiet" type="button" disabled={pending} onClick={() => act(() => moveStage(s.id, index - 1))}>Move up</button>}
-          {!last && <button className="btn sm quiet" type="button" disabled={pending} onClick={() => act(() => moveStage(s.id, index + 1))}>Move down</button>}
+          <MoveButton label="Move up" can={index > 0} pending={pending} onClick={() => act(() => moveStage(s.id, index - 1))} />
+          <MoveButton label="Move down" can={!last} pending={pending} onClick={() => act(() => moveStage(s.id, index + 1))} />
         </RowEnd>
       </td>
     </tr>

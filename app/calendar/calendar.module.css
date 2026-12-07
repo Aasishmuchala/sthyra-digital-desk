@@ -45,5 +45,8 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
   .cell { min-height: 0; }
   .name { display: inline; }
-  .item { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  /* The chip, then the title beside it; a long title wraps under itself, never under the chip. */
+  .item { flex-direction: row; flex-wrap: nowrap; align-items: baseline; gap: 10px; }
+  .item > :global(.chip) { flex: none; }
+  .item a { flex: 1 1 auto; min-width: 0; }
 }

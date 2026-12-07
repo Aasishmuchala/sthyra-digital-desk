@@ -61,7 +61,7 @@ export default async function DashboardPage() {
           {staff ? (
             <DueTasks title="Due today and overdue" tasks={[...d.tasks.overdue, ...d.tasks.dueToday]} on={on} empty="Nothing is due today or overdue." />
           ) : (
-            <DueTasks title="My tasks" tasks={[...d.tasks.overdue, ...d.tasks.dueToday, ...d.tasks.upcoming]} on={on} empty="Nothing of yours is due in the next 7 days." />
+            <DueTasks title="My tasks" tasks={[...d.tasks.overdue, ...d.tasks.dueToday, ...d.tasks.upcoming]} on={on} empty="Nothing of yours is due in the next 7 days." who={false} />
           )}
           {staff && d.workload ? <Workload rows={d.workload} /> : null}
         </div>

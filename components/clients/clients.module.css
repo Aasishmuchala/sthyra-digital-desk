@@ -4,3 +4,12 @@
 .filters { align-items: flex-end; }
 .manager { width: 200px; max-width: 100%; }
 .find { width: 280px; max-width: 100%; }
+
+/* "Last change": one plain line of who did what, held to two lines, with the day under it. */
+.last { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.last b { font-weight: inherit; }
+
+/* A Workstream line on the Client page: the words wrap, its chips stay on the first line beside them. */
+.wsLine { display: flex; align-items: baseline; gap: 4px 10px; }
+.wsLine > span:first-child { flex: 0 1 auto; min-width: 0; }
+.wsChips { flex: none; display: inline-flex; gap: 6px; white-space: nowrap; }
