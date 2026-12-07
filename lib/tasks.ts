@@ -42,6 +42,7 @@ const BLOCKED = `EXISTS (SELECT 1 FROM task_blocks b JOIN tasks bt ON bt.id = b.
 // ---- types ----------------------------------------------------------------------------------------------------
 
 export type TaskFilter = {
+  /** One Project's tasks, whatever its status. Without it, only Active and Paused Projects are listed. */
   projectCode?: string
   category?: Category
   /** A user id, 'me' or 'none' (unassigned). */
@@ -233,8 +234,8 @@ async function parentFor(parentId: string, workstreamId: string, viewer: User): 
 
 /**
  * The tasks `viewer` may see that count: top-level tasks, and subtasks with an assignee (each carrying `parent_id`
- * and `parent_title`). Only unarchived Projects and Workstreams. A Member sees every task on their Projects; the
- * screen starts them on `who: 'me'`.
+ * and `parent_title`). Only unarchived Projects and Workstreams, and, unless `projectCode` names one Project, only
+ * Active or Paused Projects. A Member sees every task on their Projects; the screen starts them on `who: 'me'`.
  */
 export async function listTasks(viewer: User, filter: TaskFilter = {}, on = today()): Promise<TaskRow[]> {
   const scope = projectScope(viewer)
@@ -246,7 +247,10 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
   }
   add(filter.archived ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL')
   if (!filter.includeDone || filter.due === 'overdue') add("t.state <> 'done'")
+  // Across Projects only live ones count (Active or Paused), as on the dashboard, the calendar and the Team workload.
+  // One Project's own list shows its tasks whatever its status.
   if (filter.projectCode) add('p.code = ?', filter.projectCode)
+  else add("p.status IN ('active', 'paused')")
   if (filter.category) add('w.category = ?', filter.category)
   if (filter.who === 'me') add('t.assignee_id = ?', viewer.id)
   else if (filter.who === 'none') add('t.assignee_id IS NULL')

@@ -335,6 +335,25 @@ describe('the list and its filters (manager)', () => {
     await tk.archiveTask(w.manager, parent)
     await run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.memberB.id)
   })
+
+  it('across Projects lists only Active and Paused ones; one Project by its code shows its tasks whatever its status', async () => {
+    const before = ids(await tk.listTasks(w.manager, { includeDone: true }, ON))
+    expect(before).toContain(w.B.task)
+    for (const status of ['completed', 'cancelled']) {
+      await run('UPDATE projects SET status = ? WHERE id = ?', status, w.B.id)
+      const across = await tk.listTasks(w.manager, { includeDone: true }, ON)
+      expect(across.some((r) => r.project_code === w.B.code)).toBe(false)
+      expect(ids(await tk.listTasks(w.memberB, { who: 'me', includeDone: true }, ON))).toEqual([])
+      // The same reading as the dashboard and the Team workload.
+      expect((await workload(w.manager, w.memberB.id, ON))[0].open).toBe(0)
+      // Asked for by its code, the Project still shows its tasks, and one task still opens.
+      expect(ids(await tk.listTasks(w.manager, { projectCode: w.B.code, includeDone: true }, ON))).toContain(w.B.task)
+      expect((await tk.taskDetail(w.memberB, w.B.task))?.task.id).toBe(w.B.task)
+    }
+    await run("UPDATE projects SET status = 'paused' WHERE id = ?", w.B.id)
+    expect(ids(await tk.listTasks(w.manager, { includeDone: true }, ON))).toEqual(before)
+    await run("UPDATE projects SET status = 'active' WHERE id = ?", w.B.id)
+  })
 })
 
 describe("a Member's limits", () => {
