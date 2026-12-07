@@ -1,0 +1,15 @@
+/* What the Team screen needs beyond desk.css. Layout and theme variables only: no colour is written here. */
+
+/* Open tasks: the bar and its number, as the mock-up draws them. */
+.load { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 12px; align-items: center; }
+.load > .loadNum { text-align: right; }
+
+/* The table's foot, as the mock-up draws it (tr.x td outweighs desk.css's .tbl td). */
+tr.foot td { padding: 16px 16px 4px 0; border-top: 1px solid var(--line2); border-bottom: 0; }
+tr.foot td:last-child { padding-right: 0; }
+
+/* The row whose open tasks are listed under the table. */
+tr.chosen td { background: var(--well); }
+tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+
+.contact { overflow-wrap: anywhere; }
