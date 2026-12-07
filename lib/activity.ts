@@ -71,7 +71,8 @@ function visible(viewer: User, archivedToo = false): { where: string[]; params: 
   }
   if (viewer.level === 'member') {
     const scope = projectScope(viewer)
-    const where = [`a.kind IN (${MEMBER_KINDS.map(() => '?').join(', ')})`, 'p.id IS NOT NULL']
+    // A Member may not see Enquiries: not even the row that marked one Won on their Project.
+    const where = [`a.kind IN (${MEMBER_KINDS.map(() => '?').join(', ')})`, 'p.id IS NOT NULL', "a.subject_type IS DISTINCT FROM 'enquiry'"]
     if (!archivedToo) where.push('p.archived_at IS NULL')
     where.push(scope.sql)
     return { where, params: [...MEMBER_KINDS, ...scope.params] }

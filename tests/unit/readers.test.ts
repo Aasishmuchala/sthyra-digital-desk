@@ -349,4 +349,21 @@ describe('recentActivity', () => {
     expect(whats(await recentActivity(w.manager, { withoutHousekeeping: true }))).toEqual(whats(await recentActivity(w.manager, {})))
     expect(whats(await recentActivity(w.memberA, { withoutHousekeeping: true }))).toEqual(whats(await recentActivity(w.memberA, {})))
   })
+
+  it('a Member on the Project an Enquiry became is shown no row about that Enquiry; a Manager is', async () => {
+    const { setTemplate } = await import('./helpers/world')
+    const { winEnquiry } = await import('@/lib/enquiries')
+    const { addMember } = await import('@/lib/projects')
+    await setTemplate('campaigns', { category: 'campaigns', defaultKind: 'fixed', stages: [], tasks: [], deliverables: [], milestones: [] })
+    // The rows above hold SD-26-003 and SD-26-004 by hand: the next code is SD-26-005.
+    await run("UPDATE counters SET n = 4 WHERE key = 'project-26'")
+    const won = await winEnquiry(w.manager, w.enquiries.open, { projectName: 'Gardens launch', workstreams: [{ category: 'campaigns' }] }, ON)
+    if (!won.ok) throw new Error(won.error)
+    const projectId = won.data.projectId
+    expect(await addMember(w.manager, projectId, w.memberA.id)).toEqual({ ok: true, data: null })
+    const aboutEnquiry = (rows: { subject_type: string | null }[]) => rows.filter((r) => r.subject_type === 'enquiry')
+    expect(aboutEnquiry(await recentActivity(w.memberA, { projectId }))).toEqual([])
+    expect(aboutEnquiry(await recentActivity(w.memberA, { limit: 200 }))).toEqual([])
+    expect(aboutEnquiry(await recentActivity(w.manager, { projectId })).map((r) => r.what)).toContain('Marked the enquiry Won')
+  })
 })
