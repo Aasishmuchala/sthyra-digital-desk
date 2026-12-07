@@ -15,6 +15,8 @@ type State = 'not_started' | 'in_progress' | 'internal_review' | 'with_client' |
 
 const id = () => randomBytes(9).toString('base64url')
 const SPEC_TODAY = '2026-12-07'
+/** The latest time of day of any of today's rows below (India time). T() refuses a later one, so this stays true. */
+const TODAY_LATEST = '10:05'
 
 function hash(password: string): string {
   const salt = randomBytes(16)
@@ -42,8 +44,25 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   const TODAY = today()
   /** A date of the sample world, moved to the real today. */
   const D = (spec: string) => addDays(TODAY, daysBetween(SPEC_TODAY, spec))
-  /** A time on a sample-world date (India time), as ISO. */
-  const T = (spec: string, hhmm: string) => new Date(`${D(spec)}T${hhmm}:00+05:30`).toISOString()
+  // Today's rows run from midnight to TODAY_LATEST. A desk made earlier in the day than that would show them "later
+  // today": then today's part of the day is squeezed, in the same order, into the time between midnight and a minute
+  // ago (into the two minutes before that when the day is not yet two minutes old). Made later in the day, nothing moves.
+  const NOW = Date.now()
+  const dayStart = new Date(`${TODAY}T00:00:00+05:30`).getTime()
+  const latest = new Date(`${TODAY}T${TODAY_LATEST}:00+05:30`).getTime()
+  const hi = NOW - 60_000
+  const lo = hi - dayStart >= 60_000 ? dayStart : NOW - 120_000
+  const squeeze = latest < hi ? null : (ms: number) => Math.floor(lo + ((ms - dayStart) * (hi - lo)) / (latest - dayStart))
+  /** A moment of the sample world, as ISO: today's are squeezed as above, every other day's is left as it is. */
+  const at = (ms: number) => {
+    if (ms >= dayStart && ms < dayStart + 86_400_000) {
+      if (ms > latest) throw new Error(`A row of today is later than TODAY_LATEST (${TODAY_LATEST}): move TODAY_LATEST.`)
+      if (squeeze) return new Date(squeeze(ms)).toISOString()
+    }
+    return new Date(ms).toISOString()
+  }
+  /** A time on a sample-world date (India time), as ISO; never later than now for a row of today. */
+  const T = (spec: string, hhmm: string) => at(new Date(`${D(spec)}T${hhmm}:00+05:30`).getTime())
 
   // Column names below are fixed in this file; every value goes in as a parameter.
   const put = async (table: string, row: Row): Promise<string> => {
@@ -303,7 +322,9 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
     const did = id()
     DEL[key] = did
     const used = o.used ?? (state === 'approved' || state === 'delivered' ? 1 : 0)
-    const changed = o.changed ? T(o.changed[0], o.changed[1]) : null
+    // The moment of the last change before any squeeze, so each earlier step is a whole day before it.
+    const raw = o.changed ? new Date(`${D(o.changed[0])}T${o.changed[1]}:00+05:30`).getTime() : null
+    const changed = raw === null ? null : at(raw)
     const actor = o.owner ?? MANAGER[w.project]
     await put('deliverables', {
       id: did, workstream_id: w.id, cycle_id: o.cycle ? w.cycle : null, stage_id: w.stage[stage], name, state, state_changed_at: changed,
@@ -327,9 +348,8 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
       if (state === 'delivered') steps.push({ to: 'delivered', round: r })
     }
     for (const [i, s] of steps.entries()) {
-      const at = new Date(new Date(changed as string).getTime() - (steps.length - 1 - i) * 86_400_000).toISOString()
       await put('deliverable_events', {
-        id: id(), deliverable_id: did, at, user_id: P[actor], user_name: actor, from_state: i === 0 ? 'not_started' : steps[i - 1].to,
+        id: id(), deliverable_id: did, at: at((raw as number) - (steps.length - 1 - i) * 86_400_000), user_id: P[actor], user_name: actor, from_state: i === 0 ? 'not_started' : steps[i - 1].to,
         to_state: s.to, round: s.round,
       })
     }

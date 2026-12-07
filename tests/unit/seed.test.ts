@@ -1,13 +1,16 @@
 // lib/seed.ts: the demo desk is the mock-ups' sample world, and the counts on the approved screens come out of the data.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import postgres from 'postgres'
 import { useTempDb } from './helpers/tempdb'
 
 let temp: { dir: string; done: () => Promise<void> }
 let db: typeof import('@/lib/db')
 let TODAY: string
+let SEEDED = 0
 
 const count = async (sql: string, ...params: (string | number)[]): Promise<number> =>
   Number((await db.get<{ n: number }>(`SELECT count(*)::int AS n FROM (${sql}) q`, ...params))?.n)
@@ -17,6 +20,7 @@ beforeAll(async () => {
   process.env.DESK_DEMO = '1' // before the first import: lib/schema.ts reads it when it prepares
   db = await import('@/lib/db')
   TODAY = (await import('@/lib/format')).today()
+  SEEDED = Date.now()
   await db.get('SELECT 1 AS one') // the tables are made and the demo desk is seeded here
 }, 120_000)
 
@@ -161,7 +165,10 @@ describe('the demo desk', () => {
     expect(move?.kind).toBe('stage')
     expect(move).toMatchObject({ detail: 'Website', old_value: 'Wireframes', new_value: 'Design', subject_type: 'workstream' })
     expect(move?.client_id).toBe((await db.get<{ id: string }>("SELECT id FROM clients WHERE name = 'Aranya Living'"))!.id)
-    expect(new Date(move?.at as string).toISOString()).toBe(new Date(`${TODAY}T09:42:00+05:30`).toISOString())
+    // At 9:42 today; a desk seeded before its latest row of today (10:05) has today's rows squeezed before now.
+    const at = new Date(move?.at as string).getTime()
+    if (SEEDED - 60_000 > new Date(`${TODAY}T10:05:00+05:30`).getTime()) expect(at).toBe(new Date(`${TODAY}T09:42:00+05:30`).getTime())
+    else expect(at >= new Date(`${TODAY}T00:00:00+05:30`).getTime() && at < SEEDED).toBe(true)
   })
 
   it('writes 18 activity rows, each on a Client but the one that adds a person', async () => {
@@ -197,4 +204,62 @@ describe('the demo desk', () => {
     }
     expect(await sizes()).toEqual(before)
   })
+})
+
+describe('the demo desk never dates a row later than now', () => {
+  type Row = { key: string; at: string }
+  // Each table's rows by time, each named by what it is (never by id, which is new on every seed).
+  const READS: Record<string, string> = {
+    activity: "SELECT what || ' | ' || coalesce(detail, '') || ' | ' || coalesce(old_value, '') AS key, at FROM activity",
+    deliverable_events: `SELECT d.name || ' | ' || e.to_state || ' | ' || coalesce(e.round::text, '') AS key, e.at
+                           FROM deliverable_events e JOIN deliverables d ON d.id = e.deliverable_id`,
+    task_comments: 'SELECT body AS key, created_at AS at FROM task_comments',
+  }
+
+  /** Seeds a new scratch database (its own data folder) with the clock at `at`; answers each table's rows by time. */
+  async function seedAt(suffix: string, at: string): Promise<Record<string, Row[]>> {
+    const name = `ddesk_useed${suffix}`
+    const root = resolve(__dirname, '..', '..')
+    const reset = spawnSync(process.execPath, [join(root, 'scripts', 'local-pg.mjs'), 'reset', name], { cwd: root, encoding: 'utf8' })
+    if (reset.status !== 0) throw new Error(`Could not empty ${name}: ${reset.stderr || reset.stdout}`)
+    const sql = postgres((process.env.DATABASE_URL as string).replace(/\/[^/]+$/, `/${name}`), { max: 1, onnotice: () => {} })
+    const dir = mkdtempSync(join(tmpdir(), 'ddesk-seed-'))
+    const keep = process.env.DESK_DATA_DIR
+    process.env.DESK_DATA_DIR = dir
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(at))
+    try {
+      await (await import('@/lib/schema')).prepare(sql)
+    } finally {
+      vi.useRealTimers()
+      process.env.DESK_DATA_DIR = keep
+      rmSync(dir, { recursive: true, force: true })
+    }
+    try {
+      const out: Record<string, Row[]> = {}
+      for (const [table, read] of Object.entries(READS)) out[table] = await sql.unsafe<Row[]>(`SELECT key, at FROM (${read}) q ORDER BY at, key`)
+      return out
+    } finally {
+      await sql.end()
+    }
+  }
+
+  it('seeded at 4:00 am India time: no activity, Deliverable history or comment is after now, in the order of a noon seed', async () => {
+    const EARLY = '2026-12-08T04:00:00+05:30'
+    const early = await seedAt('early', EARLY)
+    const noon = await seedAt('noon', '2026-12-08T12:00:00+05:30')
+    const now = new Date(EARLY).toISOString()
+    for (const [table, rows] of Object.entries(early)) {
+      expect(rows.length, table).toBeGreaterThan(0)
+      expect(rows.filter((r) => r.at >= now), `${table} rows at or after now`).toEqual([])
+      expect(rows.map((r) => r.key), `${table} in the order of a noon seed`).toEqual(noon[table].map((r) => r.key))
+    }
+    // Today's rows keep today's date when the hour allows.
+    const stage = early.activity.find((r) => r.key.startsWith('Moved the Stage'))
+    expect(stage?.at.slice(0, 10)).toBe('2026-12-07') // 00:00 India time on 8 December is 18:30 UTC on the 7th
+    expect(stage!.at > new Date('2026-12-08T00:00:00+05:30').toISOString()).toBe(true)
+    // Seeded later in the day than its latest row, the desk is exactly as before.
+    expect(noon.activity.find((r) => r.key.startsWith('Moved the Stage'))?.at).toBe(new Date('2026-12-08T09:42:00+05:30').toISOString())
+    expect(noon.task_comments.at(-1)?.at).toBe(new Date('2026-12-08T09:05:00+05:30').toISOString())
+  }, 120_000)
 })
