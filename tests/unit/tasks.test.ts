@@ -679,10 +679,12 @@ describe('wrong-shaped arguments', () => {
     }
   })
 
-  it('a NUL character in a text is taken out before it reaches the database', async () => {
+  it('a NUL character in a text becomes U+FFFD before it reaches the database, and an id with one names no task', async () => {
     const said = await tk.addComment(w.memberA, w.A.task, 'x\u0000y')
     if (!said.ok) throw new Error(said.error)
-    expect(await get('SELECT body FROM task_comments WHERE id = ?', said.data.id)).toEqual({ body: 'xy' })
+    expect(await get('SELECT body FROM task_comments WHERE id = ?', said.data.id)).toEqual({ body: 'x\uFFFDy' })
     expect(await tk.archiveTask(w.manager, '\u0000')).toEqual(MISSING)
+    expect(await tk.archiveTask(w.manager, `${w.A.task}\u0000`)).toEqual(MISSING)
+    expect((await taskRow(w.A.task))!.archived_at).toBeNull()
   })
 })

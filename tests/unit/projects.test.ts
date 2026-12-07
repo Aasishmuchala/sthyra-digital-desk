@@ -206,6 +206,20 @@ describe('operations', () => {
     expect(await on()).toBe(0)
   })
 
+  it('an id with a NUL character in it names nobody: the owner is not taken off by one', async () => {
+    // Postgres cannot hold a NUL. Were it simply taken out on the way to the database, the id below would not equal
+    // the owner's when the operation compares them, and would then match the owner's row.
+    const on = async () => (await all('SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.memberB.id)).length
+    expect(await projects.updateProject(w.manager, w.A.id, { owner_id: w.memberB.id })).toEqual({ ok: true, data: null })
+    expect(await on()).toBe(1)
+    expect(await projects.removeMember(w.manager, w.A.id, `${w.memberB.id}\u0000`)).toEqual({ ok: false, error: 'That was not found.' })
+    expect(await projects.removeMember(w.manager, w.A.id, `\u0000${w.memberB.id}`)).toEqual({ ok: false, error: 'That was not found.' })
+    expect(await on()).toBe(1)
+    expect(await projects.updateProject(w.manager, w.A.id, { owner_id: w.manager.id })).toEqual({ ok: true, data: null })
+    expect(await projects.removeMember(w.manager, w.A.id, w.memberB.id)).toEqual({ ok: true, data: null })
+    expect(await on()).toBe(0)
+  })
+
   it('Contacts: only the Client’s own, replaced as a set', async () => {
     const other = await put('clients', { id: newId(), name: 'Other Co', created_at: '2026-11-02T04:30:00.000Z' })
     const stranger = await put('contacts', { id: newId(), client_id: other, name: 'Stranger', created_at: '2026-11-02T04:30:00.000Z' })

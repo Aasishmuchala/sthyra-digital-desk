@@ -48,9 +48,11 @@ describe('a database that does not answer', () => {
 })
 
 describe('a NUL character in a text parameter', () => {
-  it('is taken out before the text is sent, inside a transaction too', async () => {
-    expect(await db.get('SELECT ?::text AS v', 'a\u0000b')).toEqual({ v: 'ab' })
-    expect(await db.tx(() => db.get('SELECT ?::text AS v', 'a\u0000b'))).toEqual({ v: 'ab' })
+  it('becomes U+FFFD before the text is sent, inside a transaction too; it is never just taken out', async () => {
+    expect(await db.get('SELECT ?::text AS v', 'a\u0000b')).toEqual({ v: 'a\uFFFDb' })
+    expect(await db.tx(() => db.get('SELECT ?::text AS v', 'a\u0000b'))).toEqual({ v: 'a\uFFFDb' })
+    // So a text with a NUL in it never equals the text without it.
+    expect(await db.get("SELECT (?::text = 'ab') AS same", 'ab\u0000')).toEqual({ same: false })
   })
 })
 
