@@ -123,6 +123,7 @@ describe('projectPage on the demo desk', () => {
     expect(await archiveWorkstream(ishaan, website!.id)).toMatchObject({ ok: true })
     const after = await projects.projectPage(ishaan, 'SD-26-011')
     expect(after?.archived_categories).toEqual(['website'])
+    expect(after?.archived_workstreams).toEqual([{ id: website!.id, category: 'website' }])
     expect(after?.workstreams).toHaveLength(3)
 
     const first = page?.contacts[0]

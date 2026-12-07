@@ -78,6 +78,8 @@ export type ProjectPage = {
   workstreams: ProjectPageWorkstream[]
   /** The Categories of this Project's archived Workstreams: `addWorkstream` refuses them. */
   archived_categories: Category[]
+  /** The archived Workstreams themselves, in Category order, so a screen can offer to restore one. */
+  archived_workstreams: { id: string; category: Category }[]
 }
 
 type WsRow = {
@@ -276,8 +278,9 @@ export async function projectPage(viewer: User, code: string, on = today()): Pro
     progress: workstreamProgress(w2(i.w), i.stages),
     delayed: workstreamDelayed(i.w, i.milestones, on),
   }))
-  const archived = await all<{ category: Category }>(
-    `SELECT DISTINCT category FROM workstreams WHERE project_id = ? AND archived_at IS NOT NULL ORDER BY category`,
+  // A Project has one Workstream of a Category at most, archived or not, so each Category comes once.
+  const archived = await all<{ id: string; category: Category }>(
+    `SELECT id, category FROM workstreams WHERE project_id = ? AND archived_at IS NOT NULL ORDER BY category, id`,
     project.id,
   )
   return {
@@ -287,7 +290,8 @@ export async function projectPage(viewer: User, code: string, on = today()): Pro
     members,
     contacts,
     workstreams,
-    archived_categories: archived.map((a) => a.category),
+    archived_categories: [...new Set(archived.map((a) => a.category))],
+    archived_workstreams: archived,
   }
 }
 
