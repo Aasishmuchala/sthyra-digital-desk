@@ -678,4 +678,11 @@ describe('wrong-shaped arguments', () => {
       for (const bad of shapes) expect(await call(bad as string), `${name}(${JSON.stringify(bad)?.slice(0, 12)})`).toEqual({ ok: false, error: 'That was not found.' })
     }
   })
+
+  it('a NUL character in a text is taken out before it reaches the database', async () => {
+    const said = await tk.addComment(w.memberA, w.A.task, 'x\u0000y')
+    if (!said.ok) throw new Error(said.error)
+    expect(await get('SELECT body FROM task_comments WHERE id = ?', said.data.id)).toEqual({ body: 'xy' })
+    expect(await tk.archiveTask(w.manager, '\u0000')).toEqual(MISSING)
+  })
 })

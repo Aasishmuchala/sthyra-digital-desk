@@ -151,7 +151,9 @@ function keepAwakeUntilIdle(): void {
 /** A plain read can be asked again safely; anything that writes or locks cannot. */
 const isRead = (sql: string) => /^\s*select\b/i.test(sql) && !/\b(pg_advisory|nextval|for\s+update|into)\b/i.test(sql)
 
-async function query(sql: string, params: Param[]): Promise<postgres.RowList<postgres.Row[]>> {
+async function query(sql: string, given: Param[]): Promise<postgres.RowList<postgres.Row[]>> {
+  // Postgres refuses a NUL character in text: it is taken out of every text parameter before it is sent.
+  const params = given.map((p) => (typeof p === 'string' && p.includes('\u0000') ? p.replaceAll('\u0000', '') : p))
   const t = inTx.getStore()
   if (t) return t.unsafe(toPg(sql), params as never[])
   await ready()

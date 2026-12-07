@@ -47,6 +47,13 @@ describe('a database that does not answer', () => {
   })
 })
 
+describe('a NUL character in a text parameter', () => {
+  it('is taken out before the text is sent, inside a transaction too', async () => {
+    expect(await db.get('SELECT ?::text AS v', 'a\u0000b')).toEqual({ v: 'ab' })
+    expect(await db.tx(() => db.get('SELECT ?::text AS v', 'a\u0000b'))).toEqual({ v: 'ab' })
+  })
+})
+
 describe('the settings that keep the desk working on Supabase', () => {
   it('one query per connection at a time, and no statements prepared ahead', () => {
     for (const [local, hosted] of [[true, false], [false, false], [false, true]] as const) {
