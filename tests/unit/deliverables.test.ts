@@ -183,6 +183,23 @@ describe('as Member', () => {
     expect(await dl.archiveDeliverable(w.memberA, mine)).toEqual(DENIED)
   })
 
+  it('may not move it at all: "You cannot do that." comes before every other answer', async () => {
+    const other = await fresh('A')
+    await setRaw(other, 'in_progress')
+    expect(await dl.setDeliverableState(w.memberA, other, 'in_progress')).toEqual(DENIED)
+    expect(await dl.setDeliverableState(w.memberA, other, 'finished' as DeliverableState)).toEqual(DENIED)
+    expect(await dl.setDeliverableState(w.memberA, other, 'changes_requested')).toEqual(DENIED)
+    // A Member who works on it, and a Manager, get the operation's own answers.
+    const mine = await fresh('A', { ownerId: w.memberA.id })
+    await setRaw(mine, 'in_progress')
+    for (const who of [w.memberA, w.manager]) {
+      expect(await dl.setDeliverableState(who, mine, 'in_progress')).toEqual({ ok: true, data: { outOfScope: false } })
+      expect(await dl.setDeliverableState(who, mine, 'finished' as DeliverableState)).toEqual({ ok: false, error: 'Choose a state from the list.' })
+      expect(await dl.setDeliverableState(who, mine, 'changes_requested')).toEqual(NOT_CLIENT)
+    }
+    expect((await row(other))!.state).toBe('in_progress')
+  })
+
   it('moves one through a task they hold, but not from With client', async () => {
     const other = await fresh('A')
     await put('tasks', { id: newId(), project_id: w.A.id, workstream_id: w.A.workstream, deliverable_id: other, title: 'Cut the film', assignee_id: w.memberA.id, created_by: w.manager.id, created_at: '2026-11-02T04:30:00.000Z' })

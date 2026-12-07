@@ -473,6 +473,17 @@ describe("a Member's limits", () => {
     mine = w.A.task
   })
 
+  it('a task for someone else under a subtask: "You cannot do that." before the parent’s own sentences', async () => {
+    const sub = await make({ title: 'A subtask to nest under', parentId: managers })
+    expect(await tk.createTask(w.memberA, { workstreamId: w.A.workstream, title: 'For Meera', parentId: sub, assigneeId: w.manager.id })).toEqual(DENIED)
+    expect(await tk.createTask(w.memberA, { workstreamId: w.A.workstream, title: 'Not there', parentId: 'nope', assigneeId: w.manager.id })).toEqual(MISSING)
+    // Allowed to make it, the parent's own sentence is the answer.
+    expect(await tk.createTask(w.memberA, { workstreamId: w.A.workstream, title: 'Mine, too deep', parentId: sub, assigneeId: w.memberA.id })).toEqual({
+      ok: false,
+      error: 'A subtask cannot have subtasks.',
+    })
+  })
+
   it('reads: never a row of Project B, under any filter, through any field', async () => {
     const filters: Parameters<typeof tk.listTasks>[1][] = [
       {}, { includeDone: true }, { archived: true }, { projectCode: w.B.code }, { category: 'website' }, { who: w.memberB.id },

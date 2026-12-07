@@ -238,9 +238,14 @@ const inWorkstream = async (table: 'workstream_stages' | 'deliverables' | 'cycle
 async function parentFor(parentId: string, workstreamId: string, viewer: User): Promise<Result<Task>> {
   const hit = await taskFor(parentId, viewer)
   if (!hit || hit.row.archived_at) return fail(NOT_FOUND)
-  if (hit.row.workstream_id !== workstreamId) return fail('A subtask must be on the same workstream as its task.')
-  if (hit.row.parent_id) return fail(NO_NESTING)
-  return ok(hit.row)
+  return parentFits(hit.row, workstreamId)
+}
+
+/** The parent's own sentences, once it has been found: on the same Workstream, and top-level. */
+function parentFits(parent: Task, workstreamId: string): Result<Task> {
+  if (parent.workstream_id !== workstreamId) return fail('A subtask must be on the same workstream as its task.')
+  if (parent.parent_id) return fail(NO_NESTING)
+  return ok(parent)
 }
 
 // ---- reads ----------------------------------------------------------------------------------------------------
@@ -473,11 +478,12 @@ export async function createTask(actor: User, input: CreateTaskInput, on = today
   const ws = await workstreamFor(String(input?.workstreamId ?? ''), actor)
   if (!ws || ws.row.archived_at) return fail(NOT_FOUND)
   const project = ws.project
+  // The parent is found first (missing, hidden or archived: not found), then permission, then the parent's own sentences.
   let parent: Task | null = null
   if (input.parentId) {
-    const p = await parentFor(input.parentId, ws.row.id, actor)
-    if (!p.ok) return p
-    parent = p.data
+    const hit = await taskFor(input.parentId, actor)
+    if (!hit || hit.row.archived_at) return fail(NOT_FOUND)
+    parent = hit.row
   }
   const assigneeId = input.assigneeId || null
   const self = assigneeId === actor.id || (!!parent && parent.assignee_id === actor.id)
@@ -485,6 +491,10 @@ export async function createTask(actor: User, input: CreateTaskInput, on = today
   if (!can(actor, 'task.create', { onProject, self })) return fail(NOT_ALLOWED)
   // Giving a task to someone else is assigning it.
   if (assigneeId && assigneeId !== actor.id && !can(actor, 'task.assign')) return fail(NOT_ALLOWED)
+  if (parent) {
+    const fits = parentFits(parent, ws.row.id)
+    if (!fits.ok) return fits
+  }
 
   const parsed = CreateInput.safeParse(input)
   if (!parsed.success) return fail(fieldError(parsed.error))

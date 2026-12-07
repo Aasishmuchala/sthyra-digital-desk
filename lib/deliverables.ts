@@ -320,11 +320,13 @@ export async function setDeliverableState(
   const found = await deliverableFor(id, actor)
   if (!found) return fail(NOT_FOUND)
   const d = found.row
+  // Someone who may move it nowhere from here is told so before any other answer.
+  const may = allowedStates(actor, d.state, await worksOnDeliverable(actor.id, id))
+  if (may.length === 0) return fail(NOT_ALLOWED)
   if (!DELIVERABLE_STATES.includes(to)) return fail('Choose a state from the list.')
   if (to === d.state) return ok({ outOfScope: d.rounds_used > d.rounds_agreed })
   if (to === 'changes_requested' && d.state !== 'with_client') return fail(ONLY_FROM_CLIENT)
-  const worksOn = await worksOnDeliverable(actor.id, id)
-  if (!allowedStates(actor, d.state, worksOn).includes(to)) return fail(NOT_ALLOWED)
+  if (!may.includes(to)) return fail(NOT_ALLOWED)
   const text = typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null
 
   const moved = await tx(async (): Promise<Result<{ outOfScope: boolean }>> => {
