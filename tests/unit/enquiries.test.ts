@@ -85,6 +85,9 @@ describe('createEnquiry and updateEnquiry', () => {
       contactId: w.contacts[1], ownerId: w.manager.id, receivedOn: '2026-12-01',
     })
     if (!made.ok) throw new Error(made.error)
+    expect(await get("SELECT client_id, subject_type, kind, detail FROM activity WHERE what = 'Added an enquiry' AND subject_id = ?", made.data.id)).toEqual({
+      client_id: w.client, subject_type: 'enquiry', kind: 'other', detail: 'Retainer talks',
+    })
     const d = await en.enquiryDetail(w.manager, made.data.id)
     expect(d).toMatchObject({ stage: 'new', received_on: '2026-12-01', contact_name: 'Rahul Iyer' })
     expect(d!.categories).toEqual(['website', 'social_media'])

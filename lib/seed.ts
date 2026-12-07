@@ -158,6 +158,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   // ---------------------------------------------------------------- Projects
   const PR: Record<string, string> = {}
   const MANAGER: Record<string, string> = {}
+  const CLIENT_OF: Record<string, string> = {}
   const project = async (code: string, o: {
     name: string; client: string; status: string; manager: string; value: number; monthly?: boolean; start: string; cats: string[];
     changed?: string; note?: string; enquiry?: string; members: string[]
@@ -165,6 +166,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
     const pid = id()
     PR[code] = pid
     MANAGER[code] = o.manager
+    CLIENT_OF[code] = C[o.client]
     let eid = o.enquiry ? E[o.enquiry] : ''
     if (!eid) {
       // The Won Enquiry behind the Project: same title, decided on the start date.
@@ -470,23 +472,45 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   for (const [i, [who, wkey, title, due]] of more.entries()) await task(`more${i}`, { ws: wkey, title, who, due, repeats: !!W[wkey].cycle })
 
   // ---------------------------------------------------------------- Activity (the Dashboard's "Recent activity")
-  const act = (who: string, when: [string, string], what: string, kind: string, o: { project?: string; type?: string; subject?: string; from?: string; to?: string } = {}) =>
+  // Each row is worded as the operation that makes it words its own (lib/workstreams.ts, lib/deliverables.ts,
+  // lib/enquiries.ts, lib/people.ts, lib/projects.ts): a short `what`, a name or note in `detail`, the change in
+  // old_value and new_value. A row on a Project carries the Project's Client; a row on an Enquiry the Enquiry's Client.
+  const act = (who: string, when: [string, string], what: string, kind: string, o: {
+    project?: string; client?: string; type?: string; subject?: string; from?: string; to?: string; detail?: string
+  } = {}) =>
     put('activity', {
-      id: id(), at: T(when[0], when[1]), user_id: P[who], user_name: who, level: LEVEL[who], what, project_id: o.project ? PR[o.project] : null,
-      kind, subject_type: o.type ?? null, subject_id: o.subject ?? null, old_value: o.from ?? null, new_value: o.to ?? null,
+      id: id(), at: T(when[0], when[1]), user_id: P[who], user_name: who, level: LEVEL[who], what, detail: o.detail ?? null,
+      project_id: o.project ? PR[o.project] : null, kind, subject_type: o.type ?? null, subject_id: o.subject ?? null,
+      old_value: o.from ?? null, new_value: o.to ?? null,
+      client_id: o.project ? CLIENT_OF[o.project] : o.client ? C[o.client] : null,
     })
-  await act('Meera Pillai', ['2026-12-07', '09:42'], 'Moved the Website Workstream from Wireframes to Design', 'stage', { project: 'SD-26-011', type: 'workstream', subject: W['011w'].id, from: 'Wireframes', to: 'Design' })
-  await act('Rohan Das', ['2026-12-07', '10:05'], 'Sent Packaging concepts to the client', 'deliverable_state', { project: 'SD-26-014', type: 'deliverable', subject: DEL['14-pack'], from: 'In progress', to: 'With client' })
-  await act('Tara Menon', ['2026-12-06', '12:00'], 'Sent Static posts, set 1 to the client', 'deliverable_state', { project: 'SD-26-012', type: 'deliverable', subject: DEL['12-static1'], from: 'Internal review', to: 'With client' })
-  await act('Ishaan Rao', ['2026-12-05', '10:00'], 'Added the Enquiry New website and identity', 'other', { type: 'enquiry', subject: E.halcyon })
-  await act('Ishaan Rao', ['2026-12-05', '11:00'], 'Invited Aditi Bose', 'other')
-  await act('Rohan Das', ['2026-12-05', '12:00'], 'Sent Campaign key visual to the client', 'deliverable_state', { project: 'SD-26-015', type: 'deliverable', subject: DEL['15-visual'], from: 'Internal review', to: 'With client' })
-  await act('Ananya Iyer', ['2026-12-04', '14:00'], 'Sent Logo options to the client', 'deliverable_state', { project: 'SD-26-011', type: 'deliverable', subject: DEL['11-logo'], from: 'Internal review', to: 'With client' })
-  await act('Meera Pillai', ['2026-12-04', '16:30'], 'Approved the Brand strategy deck', 'deliverable_state', { project: 'SD-26-011', type: 'deliverable', subject: DEL['11-deck'], from: 'With client', to: 'Approved' })
-  await act('Meera Pillai', ['2026-12-03', '11:00'], 'Moved the Enquiry Lead generation ads to Proposal sent', 'stage', { type: 'enquiry', subject: E.saffron, from: 'Discovery', to: 'Proposal sent' })
-  await act('Meera Pillai', ['2026-12-02', '11:00'], 'Blocked the Campaigns Workstream: waiting for product photographs from the client', 'status', { project: 'SD-26-015', type: 'workstream', subject: W['015c'].id })
-  await act('Dev Malhotra', ['2026-12-02', '17:00'], 'Delivered the November performance report', 'deliverable_state', { project: 'SD-26-012', type: 'deliverable', subject: DEL['12-nov'], from: 'Approved', to: 'Delivered' })
-  await act('Kabir Sethi', ['2026-12-01', '11:00'], 'Moved the Enquiry Monthly social media to Proposal sent', 'stage', { type: 'enquiry', subject: E.loom, from: 'Discovery', to: 'Proposal sent' })
+  const moved = (who: string, when: [string, string], code: string, del: string, name: string, from: string, to: string) =>
+    act(who, when, 'Moved a deliverable', 'deliverable_state', { project: code, type: 'deliverable', subject: DEL[del], from, to, detail: name })
+  const enquiryMoved = (who: string, when: [string, string], key: string, client: string, title: string, from: string, to: string) =>
+    act(who, when, 'Moved the enquiry', 'stage', { client, type: 'enquiry', subject: E[key], from, to, detail: title })
+  const status = async (who: string, when: [string, string], code: string, from: string, to: string) => {
+    const [row] = await sql.unsafe<{ status_note: string | null }[]>('SELECT status_note FROM projects WHERE id = $1', [PR[code]])
+    await act(who, when, 'Changed the Project status', 'status', { project: code, type: 'project', subject: PR[code], from, to, detail: row.status_note ?? undefined })
+  }
+  await act('Meera Pillai', ['2026-12-07', '09:42'], 'Moved the Stage', 'stage', { project: 'SD-26-011', type: 'workstream', subject: W['011w'].id, from: 'Wireframes', to: 'Design', detail: 'Website' })
+  await moved('Rohan Das', ['2026-12-07', '10:05'], 'SD-26-014', '14-pack', 'Packaging concepts', 'Internal review', 'With client')
+  await moved('Tara Menon', ['2026-12-06', '12:00'], 'SD-26-012', '12-static1', 'Static posts, set 1', 'Internal review', 'With client')
+  await act('Ishaan Rao', ['2026-12-05', '10:00'], 'Added an enquiry', 'other', { client: 'Halcyon Hotels', type: 'enquiry', subject: E.halcyon, detail: 'New website and identity' })
+  await act('Ishaan Rao', ['2026-12-05', '11:00'], 'Added a person', 'other', { detail: 'Aditi Bose (aditi@sthyradigital.example), Member' })
+  await moved('Rohan Das', ['2026-12-05', '12:00'], 'SD-26-015', '15-visual', 'Campaign key visual', 'Internal review', 'With client')
+  await moved('Ananya Iyer', ['2026-12-04', '14:00'], 'SD-26-011', '11-logo', 'Logo options', 'Internal review', 'With client')
+  await moved('Meera Pillai', ['2026-12-04', '16:30'], 'SD-26-011', '11-deck', 'Brand strategy deck', 'With client', 'Approved')
+  await enquiryMoved('Meera Pillai', ['2026-12-04', '12:30'], 'banyan', 'Banyan Schools', 'Positioning and website', 'New', 'Discovery')
+  await enquiryMoved('Meera Pillai', ['2026-12-03', '11:00'], 'saffron', 'Saffron Finance', 'Lead generation ads', 'Discovery', 'Proposal sent')
+  await act('Meera Pillai', ['2026-12-02', '11:00'], 'Blocked the workstream', 'status', { project: 'SD-26-015', type: 'workstream', subject: W['015c'].id, from: 'clear', to: 'blocked', detail: 'Waiting for product photographs from the client' })
+  await moved('Dev Malhotra', ['2026-12-02', '17:00'], 'SD-26-012', '12-nov', 'November performance report', 'Approved', 'Delivered')
+  await enquiryMoved('Kabir Sethi', ['2026-12-01', '11:00'], 'loom', 'Loom & Leaf', 'Monthly social media', 'Discovery', 'Proposal sent')
+  // Home page design went back to the client for round 2: its history has it come from Changes requested.
+  await moved('Meera Pillai', ['2026-12-01', '12:00'], 'SD-26-009', '09-home', 'Home page design', 'Changes requested', 'With client')
+  await status('Kabir Sethi', ['2026-11-12', '11:00'], 'SD-26-010', 'Active', 'Paused')
+  await status('Kabir Sethi', ['2026-11-03', '12:00'], 'SD-26-008', 'Active', 'Cancelled')
+  await act('Kabir Sethi', ['2026-10-30', '11:00'], 'Marked the enquiry Won', 'stage', { project: 'SD-26-013', client: 'Indus Freight', type: 'enquiry', subject: E.indus, from: 'Proposal sent', to: 'Won', detail: 'SD-26-013 Indus investor site' })
+  await status('Meera Pillai', ['2026-10-16', '16:00'], 'SD-26-006', 'Active', 'Completed')
 
   // ---------------------------------------------------------------- sign-in details for the demo desk
   try {

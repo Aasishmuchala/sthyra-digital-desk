@@ -211,7 +211,7 @@ export async function createEnquiry(actor: User, input: CreateEnquiryInput): Pro
       const set = await setExpectedValue(actor, id, v.expectedValue ?? null, v.expectedMonthly)
       if (!set.ok) throw new Refused(set.error)
     }
-    await audit(actor, 'Added an enquiry', v.title)
+    await record(actor, { kind: 'other', what: 'Added an enquiry', detail: v.title, subject: { type: 'enquiry', id }, clientId: v.clientId })
     return { ok: true as const, data: { id } }
   }).catch(thrownAsFailure)
 }

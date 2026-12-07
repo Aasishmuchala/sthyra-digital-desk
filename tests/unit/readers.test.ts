@@ -291,4 +291,20 @@ describe('recentActivity', () => {
     expect((await recentActivity(w.admin, { projectId: w.A.id })).every((r) => r.project_id === w.A.id)).toBe(true)
     expect((await dashboardFor(w.admin, ON)).activity.length).toBeLessThanOrEqual(12)
   })
+
+  // Last in the file: these write rows through the operations themselves.
+  it('a row names its subject: the Deliverable beside a note, the Workstream by its Category', async () => {
+    const { setDeliverableState } = await import('@/lib/deliverables')
+    const { blockWorkstream } = await import('@/lib/workstreams')
+    expect((await setDeliverableState(w.manager, w.A.deliverable, 'in_progress', 'Started on the options', ON)).ok).toBe(true)
+    expect((await blockWorkstream(w.manager, w.A.workstream, 'Waiting for the photographs')).ok).toBe(true)
+    const rows = await recentActivity(w.admin, { projectId: w.A.id })
+    expect(rows.find((r) => r.what === 'Moved a deliverable')).toMatchObject({
+      subject_type: 'deliverable', subject_name: 'Kaveri Heights identity: first options', detail: 'Started on the options',
+    })
+    expect(rows.find((r) => r.what === 'Blocked the workstream')).toMatchObject({
+      subject_type: 'workstream', subject_name: 'Branding', detail: 'Waiting for the photographs',
+    })
+    expect(rows.find((r) => r.what === 'Row stageA')?.subject_name).toBeNull()
+  })
 })

@@ -3,7 +3,7 @@
 //   const rows = await recentActivity(viewer, { projectId, kind: 'stage', limit: 12 })
 import { all } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
-import { AUDIT_KINDS, type AuditKind } from '@/lib/domain'
+import { AUDIT_KINDS, CATEGORIES_LABEL, type AuditKind, type Category } from '@/lib/domain'
 import type { User } from '@/lib/types'
 
 export type ActivityRow = {
@@ -21,6 +21,9 @@ export type ActivityRow = {
   client_name: string | null
   subject_type: string | null
   subject_id: string | null
+  /** What the row is about, while it exists: a Deliverable's or Milestone's name, a task's or Enquiry's title, a
+   * Workstream's Category; null for any other subject. */
+  subject_name: string | null
   old_value: string | null
   new_value: string | null
 }
@@ -32,8 +35,21 @@ const MEMBER_KINDS: readonly AuditKind[] = ['stage', 'status', 'deliverable_stat
 
 const COLUMNS = `a.id, a.at, a.user_name, a.what, a.detail, a.kind, a.project_id, p.code AS project_code, p.name AS project_name,
             COALESCE(p.client_id, a.client_id) AS client_id, c.name AS client_name,
-            a.subject_type, a.subject_id, a.old_value, a.new_value`
-const FROM = 'activity a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN clients c ON c.id = COALESCE(p.client_id, a.client_id)'
+            a.subject_type, a.subject_id, COALESCE(sd.name, sm.name, st.title, se.title) AS subject_name, sw.category AS subject_category,
+            a.old_value, a.new_value`
+const FROM = `activity a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN clients c ON c.id = COALESCE(p.client_id, a.client_id)
+       LEFT JOIN deliverables sd ON a.subject_type = 'deliverable' AND sd.id = a.subject_id
+       LEFT JOIN milestones sm ON a.subject_type = 'milestone' AND sm.id = a.subject_id
+       LEFT JOIN tasks st ON a.subject_type = 'task' AND st.id = a.subject_id
+       LEFT JOIN enquiries se ON a.subject_type = 'enquiry' AND se.id = a.subject_id
+       LEFT JOIN workstreams sw ON a.subject_type = 'workstream' AND sw.id = a.subject_id`
+
+type Selected = ActivityRow & { subject_category: Category | null }
+
+/** A Workstream is named by its Category label. */
+function named({ subject_category, ...row }: Selected): ActivityRow {
+  return subject_category ? { ...row, subject_name: CATEGORIES_LABEL[subject_category] ?? null } : row
+}
 
 /** The rows `viewer` may see as SQL conditions; null when they may see none. */
 function visible(viewer: User): { where: string[]; params: (string | number)[] } | null {
@@ -71,7 +87,7 @@ export async function recentActivity(viewer: User, filter: ActivityFilter = {}):
     where.push('a.kind = ?')
     params.push(filter.kind)
   }
-  return all<ActivityRow>(
+  const rows = await all<Selected>(
     `SELECT ${COLUMNS}
        FROM ${FROM}
       WHERE ${where.join(' AND ')}
@@ -79,6 +95,7 @@ export async function recentActivity(viewer: User, filter: ActivityFilter = {}):
       LIMIT ${limit}`,
     ...params,
   )
+  return rows.map(named)
 }
 
 /** The newest change for each Client asked about, by the same rule as `recentActivity`, in one query. Empty without `client.view`. */
@@ -86,7 +103,7 @@ export async function lastChangeByClient(viewer: User, clientIds: string[]): Pro
   const out = new Map<string, ActivityRow>()
   const seen = visible(viewer)
   if (!seen || !can(viewer, 'client.view') || clientIds.length === 0) return out
-  const rows = await all<ActivityRow & { asked: string }>(
+  const rows = await all<Selected & { asked: string }>(
     `SELECT DISTINCT ON (k.cid) k.cid AS asked, ${COLUMNS}
        FROM ${FROM}
        JOIN unnest(string_to_array(?, ',')) AS k(cid) ON (p.client_id = k.cid OR a.client_id = k.cid)
@@ -95,6 +112,6 @@ export async function lastChangeByClient(viewer: User, clientIds: string[]): Pro
     clientIds.join(','),
     ...seen.params,
   )
-  for (const { asked, ...row } of rows) out.set(asked, row)
+  for (const { asked, ...row } of rows) out.set(asked, named(row))
   return out
 }

@@ -32,10 +32,10 @@ test('the activity page lists added people, sign-ins, and one project\'s or one 
   await admin.getByLabel('Project', { exact: true }).selectOption({ label: 'SD-26-011 · Brand and launch' })
   await admin.getByRole('button', { name: 'Show', exact: true }).click()
   await admin.waitForURL(/project=/)
-  const move = lines.filter({ hasText: 'Moved the Website Workstream from Wireframes to Design' })
+  const move = lines.filter({ hasText: 'Moved the Stage' }).filter({ hasText: 'Wireframes → Design' })
   await expect(move).toContainText('Meera Pillai')
-  await expect(move).toContainText('Wireframes → Design')
-  await expect(lines.filter({ hasText: 'Approved the Brand strategy deck' })).toBeVisible()
+  await expect(move).toContainText('Website')
+  await expect(lines.filter({ hasText: 'Moved a deliverable' }).filter({ hasText: 'Brand strategy deck' })).toContainText('With client → Approved')
   for (const t of await lines.locator('td:nth-child(4)').allInnerTexts()) expect(t).toContain('SD-26-011')
 
   // One person's record: Meera's sign-ins (01-access signed her in).

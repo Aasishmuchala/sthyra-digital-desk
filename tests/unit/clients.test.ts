@@ -88,6 +88,10 @@ describe('Clients', () => {
     const made = await createClient(w.manager, { name: '  Lotus Foods ', city: 'Pune', ownerId: w.admin.id })
     expect(made.ok).toBe(true)
     if (made.ok) id = made.data.id
+    const { all } = await import('@/lib/db')
+    expect(await all("SELECT client_id, subject_type, subject_id, kind, detail FROM activity WHERE what = 'Added a client'")).toEqual([
+      { client_id: id, subject_type: 'client', subject_id: id, kind: 'other', detail: 'Lotus Foods' },
+    ])
     const dup = { ok: false, error: 'A client with that name already exists.' }
     expect(await createClient(w.admin, { name: 'LOTUS foods' })).toEqual(dup)
     expect(await createClient(w.admin, { name: '' })).toMatchObject({ ok: false })

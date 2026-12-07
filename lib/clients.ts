@@ -313,7 +313,7 @@ export async function createClient(actor: User, input: CreateClientInput): Promi
       id, v.name, v.legalName ?? null, v.website ?? null, v.industry ?? null, v.city ?? null, v.billingAddress ?? null,
       v.gstin ?? null, v.howFound ?? null, v.about ?? null, ownerId, actor.id, now(),
     )
-    await audit(actor, 'Added a client', v.name)
+    await record(actor, { kind: 'other', what: 'Added a client', detail: v.name, subject: { type: 'client', id }, clientId: id })
     return { ok: true as const, data: { id } }
   })
 }

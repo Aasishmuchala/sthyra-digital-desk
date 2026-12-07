@@ -112,20 +112,30 @@ describe('activity and search on the demo desk', () => {
     }
   })
 
-  // The seeded activity rows name a Project or nothing, never a Client of their own, and none sits on Northlight's or
-  // Halcyon's Projects (Halcyon is an open Enquiry): so those two have no entry. Aranya Living and Tessera Tiles do.
-  it('lastChangeByClient is the first row of recentActivity for that Client', async () => {
-    const ids = [await clientId('Aranya Living'), await clientId('Tessera Tiles')]
+  // Every one of the thirteen Clients has a seeded row, named as the desk's own operations name it (R9).
+  it('lastChangeByClient is the first row of recentActivity for each of the thirteen Clients', async () => {
+    const all = await db.all<{ id: string; name: string }>('SELECT id, name FROM clients ORDER BY name')
+    expect(all).toHaveLength(13)
+    const ids = all.map((c) => c.id)
     const last = await lastChangeByClient(Ishaan, ids)
-    expect(last.size).toBe(2)
+    expect(last.size).toBe(13)
     for (const id of ids) {
       const first = (await recentActivity(Ishaan, { clientId: id, limit: 1 }))[0]
       expect(first).toBeTruthy()
       expect(last.get(id)).toEqual(first)
     }
-    const quiet = [await clientId('Northlight Clinics'), await clientId('Halcyon Hotels')]
-    expect((await lastChangeByClient(Ishaan, quiet)).size).toBe(0)
-    for (const id of quiet) expect(await recentActivity(Ishaan, { clientId: id })).toEqual([])
+    const north = last.get(await clientId('Northlight Clinics'))!
+    expect(north).toMatchObject({
+      what: 'Moved a deliverable', subject_type: 'deliverable', subject_name: 'Home page design', project_code: 'SD-26-009',
+      user_name: 'Meera Pillai', new_value: 'With client',
+    })
+    expect(north.at).toBe(new Date(`${addDays(TODAY, -6)}T12:00:00+05:30`).toISOString()) // 1 Dec in the sample world
+    const tessera = await recentActivity(Ishaan, { clientId: await clientId('Tessera Tiles') })
+    expect(tessera.find((r) => r.what === 'Blocked the workstream')?.subject_name).toBe('Campaigns')
+    const halcyon = await clientId('Halcyon Hotels')
+    const managed = await lastChangeByClient(Meera, ids)
+    expect(managed.size).toBe(12)
+    expect(managed.has(halcyon)).toBe(false)
     expect((await lastChangeByClient(Zoya, ids)).size).toBe(0)
     expect((await lastChangeByClient(Ishaan, [])).size).toBe(0)
   })

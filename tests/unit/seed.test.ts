@@ -154,12 +154,20 @@ describe('the demo desk', () => {
     expect(await count("SELECT 1 FROM tasks WHERE parent_id IS NOT NULL")).toBe(4)
     expect(await count('SELECT 1 FROM task_comments')).toBe(3)
     expect(await count('SELECT 1 FROM task_blocks')).toBe(1)
-    const move = await db.get<{ user_name: string; kind: string; at: string }>(
-      "SELECT user_name, kind, at FROM activity WHERE what LIKE 'Moved the Website Workstream%'",
+    const move = await db.get<{ user_name: string; kind: string; at: string; detail: string; old_value: string; new_value: string; subject_type: string; client_id: string }>(
+      "SELECT user_name, kind, at, detail, old_value, new_value, subject_type, client_id FROM activity WHERE what = 'Moved the Stage'",
     )
     expect(move?.user_name).toBe('Meera Pillai')
     expect(move?.kind).toBe('stage')
+    expect(move).toMatchObject({ detail: 'Website', old_value: 'Wireframes', new_value: 'Design', subject_type: 'workstream' })
+    expect(move?.client_id).toBe((await db.get<{ id: string }>("SELECT id FROM clients WHERE name = 'Aranya Living'"))!.id)
     expect(new Date(move?.at as string).toISOString()).toBe(new Date(`${TODAY}T09:42:00+05:30`).toISOString())
+  })
+
+  it('writes 18 activity rows, each on a Client but the one that adds a person', async () => {
+    expect(await count('SELECT 1 FROM activity')).toBe(18)
+    expect(await count('SELECT 1 FROM activity WHERE client_id IS NULL')).toBe(1)
+    expect(await count("SELECT 1 FROM activity WHERE client_id IS NULL AND what = 'Added a person'")).toBe(1)
   })
 
   it('lists the 10 signed-in people with long passwords in accounts.json (mode 0600)', async () => {
