@@ -277,4 +277,20 @@ describe('wrong-shaped arguments', () => {
     }
     expect(await rowsNow()).toBe(was)
   })
+
+  it('an input object without its title or name is refused with the name sentence; throws nothing, adds no row', async () => {
+    const me = w.manager
+    await empty('website')
+    const BAD = { ok: false, error: 'Give it a name of 1 to 120 characters.' }
+    const rowsNow = async () =>
+      JSON.stringify(await Promise.all(['template_stages', 'template_tasks', 'template_deliverables', 'template_milestones'].map((x) => db.all(`SELECT * FROM ${x} ORDER BY 1`))))
+    const was = await rowsNow()
+    for (const bad of [{}, { id: 'x' }]) {
+      expect(await t.addTemplateStage(me, 'website', bad as never), `addTemplateStage(${JSON.stringify(bad)})`).toEqual(BAD)
+      expect(await t.addTemplateTask(me, 'website', bad as never), `addTemplateTask(${JSON.stringify(bad)})`).toEqual(BAD)
+      expect(await t.addTemplateDeliverable(me, 'website', bad as never), `addTemplateDeliverable(${JSON.stringify(bad)})`).toEqual(BAD)
+      expect(await t.addTemplateMilestone(me, 'website', bad as never), `addTemplateMilestone(${JSON.stringify(bad)})`).toEqual(BAD)
+    }
+    expect(await rowsNow()).toBe(was)
+  })
 })

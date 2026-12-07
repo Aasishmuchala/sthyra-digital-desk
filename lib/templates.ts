@@ -267,7 +267,7 @@ async function checkTask(category: Category, p: Partial<TaskInput>, selfId?: str
 export async function addTemplateTask(actor: User, category: Category, input: TaskInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
-  if (!isInput(input)) return fail(BAD_NAME)
+  if (!isInput(input) || !nameOk(input.title)) return fail(BAD_NAME)
   const v = await checkTask(category, { ...input, due: input.due ?? null })
   if (v.error) return fail(v.error)
   const id = newId()
@@ -345,7 +345,7 @@ async function checkDeliverable(category: Category, p: Partial<DeliverableInput>
 export async function addTemplateDeliverable(actor: User, category: Category, input: DeliverableInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
-  if (!isInput(input)) return fail(BAD_NAME)
+  if (!isInput(input) || !nameOk(input.name)) return fail(BAD_NAME)
   const bad = await checkDeliverable(category, input)
   if (bad) return fail(bad)
   const id = newId()
@@ -409,7 +409,7 @@ async function checkMilestone(category: Category, p: Partial<MilestoneInput>): P
 export async function addTemplateMilestone(actor: User, category: Category, input: MilestoneInput): Promise<Result<{ id: string }>> {
   if (!can(actor, 'templates.edit')) return fail(NOT_ALLOWED)
   if (!CATEGORIES.includes(category)) return fail(NOT_FOUND)
-  if (!isInput(input)) return fail(BAD_NAME)
+  if (!isInput(input) || !nameOk(input.name)) return fail(BAD_NAME)
   const bad = await checkMilestone(category, input)
   if (bad) return fail(bad)
   const id = newId()
