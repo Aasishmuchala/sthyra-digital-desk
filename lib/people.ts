@@ -4,7 +4,7 @@
 //   const r = await addPerson(admin, { name, email, job, level: 'member', departments: ['creative'] })
 import { z } from 'zod'
 import { endSessionsOf, hashPassword } from '@/lib/auth'
-import { get, run, tx, newId, now } from '@/lib/db'
+import { all, get, run, tx, newId, now } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { can } from '@/lib/access'
 import { generatePassword } from '@/lib/password'
@@ -24,6 +24,9 @@ const unusable = () => hashPassword(generatePassword() + generatePassword())
 
 type Row = { id: string; name: string; level: Level; active: number; last_sign_in_at: string | null }
 const activeAdmins = async () => (await get<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE level = 'admin' AND active = 1"))?.n ?? 0
+/** Inside tx(): locks the active Admins' rows (in one order, so two callers never wait on each other), so two Admins
+ * acting at the same moment take turns, and the second counts what the first left. */
+const lockAdmins = () => all("SELECT id FROM users WHERE level = 'admin' AND active = 1 ORDER BY id FOR UPDATE")
 const staffRow = (id: string) =>
   get<Row>("SELECT id, name, level, active, last_sign_in_at FROM users WHERE id = ? AND level != 'client'", String(id))
 
@@ -80,15 +83,22 @@ export async function changeLevel(actor: User, userId: string, level: string): P
   const row = await staffRow(userId)
   if (!row) return NOT_FOUND
   if (row.level === asked.data) return { ok: true, data: null }
-  if (row.level === 'admin') {
-    if (row.id === actor.id) return { ok: false, error: 'You cannot demote yourself.' }
-    if (row.active && (await activeAdmins()) <= 1) return { ok: false, error: LAST_ADMIN }
-  }
-  await tx(async () => {
-    await run('UPDATE users SET level = ? WHERE id = ?', asked.data, row.id)
-    await endSessionsOf(row.id)
+  if (row.level === 'admin' && row.id === actor.id) return { ok: false, error: 'You cannot demote yourself.' }
+  // The count and the write in one transaction, after the lock: read the person again there.
+  let from = row.level
+  const refused = await tx(async (): Promise<Result | null> => {
+    await lockAdmins()
+    const fresh = await staffRow(userId)
+    if (!fresh) return NOT_FOUND
+    if (fresh.level === asked.data) return { ok: true, data: null }
+    if (fresh.level === 'admin' && fresh.active && (await activeAdmins()) <= 1) return { ok: false, error: LAST_ADMIN }
+    from = fresh.level
+    await run('UPDATE users SET level = ? WHERE id = ?', asked.data, fresh.id)
+    await endSessionsOf(fresh.id)
+    return null
   })
-  await audit(actor, 'Changed a Level', `${row.name}: ${LEVELS_LABEL[row.level]} to ${LEVELS_LABEL[asked.data]}`)
+  if (refused) return refused
+  await audit(actor, 'Changed a Level', `${row.name}: ${LEVELS_LABEL[from]} to ${LEVELS_LABEL[asked.data]}`)
   return { ok: true, data: null }
 }
 
@@ -96,14 +106,18 @@ export async function setAccess(actor: User, userId: string, on: boolean): Promi
   if (!can(actor, 'settings.people')) return NO
   const row = await staffRow(userId)
   if (!row) return NOT_FOUND
-  if (!on) {
-    if (row.id === actor.id) return { ok: false, error: 'You cannot switch yourself off.' }
-    if (row.level === 'admin' && row.active && (await activeAdmins()) <= 1) return { ok: false, error: LAST_ADMIN }
-  }
-  await tx(async () => {
-    await run('UPDATE users SET active = ? WHERE id = ?', on ? 1 : 0, row.id)
-    if (!on) await endSessionsOf(row.id)
+  if (!on && row.id === actor.id) return { ok: false, error: 'You cannot switch yourself off.' }
+  // The count and the write in one transaction, after the lock: read the person again there.
+  const refused = await tx(async (): Promise<Result | null> => {
+    await lockAdmins()
+    const fresh = await staffRow(userId)
+    if (!fresh) return NOT_FOUND
+    if (!on && fresh.level === 'admin' && fresh.active && (await activeAdmins()) <= 1) return { ok: false, error: LAST_ADMIN }
+    await run('UPDATE users SET active = ? WHERE id = ?', on ? 1 : 0, fresh.id)
+    if (!on) await endSessionsOf(fresh.id)
+    return null
   })
+  if (refused) return refused
   await audit(actor, on ? 'Switched access on' : 'Switched access off', row.name)
   return { ok: true, data: null }
 }

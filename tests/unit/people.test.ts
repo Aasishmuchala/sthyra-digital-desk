@@ -64,6 +64,35 @@ describe('Levels and access', () => {
     await db.run("UPDATE users SET level = 'manager' WHERE id = ?", w.manager.id)
   })
 
+  it('two Admins demoting, or switching off, each other at the same moment: one goes through, one Admin remains', async () => {
+    const LAST = { ok: false, error: 'There must always be one active Admin.' }
+    const OK = { ok: true, data: null }
+    const id = db.newId()
+    await db.run(
+      "INSERT INTO users (id, email, name, level, theme, active, password_hash, created_at) VALUES (?, 'bea.admin@world.test', 'Bea Admin', 'admin', 'lavender', 1, 'unusable', ?)",
+      id, '2026-11-02T04:30:00.000Z',
+    )
+    const a = w.admin
+    const b: User = { ...w.admin, id, email: 'bea.admin@world.test', name: 'Bea Admin' }
+    const both = () => db.run("UPDATE users SET level = 'admin', active = 1 WHERE id IN (?, ?)", a.id, b.id)
+    const admins = async () => (await db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE level = 'admin' AND active = 1"))!.n
+    const rounds: Record<string, number[]> = { changeLevel: [], setAccess: [] }
+    for (let i = 0; i < 20; i++) {
+      for (const name of ['changeLevel', 'setAccess'] as const) {
+        await both()
+        const results =
+          name === 'changeLevel'
+            ? await Promise.all([people.changeLevel(a, b.id, 'manager'), people.changeLevel(b, a.id, 'manager')])
+            : await Promise.all([people.setAccess(a, b.id, false), people.setAccess(b, a.id, false)])
+        const oneEach = results.filter((r) => JSON.stringify(r) === JSON.stringify(OK)).length === 1 && results.some((r) => JSON.stringify(r) === JSON.stringify(LAST))
+        if (!oneEach || (await admins()) !== 1) rounds[name].push(i)
+      }
+    }
+    await both()
+    await db.run("UPDATE users SET level = 'manager', active = 0 WHERE id = ?", b.id)
+    expect(rounds, 'the rounds in which both went through, or no Admin was left').toEqual({ changeLevel: [], setAccess: [] })
+  })
+
   it('a change of Level ends the sessions and is audited', async () => {
     await session('s1', w.outsider.id)
     expect(await people.changeLevel(w.admin, w.outsider.id, 'manager')).toEqual({ ok: true, data: null })
