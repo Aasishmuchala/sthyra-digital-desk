@@ -1,5 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { useTempDb, put } from './helpers/tempdb'
+
+// No email leaves the test: the transport only notes who each one was for.
+const sentTo = vi.hoisted(() => [] as string[])
+vi.mock('nodemailer', () => ({
+  default: { createTransport: () => ({ sendMail: async (m: { to: string | { address: string } }) => void sentTo.push(typeof m.to === 'string' ? m.to : m.to.address) }) },
+}))
 
 const tmp = useTempDb('ddesk_unotify')
 const T = '2026-12-07T09:00:00.000Z'
@@ -168,5 +174,42 @@ describe('a notice about a Project goes only to people who may see that Project'
     expect((await dl.setDeliverableState(w.manager, w.A.deliverable, 'internal_review')).ok).toBe(true)
     expect(await kindFor(w.outsider.id, 'deliverable-review')).toBe(0)
     expect(await kindFor(w.admin.id, 'deliverable-review')).toBe(1)
+  })
+})
+
+describe('nothing is sent to a person whose login is switched off', () => {
+  const SET = { SMTP_URL: 'smtp://mail.example.test', MAIL_FROM: 'desk@example.test', DESK_PUBLIC_URL: 'https://desk.example.test' }
+  let mail: typeof import('@/lib/notify/mail')
+  const letter = (toEmail: string) => ({ toEmail, toName: null, kind: 'task-assigned', subject: 'A task', paragraphs: ['Hello.'], href: '/tasks', linkLabel: 'Open it' })
+  const row = (id: string | null) => db.get<{ status: string; last_error: string | null }>('SELECT status, last_error FROM outbox WHERE id = ?', id)
+
+  beforeAll(async () => {
+    Object.assign(process.env, SET)
+    mail = await import('@/lib/notify/mail')
+    await user('later', 'member')
+  })
+  afterAll(() => {
+    for (const k of Object.keys(SET)) delete process.env[k]
+  })
+
+  it('flushOutbox marks a waiting email to them failed and sends it to nobody; an address that is nobody’s still goes', async () => {
+    const toThem = await mail.queueEmail(letter('later@example.com'))
+    const toNobody = await mail.queueEmail(letter('nobody@example.com'))
+    expect((await row(toThem))?.status).toBe('queued')
+    await db.run("UPDATE users SET active = 0 WHERE id = 'later'")
+    await mail.flushOutbox()
+    expect(await row(toThem)).toEqual({ status: 'failed', last_error: 'Their login is switched off.' })
+    expect((await row(toNobody))?.status).toBe('sent')
+    expect(sentTo).toEqual(['nobody@example.com'])
+  })
+
+  it('"Send again" refuses an email to them; one to an address that is nobody’s goes back in the queue', async () => {
+    const toThem = await mail.queueEmail(letter('later@example.com'))
+    const toNobody = await mail.queueEmail(letter('nobody@example.com'))
+    await db.run("UPDATE outbox SET status = 'failed' WHERE id IN (?, ?)", toThem, toNobody)
+    expect(await mail.requeue(toThem!)).toBe('Their login is switched off.')
+    expect((await row(toThem))?.status).toBe('failed')
+    expect(await mail.requeue(toNobody!)).toBeNull()
+    expect((await row(toNobody))?.status).toBe('queued')
   })
 })

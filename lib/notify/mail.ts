@@ -182,12 +182,17 @@ function transporter(smtp: Smtp): Transporter {
 
 const later = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
 
+const SWITCHED_OFF = 'Their login is switched off.'
+/** The address is a person's whose login is switched off. An address that is nobody's is not. */
+const switchedOff = async (email: string) => !!(await get('SELECT 1 AS one FROM users WHERE lower(email) = lower(?) AND active = 0', email))
+
 type Queued = { id: string; to_email: string; to_name: string | null; subject: string; text: string; html: string | null; tries: number }
 
 /**
  * Sends up to `max` queued emails whose time has come. A failure waits longer each time (1, 5, 30, 120 minutes)
  * and is marked 'failed' after five tries. Refuses to send anything until email is fully set up. Never throws.
  * Several may run at once (one per serverless function): each row is claimed in the database before it is sent.
+ * An email to a person whose login has been switched off since is not sent: it is marked failed, and says why.
  */
 export async function flushOutbox(max = 20): Promise<{ sent: number; failed: number }> {
   const out = { sent: 0, failed: 0 }
@@ -207,6 +212,11 @@ export async function flushOutbox(max = 20): Promise<{ sent: number; failed: num
         later(CLAIM_MINUTES), row.id, at,
       )
       if (claimed.changes !== 1) continue
+      if (await switchedOff(row.to_email)) {
+        await run("UPDATE outbox SET status = 'failed', last_error = ?, next_at = NULL WHERE id = ?", SWITCHED_OFF, row.id)
+        out.failed += 1
+        continue
+      }
       const fill = (x: string) => x.split(DESK_BASE).join(s.publicUrl as string)
       try {
         await t.sendMail({
@@ -236,11 +246,13 @@ export async function flushOutbox(max = 20): Promise<{ sent: number; failed: num
   return out
 }
 
-/** Puts a failed or held email back in the queue. Held ones only once email is set up. */
+/** Puts a failed or held email back in the queue. Held ones only once email is set up; never one to a person whose
+ * login is switched off. */
 export async function requeue(id: string): Promise<string | null> {
-  const row = await get<{ status: string }>('SELECT status FROM outbox WHERE id = ?', id)
+  const row = await get<{ status: string; to_email: string }>('SELECT status, to_email FROM outbox WHERE id = ?', id)
   if (!row) return 'That email is not in the outbox.'
   if (row.status !== 'failed' && row.status !== 'held') return 'Only a failed or held email can be sent again.'
+  if (await switchedOff(row.to_email)) return SWITCHED_OFF
   if (row.status === 'held' && !emailConfigured()) return 'Email is not set up yet, so it cannot be sent.'
   await run("UPDATE outbox SET status = 'queued', tries = 0, last_error = NULL, next_at = ? WHERE id = ?", now(), id)
   return null
