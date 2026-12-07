@@ -5,7 +5,8 @@
 // reset links (the limit counts every ask from this machine). Steps run in order.
 import type { Page } from '@playwright/test'
 import { createHash, randomBytes } from 'node:crypto'
-import { addPerson, expect, followSetPasswordLink, goodPassword, person, refusedSignIn, resetPath, row, rows, signIn, test, userId, write } from './fixtures'
+import { BASE } from './env'
+import { addPerson, expect, followSetPasswordLink, goodPassword, person, refusedSignIn, resetPath, row, rows, signIn, test, userId, watch, write } from './fixtures'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -100,6 +101,37 @@ test('the link works once: a weak password is refused, a good one is saved, sess
   await expect(again.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
   await expect(again.locator('#new-pass')).toHaveCount(0)
   await expect(again.getByRole('link', { name: 'Send me a new link' })).toBeVisible()
+})
+
+test('the link works without JavaScript too: the browser posts the form itself and the desk takes it', async ({ browser, issues, stranger }) => {
+  // A live link made here, as the expired one below is: asking on /reset again would use up the hourly limit that the
+  // last test counts. The database keeps only the sha256.
+  const token = randomBytes(32).toString('base64url')
+  await write(
+    "INSERT INTO reset_tokens (id, user_id, kind, created_at, expires_at, used_at) VALUES (?, ?, 'reset', ?, ?, NULL)",
+    createHash('sha256').update(token).digest('hex'), await userId(OMAR.name), new Date().toISOString(), new Date(Date.now() + 3_600_000).toISOString(),
+  )
+  // A browser of its own, without the Origin header the other tests' browsers add: the browser sends what it would.
+  const ctx = await browser.newContext({ baseURL: BASE, javaScriptEnabled: false, viewport: { width: 1440, height: 900 } })
+  try {
+    const page = await ctx.newPage()
+    watch(page, issues)
+    await page.goto(`/reset/${token}`)
+    await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+    await page.getByLabel('New password').fill('1234567890')
+    await page.getByLabel('The same again').fill('1234567890')
+    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Save the new password' }).click()])
+    await expect(page.locator('main').getByRole('alert')).toHaveText('That password is too easy to guess. Choose another.')
+
+    const next = goodPassword()
+    await page.getByLabel('New password').fill(next)
+    await page.getByLabel('The same again').fill(next)
+    await Promise.all([page.waitForURL((u) => u.pathname === '/sign-in'), page.getByRole('button', { name: 'Save the new password' }).click()])
+    OMAR.password = next
+    await signIn(await stranger(), OMAR)
+  } finally {
+    await ctx.close()
+  }
 })
 
 test('an expired link shows no form', async ({ stranger }) => {

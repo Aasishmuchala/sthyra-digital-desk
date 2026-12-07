@@ -3,7 +3,9 @@ import { liveToken } from '@/lib/notify/tokens'
 import ChooseForm from './ChooseForm'
 import { MARK, markStyle } from '@/components/shell/mark'
 
-export const metadata = { title: 'Choose your password · Sthyra Digital', referrer: 'no-referrer' }
+// `same-origin`: the link (and its token) never reaches another site in a Referer, while a form the browser posts
+// itself (no JavaScript) still says it comes from the desk; `no-referrer` made that Origin `null`, which is refused.
+export const metadata = { title: 'Choose your password · Sthyra Digital', referrer: 'same-origin' }
 
 export default async function ChoosePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
