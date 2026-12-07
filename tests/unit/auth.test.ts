@@ -82,3 +82,15 @@ describe('signIn', () => {
     expect(await db.get("SELECT what FROM activity WHERE what = 'Sign-in failed' AND detail = 'u-client@example.com'")).toBeTruthy()
   })
 })
+
+describe('senderAddress: where a request came from', () => {
+  it('takes the last x-forwarded-for entry (our proxy’s), then x-real-ip, then the caller’s fallback', async () => {
+    const { senderAddress } = await import('@/lib/security/sender')
+    expect(senderAddress('1.1.1.1, 9.9.9.9', null, 'local')).toBe('9.9.9.9')
+    expect(senderAddress(' 9.9.9.9 ', '5.5.5.5', 'local')).toBe('9.9.9.9')
+    expect(senderAddress(null, '5.5.5.5', 'local')).toBe('5.5.5.5')
+    expect(senderAddress(' , ', ' 5.5.5.5 ', 'local')).toBe('5.5.5.5')
+    expect(senderAddress(null, null, 'local')).toBe('local')
+    expect(senderAddress('', '', null)).toBeNull()
+  })
+})

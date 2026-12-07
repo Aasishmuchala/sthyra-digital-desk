@@ -6,6 +6,7 @@ import { get, run, now } from './db'
 import { audit } from './audit'
 import { checkPassword } from './password'
 import { allow } from './security/limit'
+import { senderAddress } from './security/sender'
 import type { Result, User } from './types'
 
 // Settings from the environment, read here only.
@@ -68,12 +69,10 @@ async function failuresOf(key: string, windowSeconds: number): Promise<number> {
   return (await get<{ n: number }>('SELECT count(*) AS n FROM limit_hits WHERE key = ? AND at > ?', key, Date.now() - windowSeconds * 1000))?.n ?? 0
 }
 
-// The address added by our own proxy is the LAST one in x-forwarded-for; earlier ones are whatever the visitor
-// sent, so trusting them would let anyone dodge the count by inventing a new address each try.
+// Read as everywhere else: the last x-forwarded-for entry, the one our own proxy added (lib/security/sender.ts).
 async function sender(): Promise<string> {
   const head = await headers()
-  const hops = (head.get('x-forwarded-for') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  return hops.at(-1) || head.get('x-real-ip') || 'local'
+  return senderAddress(head.get('x-forwarded-for'), head.get('x-real-ip'), 'local')
 }
 
 /** Starts a session for this person: a new random token in the cookie, its hash in the database. */

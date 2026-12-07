@@ -7,6 +7,7 @@
 import { headers } from 'next/headers'
 import { newId, now, run } from '@/lib/db'
 import type { AuditKind } from '@/lib/domain'
+import { senderAddress } from '@/lib/security/sender'
 import type { User } from '@/lib/types'
 
 type Who = Pick<User, 'id' | 'name' | 'level'>
@@ -29,7 +30,7 @@ function clean(text: string | null | undefined, max: number): string | null {
 async function senderIp(): Promise<string | null> {
   try {
     const h = await headers()
-    const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip')?.trim() || ''
+    const ip = senderAddress(h.get('x-forwarded-for'), h.get('x-real-ip'), '')
     return ip ? ip.slice(0, 64) : null
   } catch {
     return null

@@ -8,6 +8,7 @@ import { checkPassword } from '@/lib/password'
 import { kick } from '@/lib/notify'
 import { STUDIO, queueEmail } from '@/lib/notify/mail'
 import { liveToken, newToken } from '@/lib/notify/tokens'
+import { senderAddress } from '@/lib/security/sender'
 
 export type AskState = { done: boolean; error: string | null }
 export type ChooseState = { error: string | null }
@@ -21,7 +22,7 @@ export async function askForLink(_prev: AskState, form: FormData): Promise<AskSt
   if (typeof raw !== 'string' || raw.length > 320 || !raw.includes('@')) return { done: false, error: 'Enter the email address you sign in with.' }
   const email = raw.trim().toLowerCase()
   const head = await headers()
-  const sender = ((head.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'local').slice(0, 100)
+  const sender = senderAddress(head.get('x-forwarded-for'), head.get('x-real-ip'), 'local').slice(0, 100)
   try {
     const hourAgo = new Date(Date.now() - 3_600_000).toISOString()
     await run('DELETE FROM reset_asks WHERE at < ?', new Date(Date.now() - 86_400_000).toISOString())
