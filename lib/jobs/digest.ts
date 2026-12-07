@@ -1,6 +1,6 @@
 // The 8:00 am email: for each person, the tasks due today and the ones overdue. Nobody with neither gets anything.
 // One run per person per day (digest_runs), so a second call the same day sends nothing. Never throws.
-import { all, newId, now, run } from '@/lib/db'
+import { all, newId, now, run, tx } from '@/lib/db'
 import { fmtDate, fmtDay, today } from '@/lib/format'
 import { kick } from '@/lib/notify'
 import { queueEmail } from '@/lib/notify/mail'
@@ -30,21 +30,24 @@ async function digestFor(p: Person, on: string): Promise<boolean> {
   const late = rows.filter((r) => r.due_on < on)
   if (!due.length && !late.length) return false
 
-  // Claim the day first: no row inserted means it was already sent.
-  const claimed = await run('INSERT INTO digest_runs (day, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING', on, p.id)
-  if (claimed.changes === 0) return false
-
   const title = `Your tasks for ${fmtDay(on)}: ${due.length} due today, ${late.length} overdue`
   const paragraphs: string[] = []
   if (due.length) paragraphs.push(list('Due today:', due.map((r) => `${r.title} · ${r.project_name}`), due.length))
   if (late.length) paragraphs.push(list('Overdue:', late.map((r) => `${r.title} · ${r.project_name} · was due ${fmtDate(r.due_on)}`), late.length))
 
-  await queueEmail({ toEmail: p.email, toName: p.name, kind: 'digest', subject: title, paragraphs, href: HREF, linkLabel: 'Open my tasks' })
-  await run(
-    'INSERT INTO notices (id, user_id, at, kind, title, body, href, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
-    newId(), p.id, now(), 'digest', title, paragraphs.join('\n\n').slice(0, 2000), HREF,
-  )
-  return true
+  // One transaction: the claim, the email and the notice stand or fall together, so a failure leaves the day unclaimed
+  // and the next run tries this person again.
+  return tx(async () => {
+    // Claim the day first: no row inserted means it was already sent.
+    const claimed = await run('INSERT INTO digest_runs (day, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING', on, p.id)
+    if (claimed.changes === 0) return false
+    await queueEmail({ toEmail: p.email, toName: p.name, kind: 'digest', subject: title, paragraphs, href: HREF, linkLabel: 'Open my tasks' })
+    await run(
+      'INSERT INTO notices (id, user_id, at, kind, title, body, href, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+      newId(), p.id, now(), 'digest', title, paragraphs.join('\n\n').slice(0, 2000), HREF,
+    )
+    return true
+  })
 }
 
 /** Queues the morning email and notice for each active person with a task due on `on` or overdue. Answers how many. */
