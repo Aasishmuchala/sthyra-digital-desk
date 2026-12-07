@@ -77,7 +77,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
             </p>
           </div>
           {staff ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
               <div className="row" style={{ alignItems: 'flex-end' }}>
                 <StatusForm projectId={p.id} status={p.status} />
                 <EditProject
@@ -86,7 +86,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ code: 
                   now={{ name: p.name, owner_id: p.owner_id, start_on: p.start_on, due_on: p.due_on, brief: p.brief, objectives: p.objectives, scope: p.scope, assumptions: p.assumptions }}
                 />
               </div>
-              <p className="small">Admins and Managers set the Project status by hand. It says nothing about where the work stands.</p>
+              <p className="small" style={{ maxWidth: 460 }}>Admins and Managers set the Project status by hand. It says nothing about where the work stands.</p>
             </div>
           ) : null}
         </div>

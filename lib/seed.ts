@@ -162,6 +162,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   const project = async (code: string, o: {
     name: string; client: string; status: string; manager: string; value: number; monthly?: boolean; start: string; cats: string[];
     changed?: string; note?: string; enquiry?: string; members: string[]
+    brief?: string; objectives?: string; scope?: string; assumptions?: string
   }): Promise<void> => {
     const pid = id()
     PR[code] = pid
@@ -182,6 +183,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
       id: pid, client_id: C[o.client], enquiry_id: eid, code, name: o.name, status: o.status, owner_id: P[o.manager],
       start_on: D(o.start), agreed_value: o.value, agreed_monthly: o.monthly ? 1 : 0,
       status_changed_on: o.changed ? D(o.changed) : null, status_note: o.note ?? null,
+      brief: o.brief ?? null, objectives: o.objectives ?? null, scope: o.scope ?? null, assumptions: o.assumptions ?? null,
       created_by: P['Ishaan Rao'], created_at: T(o.start, '10:00'),
     })
     for (const m of new Set([o.manager, ...o.members])) {
@@ -189,16 +191,21 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
     }
     await put('project_contacts', { project_id: pid, contact_id: PRIMARY[o.client] })
   }
-  await project('SD-26-009', { name: 'Northlight website', client: 'Northlight Clinics', status: 'active', manager: 'Meera Pillai', value: 750000, start: '2026-09-14', cats: ['website'], members: ['Nikhil Verma', 'Ananya Iyer', 'Tara Menon'] })
-  await project('SD-26-011', { name: 'Brand and launch', client: 'Aranya Living', status: 'active', manager: 'Meera Pillai', value: 1400000, start: '2026-10-05', cats: ['branding_strategy', 'branding', 'website', 'social_media'], members: ['Ananya Iyer', 'Nikhil Verma', 'Tara Menon', 'Rohan Das', 'Farah Khan', 'Zoya Fernandes'] })
-  await project('SD-26-012', { name: 'Meridian monthly marketing', client: 'Meridian Cowork', status: 'active', manager: 'Kabir Sethi', value: 210000, monthly: true, start: '2026-07-01', cats: ['social_media', 'performance_marketing'], members: ['Tara Menon', 'Dev Malhotra', 'Farah Khan'] })
-  await project('SD-26-013', { name: 'Indus investor site', client: 'Indus Freight', status: 'active', manager: 'Kabir Sethi', value: 550000, start: '2026-11-02', cats: ['website'], enquiry: 'indus', members: ['Nikhil Verma', 'Tara Menon'] })
-  await project('SD-26-014', { name: 'Kokum rebrand', client: 'Kokum Kitchens', status: 'active', manager: 'Kabir Sethi', value: 950000, start: '2026-10-19', cats: ['branding', 'brand_experience'], members: ['Ananya Iyer', 'Rohan Das', 'Tara Menon'] })
-  await project('SD-26-015', { name: 'Festive campaign', client: 'Tessera Tiles', status: 'active', manager: 'Meera Pillai', value: 450000, start: '2026-11-30', cats: ['campaigns'], enquiry: 'tessera', members: ['Rohan Das', 'Tara Menon', 'Dev Malhotra', 'Farah Khan'] })
-  await project('SD-26-010', { name: 'Lumen store experience', client: 'Lumen Opticals', status: 'paused', manager: 'Kabir Sethi', value: 500000, start: '2026-09-01', cats: ['brand_experience'], changed: '2026-11-12', note: 'The client moved its store fit-out to February.', members: [] })
-  await project('SD-26-004', { name: 'Northlight brand refresh', client: 'Northlight Clinics', status: 'completed', manager: 'Kabir Sethi', value: 380000, start: '2026-06-01', cats: ['branding'], changed: '2026-08-28', members: [] })
-  await project('SD-26-006', { name: 'Vayu launch film', client: 'Vayu Air Purifiers', status: 'completed', manager: 'Meera Pillai', value: 620000, start: '2026-08-01', cats: ['campaigns'], changed: '2026-10-16', members: [] })
-  await project('SD-26-008', { name: 'Cinder packaging', client: 'Cinder Coffee', status: 'cancelled', manager: 'Kabir Sethi', value: 240000, start: '2026-09-15', cats: ['branding'], changed: '2026-11-03', members: [] })
+  await project('SD-26-009', { name: 'Northlight website', client: 'Northlight Clinics', status: 'active', manager: 'Meera Pillai', value: 750000, start: '2026-09-14', cats: ['website'], members: ['Nikhil Verma', 'Ananya Iyer', 'Tara Menon'], brief: 'A new website for Northlight Clinics: find a clinic, see who works there, ask for an appointment.' })
+  await project('SD-26-011', { name: 'Brand and launch', client: 'Aranya Living', status: 'active', manager: 'Meera Pillai', value: 1400000, start: '2026-10-05', cats: ['branding_strategy', 'branding', 'website', 'social_media'], members: ['Ananya Iyer', 'Nikhil Verma', 'Tara Menon', 'Rohan Das', 'Farah Khan', 'Zoya Fernandes'],
+    brief: 'Aranya Living sells home furnishings online and is opening its first stores. It needs a brand that can stand beside the established names, a website that carries the whole range, and a steady presence on social media from launch.',
+    objectives: 'A brand identity the founders sign off before the stores are fitted out.\nA website that carries the full range and takes enquiries.\nSocial Media running every month once the brand is agreed.',
+    scope: 'Branding Strategy, Branding and Website are Fixed-scope. Social Media is a Retainer, month by month. Each Deliverable has two Revision rounds; more is Out of scope and charged.',
+    assumptions: 'Aranya supplies product photographs and prices. All copy is in English.',
+  })
+  await project('SD-26-012', { name: 'Meridian monthly marketing', client: 'Meridian Cowork', status: 'active', manager: 'Kabir Sethi', value: 210000, monthly: true, start: '2026-07-01', cats: ['social_media', 'performance_marketing'], members: ['Tara Menon', 'Dev Malhotra', 'Farah Khan'], brief: 'Social Media and Performance Marketing for Meridian Cowork, month by month, to fill desks at its spaces.' })
+  await project('SD-26-013', { name: 'Indus investor site', client: 'Indus Freight', status: 'active', manager: 'Kabir Sethi', value: 550000, start: '2026-11-02', cats: ['website'], enquiry: 'indus', members: ['Nikhil Verma', 'Tara Menon'], brief: 'A site for the investors of Indus Freight: results, announcements and who to write to.' })
+  await project('SD-26-014', { name: 'Kokum rebrand', client: 'Kokum Kitchens', status: 'active', manager: 'Kabir Sethi', value: 950000, start: '2026-10-19', cats: ['branding', 'brand_experience'], members: ['Ananya Iyer', 'Rohan Das', 'Tara Menon'], brief: 'A new identity for Kokum Kitchens and the look of its restaurants: menus, signage and packaging.' })
+  await project('SD-26-015', { name: 'Festive campaign', client: 'Tessera Tiles', status: 'active', manager: 'Meera Pillai', value: 450000, start: '2026-11-30', cats: ['campaigns'], enquiry: 'tessera', members: ['Rohan Das', 'Tara Menon', 'Dev Malhotra', 'Farah Khan'], brief: 'A festive-season campaign for Tessera Tiles: a film, outdoor and social media.' })
+  await project('SD-26-010', { name: 'Lumen store experience', client: 'Lumen Opticals', status: 'paused', manager: 'Kabir Sethi', value: 500000, start: '2026-09-01', cats: ['brand_experience'], changed: '2026-11-12', note: 'The client moved its store fit-out to February.', members: [], brief: 'How a Lumen Opticals store feels to walk into: layout, signage and how a customer is greeted.' })
+  await project('SD-26-004', { name: 'Northlight brand refresh', client: 'Northlight Clinics', status: 'completed', manager: 'Kabir Sethi', value: 380000, start: '2026-06-01', cats: ['branding'], changed: '2026-08-28', members: [], brief: 'A refreshed identity for Northlight Clinics, ahead of its new website.' })
+  await project('SD-26-006', { name: 'Vayu launch film', client: 'Vayu Air Purifiers', status: 'completed', manager: 'Meera Pillai', value: 620000, start: '2026-08-01', cats: ['campaigns'], changed: '2026-10-16', members: [], brief: 'A launch film for a new range of Vayu air purifiers, with shorter cuts for social media.' })
+  await project('SD-26-008', { name: 'Cinder packaging', client: 'Cinder Coffee', status: 'cancelled', manager: 'Kabir Sethi', value: 240000, start: '2026-09-15', cats: ['branding'], changed: '2026-11-03', members: [], brief: 'Packaging for a new range of Cinder Coffee beans.' })
 
   // ---------------------------------------------------------------- Workstreams, Stages, Cycles
   type Ws = { id: string; project: string; projectId: string; stage: Record<string, string>; cur: string; cycle: string | null }

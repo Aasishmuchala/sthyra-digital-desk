@@ -371,6 +371,6 @@ export async function dashboardFor(viewer: User, on = today()): Promise<Dashboar
     enquiries,
     newClients,
     workload: people,
-    activity: await recentActivity(viewer, { limit: 12, withoutHousekeeping: true }),
+    activity: await recentActivity(viewer, { limit: 6, withoutHousekeeping: true }),
   }
 }

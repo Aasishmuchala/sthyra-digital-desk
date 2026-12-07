@@ -145,7 +145,7 @@ describe('activity and search on the demo desk', () => {
     for (let i = 0; i < 15; i++) await audit(Ishaan, 'Signed in') // more than the feed holds, all newer than the seeded rows
     expect((await recentActivity(Ishaan, { limit: 12 })).filter((r) => r.what === 'Signed in').length).toBeGreaterThan(0)
     const feed = (await dashboardFor(Ishaan)).activity
-    expect(feed).toHaveLength(12)
+    expect(feed).toHaveLength(6) // the mock-up's six rows
     expect(feed.find((r) => r.what === 'Moved the Stage')).toMatchObject({
       user_name: 'Meera Pillai', subject_name: 'Website', old_value: 'Wireframes', new_value: 'Design', project_code: 'SD-26-011',
     })

@@ -89,3 +89,10 @@
 @media (max-width: 1024px) {
   :global(.who).button { min-height: 40px; }
 }
+
+/* On a phone the button reads the name alone (the Level stays in its accessible name) and the search box starts at
+   its narrowest, so search, notices and the name share one line. */
+@media (max-width: 640px) {
+  .level { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .searchForm { flex-basis: 104px; }
+}

@@ -93,7 +93,7 @@ async function recentWithTheStageMove(page: Page): Promise<Locator> {
 
 test("the Admin's Recent activity names who moved what, with the change, and leaves out sign-ins and people rows", async ({ as }) => {
   // Every browser test before this one signed someone in, and the Settings spec added people. None of that is the
-  // work, so the seeded Stage move is still among the twelve newest rows.
+  // work, so the seeded Stage move is still among the six newest rows.
   const recent = await recentWithTheStageMove(await as(person('admin')))
   await expect(recent).not.toContainText(/signed in|sign-in failed|added a person|changed a level/i)
 })

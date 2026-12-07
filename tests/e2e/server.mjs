@@ -25,7 +25,10 @@ const app = process.env.DESK_APP_DIR ? resolve(process.env.DESK_APP_DIR) : root
 const data = process.env.DESK_TEST_DATA_DIR ? resolve(process.env.DESK_TEST_DATA_DIR) : join(root, '.data-test', 'demo')
 const port = process.env.DESK_TEST_PORT ?? '4217'
 const empty = process.env.DESK_TEST_EMPTY === '1'
-if (!['4217', '4218'].includes(port)) stop(`The tests run their servers on 4217 and 4218 only, not ${port}.`)
+// 4217 and 4218, and two more pairs so that two more desks can run beside the first, each with a database and a data
+// folder of its own (DESK_TEST_PORT, DESK_TEST_EMPTY_PORT, DESK_TEST_DB, DESK_TEST_EMPTY_DB, DESK_TEST_DATA_DIR).
+const TEST_PORTS = ['4217', '4218', '4227', '4228', '4237', '4238']
+if (!TEST_PORTS.includes(port)) stop(`The tests run their servers on ${TEST_PORTS.join(', ')} only, not ${port}.`)
 
 function stop(why) {
   console.error(`[desk tests] ${why}`)

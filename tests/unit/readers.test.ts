@@ -285,12 +285,12 @@ describe('recentActivity', () => {
     expect((await recentActivity(w.manager, { kind: 'value' })).length).toBe(1)
   })
 
-  it('an Admin sees every row, and the dashboard shows twelve at most', async () => {
+  it('an Admin sees every row, and the dashboard shows six at most', async () => {
     const rows = await recentActivity(w.admin, {})
     expect(whats(rows)).toEqual(expect.arrayContaining(['Row otherA', 'Row otherNone', 'Row datesGhost']))
     expect((await recentActivity(w.admin, { limit: 2 })).length).toBe(2)
     expect((await recentActivity(w.admin, { projectId: w.A.id })).every((r) => r.project_id === w.A.id)).toBe(true)
-    expect((await dashboardFor(w.admin, ON)).activity.length).toBeLessThanOrEqual(12)
+    expect((await dashboardFor(w.admin, ON)).activity.length).toBeLessThanOrEqual(6)
   })
 
   // Last in the file: these write rows through the operations themselves.

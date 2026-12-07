@@ -110,7 +110,7 @@ export function AccountMenu({ name, level }: { name: string; level: string }) {
         onClick={(e) => (open ? hide(false) : show(e.detail === 0))}
         onKeyDown={onButtonKey}
       >
-        {name} · {level}
+        {name}<span className={s.level}> · {level}</span>
         <svg className={s.caret} viewBox="0 0 10 10" aria-hidden="true" focusable="false">
           <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

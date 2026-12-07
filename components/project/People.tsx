@@ -40,7 +40,7 @@ export function People({ projectId, members, choices, staff }: {
             {staff ? (
               <button
                 type="button"
-                className="btn sm quiet"
+                className="textbtn"
                 style={{ marginLeft: 'auto' }}
                 aria-label={`Remove ${m.name}`}
                 disabled={pending}

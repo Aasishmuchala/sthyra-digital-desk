@@ -8,6 +8,7 @@ import { NoticeLink } from '@/app/notices/NoticeLink'
 import { LEVELS_LABEL } from '@/lib/domain'
 import type { User } from '@/lib/types'
 import { AccountMenu } from './AccountMenu'
+import { NavCurrent } from './NavCurrent'
 import { MARK, markStyle } from './mark'
 import s from './shell.module.css'
 
@@ -46,6 +47,7 @@ export function DeskBar({ user, current, q }: { user: User; current: Place; q?: 
           </Link>
         ))}
       </nav>
+      <NavCurrent />
       <div className={`row ${s.right}`}>
         <form className={s.searchForm} action="/search" method="get" role="search">
           <input

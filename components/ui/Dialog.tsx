@@ -20,17 +20,21 @@ export function Dialog({
   triggerClass = 'btn',
   startOpen = false,
   closeLabel = 'Close',
+  onClosed,
   children,
 }: {
   /** The heading, which is also the dialog's name. */
   title: string
-  /** The words on the button that opens it. */
-  trigger: string
+  /** The words on the button that opens it. `null`: no button of its own; the caller draws the Dialog with `startOpen`
+   *  when it is wanted and takes it away in `onClosed`. */
+  trigger: string | null
   triggerClass?: string
   /** Open as soon as the page loads (for a '?new=1' link). */
   startOpen?: boolean
   /** The words on the button in its corner ('Close', 'Cancel'). */
   closeLabel?: string
+  /** Called after it shuts (Esc, its corner button, or a form's close after a save). */
+  onClosed?: () => void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -52,9 +56,11 @@ export function Dialog({
 
   return (
     <>
-      <button ref={button} type="button" className={triggerClass} aria-haspopup="dialog" onClick={show}>
-        {trigger}
-      </button>
+      {trigger !== null ? (
+        <button ref={button} type="button" className={triggerClass} aria-haspopup="dialog" onClick={show}>
+          {trigger}
+        </button>
+      ) : null}
       <dialog
         ref={ref}
         className={s.dialog}
@@ -62,6 +68,7 @@ export function Dialog({
         onClose={() => {
           setOpen(false)
           button.current?.focus()
+          onClosed?.()
         }}
       >
         <div className={s.dialogHead}>

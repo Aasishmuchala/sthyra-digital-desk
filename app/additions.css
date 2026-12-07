@@ -1,5 +1,6 @@
 /* Rules the screens need on top of the approved stylesheet. app/globals.css is a byte copy of
-   design/project/desk.css and stays one; anything the app adds goes here. Layout only: no colours, no type. */
+   design/project/desk.css and stays one; anything the app adds goes here. Theme variables only: no colour of its own,
+   so every design works. */
 
 /* A hidden label (.sr is position: absolute) inside a table that scrolls sideways is placed against the page unless
    the scrolling box is its containing block; left alone, it makes a phone's whole page scroll sideways. */
@@ -8,3 +9,28 @@
 /* A panel in a row of tiles may be narrower than its widest line: what is inside wraps or scrolls. A grid item never
    shrinks below its content unless told to, so one wide table would widen the page. */
 .tiles > * { min-width: 0; }
+
+/* A figure in a count tile never breaks in the middle ("₹15,50, / 000"). On a phone the tiles are a wrapping row, so
+   a tile holding a long figure takes the room it needs instead of the 110 px of a grid track. */
+.count b { overflow-wrap: normal; white-space: nowrap; }
+@media (max-width: 640px) {
+  .counts { display: flex; flex-wrap: wrap; }
+  .count { flex: 1 1 110px; }
+}
+
+/* On a phone the top bar's links are one row that scrolls sideways, not two rows (components/shell/NavCurrent.tsx
+   brings the current page's link into view). */
+@media (max-width: 640px) {
+  .nav { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { flex: none; white-space: nowrap; }
+}
+
+/* A quiet action inside a row (Remove, Archive, Make primary): it reads as small text, not as a button, so a list of
+   people or contacts is not a column of outlines. */
+.textbtn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; border: 0; background: transparent; color: var(--ink3); font-family: var(--sans); font-size: 13px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.textbtn:hover { color: var(--ink); }
+.textbtn:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 1024px) {
+  .textbtn { min-height: 40px; }
+}
