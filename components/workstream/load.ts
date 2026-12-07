@@ -1,12 +1,14 @@
 // Server only: the reads behind the Workstream sections of one Project page, cut down to the plain data they draw
 // (./types.ts). Called from app/projects/[code]/page.tsx with the viewer; every read answers only what they may see.
+// On an archived Project no Deliverable offers a state change, the tasks line is marked hidden, and next month's Cycle
+// says why it is not made (as on a Project that is not Active).
 //   const ws = await loadSections(user, page, { on, cycle: sp.cycle, d: sp.d, archived })
 import { workstreamDetail } from '@/lib/workstreams'
 import { deliverableDetail, listDeliverables, type DeliverableRow } from '@/lib/deliverables'
 import { listLinks, type LinkRow } from '@/lib/links'
 import { cyclesOf, nextCycleMadeOn, nextMonth } from '@/lib/retainers'
 import { listTasks } from '@/lib/tasks'
-import { CATEGORIES_LABEL } from '@/lib/domain'
+import { CATEGORIES_LABEL, PROJECT_STATUSES_LABEL } from '@/lib/domain'
 import { dayOf, daysBetween } from '@/lib/format'
 import type { ProjectPage } from '@/lib/projects'
 import type { User } from '@/lib/types'
@@ -20,12 +22,12 @@ function linkView(l: LinkRow, viewer: User, where: string | null): LinkView {
   return { id: l.id, title: linkTitle(l.label, host), host, url: l.url, where, mine: l.added_by === viewer.id }
 }
 
-function deliverableView(d: DeliverableRow, on: string, link: DeliverableView['link']): DeliverableView {
+function deliverableView(d: DeliverableRow, on: string, link: DeliverableView['link'], locked: boolean): DeliverableView {
   return {
     id: d.id,
     name: d.name,
     state: d.state,
-    allowed: d.archived_at ? [] : d.allowed_states,
+    allowed: d.archived_at || locked ? [] : d.allowed_states,
     rounds_used: d.rounds_used,
     rounds_agreed: d.rounds_agreed,
     out_of_scope: d.out_of_scope && d.state !== 'delivered',
@@ -66,6 +68,10 @@ export async function loadSections(
     opts.d ? deliverableDetail(viewer, opts.d, on) : Promise.resolve(null),
   ])
   const names = new Map(page.workstreams.map((w) => [w.id, CATEGORIES_LABEL[w.category]]))
+  // An archived Project is a record: no Deliverable state changes, no tasks to count, and no next Cycle (the nightly
+  // job skips it, as it skips a Project that is not Active).
+  const archived = !!page.project.archived_at
+  const projectIs = archived ? 'archived' : page.project.status !== 'active' ? PROJECT_STATUSES_LABEL[page.project.status] : null
 
   const tiles: Loaded['tiles'] = {}
   const sections = await Promise.all(
@@ -113,7 +119,7 @@ export async function loadSections(
       const deliverables = viewRows.map((d) => {
         const own = links.find((l) => l.deliverable_id === d.id) ?? wsLinks[0]
         const host = own ? linkHost(own.url) : ''
-        return deliverableView(d, on, own ? { title: linkTitle(own.label, host), host, url: own.url } : null)
+        return deliverableView(d, on, own ? { title: linkTitle(own.label, host), host, url: own.url } : null, archived)
       })
       const shown = deliverables.filter((d) => !d.archived)
 
@@ -166,11 +172,14 @@ export async function loadSections(
           overdue: own.filter((t) => t.due_on && t.due_on < on).length,
           in_review: own.filter((t) => t.state === 'in_review').length,
           href: `/tasks?project=${encodeURIComponent(code)}&category=${w.category}`,
+          hidden: archived,
         },
         cycles,
         viewed,
         next_cycle:
-          ws.kind === 'retainer' ? { month, made_on: nextCycleMadeOn(on), made: cycles.some((c) => c.month === month) } : null,
+          ws.kind === 'retainer'
+            ? { month, made_on: nextCycleMadeOn(on), made: cycles.some((c) => c.month === month), project_is: projectIs }
+            : null,
         settled,
         history: h
           ? {

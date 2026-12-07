@@ -1,8 +1,9 @@
 // The Workstreams of a Project page, one section each in the mock-up's order (./Section.tsx), each with
 // id="ws-<category>" so /projects/SD-26-011#ws-website lands on it. Under them: the note on Deliverable states, and for
 // Admin and Manager the archived Workstreams (with "Show archived") and the quiet "Show archived" / "Hide archived"
-// link. Server component; plain data in from ./load.ts.
-//   <Workstreams sections={ws.sections} on={on} staff={staff} people={people} query={{ cycle, archived }} archived={…} />
+// link. On an archived Project (`locked`) the note leaves out how to change a Deliverable state, since nothing can be
+// changed there. Server component; plain data in from ./load.ts.
+//   <Workstreams sections={ws.sections} on={on} staff={staff} people={people} query={{ cycle, archived }} archived={…} locked={…} />
 import Link from 'next/link'
 import { CATEGORIES_LABEL, type Category } from '@/lib/domain'
 import { Empty } from '@/components/ui/Empty'
@@ -21,7 +22,7 @@ function search(q: { cycle?: string | null; archived?: boolean; d?: string | nul
   return s ? `?${s}` : ''
 }
 
-export function Workstreams({ code, sections, on, staff, people, query, archivedWorkstreams }: {
+export function Workstreams({ code, sections, on, staff, people, query, archivedWorkstreams, locked }: {
   code: string
   sections: SectionView[]
   on: string
@@ -31,6 +32,8 @@ export function Workstreams({ code, sections, on, staff, people, query, archived
   query: { cycle: string | null; archived: boolean }
   /** The archived Workstreams, listed only with "Show archived" (Admin and Manager). */
   archivedWorkstreams: { id: string; category: Category }[]
+  /** The Project is archived: a record, with nothing to select. */
+  locked?: boolean
 }) {
   const base = `/projects/${code}`
   const hrefsFor = (w: SectionView): Hrefs => {
@@ -69,7 +72,7 @@ export function Workstreams({ code, sections, on, staff, people, query, archived
       ) : null}
 
       <p className="small" style={{ marginTop: 18 }}>
-        Deliverable state is set by hand for now: select a state to change it. Revision rounds count the client&apos;s requests for changes, two agreed by
+        {locked ? null : 'Deliverable state is set by hand for now: select a state to change it. '}Revision rounds count the client&apos;s requests for changes, two agreed by
         default. Internal review is not a round.
       </p>
       {staff ? (

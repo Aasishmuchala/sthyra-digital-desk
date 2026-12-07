@@ -34,7 +34,9 @@ import { loadSections } from '@/components/workstream/load'
 // shows a Retainer's earlier Cycle, `?archived=1` lists archived Deliverables and Workstreams). Every control and the notes are for Admin and Manager; a Member sees why they
 // see the Project, no values, and the Client as plain text. A Project the viewer may not see answers 404.
 // An archived Project still opens, for everyone who could open it before: a line under the breadcrumb says so (with
-// "Restore project" for Admin and Manager) and every control that changes something is withheld (`mayEdit`).
+// "Restore project" for Admin and Manager) and every control that changes something is withheld (`mayEdit`, and
+// `locked` for the parts that also serve a Member: notes, Working files, the note under the sections). The
+// Workstream sections read it from the Project themselves (components/workstream/load.ts).
 const BLOCK = { display: 'block' } as const
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -144,6 +146,7 @@ export default async function ProjectPage({ params, searchParams }: {
               people={people}
               query={{ cycle: cycle ?? null, archived: showArchived }}
               archivedWorkstreams={page.archived_workstreams}
+              locked={archived}
             />
           </div>
 
@@ -205,7 +208,7 @@ export default async function ProjectPage({ params, searchParams }: {
             </section>
 
             <section className="panel" aria-labelledby="people">
-              <People projectId={p.id} members={members} choices={choices} staff={mayEdit} />
+              <People projectId={p.id} members={members} choices={choices} staff={staff} canEdit={mayEdit} />
             </section>
 
             <WorkingFiles
@@ -214,6 +217,7 @@ export default async function ProjectPage({ params, searchParams }: {
               canAdd={!archived && can(user, 'link.add', { onProject })}
               staff={!archived && can(user, 'link.archive', { addedByMe: false })}
               workstreams={page.workstreams.map((w) => ({ id: w.id, name: CATEGORIES_LABEL[w.category] }))}
+              locked={archived}
             />
 
             <section className="panel" aria-labelledby="activity">
@@ -239,6 +243,7 @@ export default async function ProjectPage({ params, searchParams }: {
                 <Notes
                   projectId={p.id}
                   on={on}
+                  locked={archived}
                   notes={notes.map((x) => ({ id: x.id, kind: x.kind, body: x.body, happened_on: x.happened_on, author_name: x.author_name, mine: x.author_id === user.id || user.level === 'admin' }))}
                 />
               </section>

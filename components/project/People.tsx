@@ -1,7 +1,8 @@
 'use client'
 // The People on a Project. Admin and Manager add someone from the team ("Add person") and take someone off ("Remove
-// <name>"), which is refused while they still have open tasks here; the refusal stays under the list. A Member sees
-// the list and why they see the Project. Each person shows their work (`job`), else their Departments.
+// <name>"), which is refused while they still have open tasks here; the refusal stays under the list (`canEdit`: not on
+// an archived Project). `staff` chooses the closing line: Admin and Manager read why Members see it, a Member why they
+// do. Each person shows their work (`job`), else their Departments.
 import { Avatar } from '@/components/ui/Avatar'
 import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { Empty } from '@/components/ui/Empty'
@@ -10,12 +11,15 @@ import { addPerson, removePerson } from '@/app/projects/actions'
 
 export type Member = { user_id: string; name: string; about: string | null }
 
-export function People({ projectId, members, choices, staff }: {
+export function People({ projectId, members, choices, staff, canEdit }: {
   projectId: string
   members: Member[]
   /** The team who are not on it yet; empty for a Member. */
   choices: { id: string; name: string; about: string | null }[]
+  /** Admin or Manager: chooses the closing sentence. */
   staff: boolean
+  /** May add and remove people now (staff, and the Project is not archived). */
+  canEdit: boolean
 }) {
   const { pending, error, act } = useAct()
   return (
@@ -24,7 +28,7 @@ export function People({ projectId, members, choices, staff }: {
         <h2 className="h2" id="people">People</h2>
         <div className="row" style={{ gap: 10 }}>
           <span className="code">{members.length}</span>
-          {staff && choices.length > 0 ? (
+          {canEdit && choices.length > 0 ? (
             <Dialog title="Add a person to this project" trigger="Add person" triggerClass="btn sm quiet">
               <AddForm projectId={projectId} choices={choices} />
             </Dialog>
@@ -37,7 +41,7 @@ export function People({ projectId, members, choices, staff }: {
           <li key={m.user_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < members.length - 1 ? '1px solid var(--line)' : undefined }}>
             <Avatar name={m.name} beside />
             <span>{m.name}{m.about ? <span className="small" style={{ display: 'block' }}>{m.about}</span> : null}</span>
-            {staff ? (
+            {canEdit ? (
               <button
                 type="button"
                 className="textbtn"

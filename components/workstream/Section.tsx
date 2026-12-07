@@ -2,7 +2,9 @@
 // Delayed, Blocked and Out of scope chips; the Stage strip (a Retainer's: the Cycle being viewed); its Milestones and
 // open tasks; its Deliverables; for a Retainer its other Cycles, next month's and the Retainer's controls. A Fixed-scope
 // one at its last Stage with every Deliverable done is drawn short, as the mock-up's first panel. Controls are drawn
-// only for those who may use them (`powers`, from can() in the page). Server component; plain data in.
+// only for those who may use them (`staff`, from can() in the page). On an archived Project the tasks line reads
+// "Hidden until the project is restored", and on one archived or not Active a running Retainer says next month's Cycle
+// is not made, with no "Create it now". Server component; plain data in.
 import Link from 'next/link'
 import { CATEGORIES_LABEL } from '@/lib/domain'
 import { fmtShort } from '@/lib/format'
@@ -53,6 +55,7 @@ function Chips({ w }: { w: SectionView }) {
 
 function TasksLine({ w }: { w: SectionView }) {
   const t = w.tasks
+  if (t.hidden) return <span className="small">Hidden until the project is restored</span>
   if (t.open === 0) return <Link href={t.href}>No open tasks</Link>
   return (
     <Link href={t.href}>
@@ -232,7 +235,10 @@ export function Section({ w, on, staff, people, hrefs }: { w: SectionView; on: s
                     : `${c.deliverables_delivered} of ${c.deliverables_total} Deliverables delivered`}
               </p>
             ))}
-          {w.next_cycle && !w.next_cycle.made && w.retainer_status === 'running' ? (
+          {w.next_cycle && !w.next_cycle.made && w.retainer_status === 'running' && w.next_cycle.project_is ? (
+            <p className="small">While the project is {w.next_cycle.project_is}, the {cycleName(w.next_cycle.month)} cycle is not made.</p>
+          ) : null}
+          {w.next_cycle && !w.next_cycle.made && w.retainer_status === 'running' && !w.next_cycle.project_is ? (
             <p className="small">
               The {cycleName(w.next_cycle.month)} cycle&apos;s tasks are created on {fmtShort(w.next_cycle.made_on)}, five days before the month starts.
               {staff ? <> <CreateCycleNow id={w.id} /></> : null}
