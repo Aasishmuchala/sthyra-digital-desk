@@ -644,3 +644,59 @@ describe('wrong-shaped arguments', () => {
     }
   })
 })
+
+describe('a move names the Stage it moves to', () => {
+  const moves = (subject: string) =>
+    all<{ old_value: string | null; new_value: string | null }>("SELECT old_value, new_value FROM activity WHERE subject_id = ? AND kind = 'stage' ORDER BY at, id", subject)
+
+  it('two moves to the same Stage at once: one change, one activity row, the start not stamped again', async () => {
+    const project = await projectStarting('SD-26-092', '2026-12-01')
+    const id = madeId(await ws.addWorkstream(w.manager, project, { category: 'website' }, '2026-12-01'))
+    const stages = await stagesOf(id)
+    const both = await Promise.all([ws.setStage(w.manager, id, stages[1].id, '2026-12-07'), ws.setStage(w.admin, id, stages[1].id, '2026-12-08')])
+    expect(both).toEqual([OK, OK])
+    expect((await row(id))?.stage_id).toBe(stages[1].id)
+    expect(await moves(id)).toEqual([{ old_value: 'Discovery', new_value: 'Wireframes' }])
+    const after = await stagesOf(id)
+    expect([after[0].finished_on, after[1].started_on]).toEqual([expect.stringMatching(/^2026-12-0[78]$/), after[0].finished_on])
+    // A later press from a page that still offers Wireframes changes nothing.
+    expect(await ws.setStage(w.manager, id, stages[1].id, '2026-12-09')).toEqual(OK)
+    expect(await moves(id)).toHaveLength(1)
+    expect((await stagesOf(id))[1].started_on).toBe(after[1].started_on)
+  })
+
+  it('a move back from Development to Design makes Design current, with one "Moved the Stage" row', async () => {
+    const project = await projectStarting('SD-26-093', '2026-12-01')
+    const id = madeId(await ws.addWorkstream(w.manager, project, { category: 'website' }, '2026-12-01'))
+    madeId(await ws.addStage(w.manager, id, 'Development', 3))
+    const stages = await stagesOf(id)
+    const [design, development] = [stages[2], stages[3]]
+    expect([design.name, development.name]).toEqual(['Design', 'Development'])
+    expect(await ws.setStage(w.manager, id, development.id, '2026-12-10')).toEqual(OK)
+    expect(await ws.setStage(w.manager, id, design.id, '2026-12-11')).toEqual(OK)
+    expect((await row(id))?.stage_id).toBe(design.id)
+    expect(await moves(id)).toEqual([
+      { old_value: 'Discovery', new_value: 'Development' },
+      { old_value: 'Development', new_value: 'Design' },
+    ])
+    expect(await all("SELECT what FROM activity WHERE subject_id = ? AND kind = 'stage' AND old_value = 'Development'", id)).toEqual([{ what: 'Moved the Stage' }])
+    const after = await stagesOf(id)
+    expect(after[2]).toMatchObject({ started_on: '2026-12-11', finished_on: null })
+    expect(after[3]).toMatchObject({ started_on: '2026-12-10', finished_on: '2026-12-11' })
+  })
+
+  it('a Retainer\'s Cycle: two moves to the same Stage at once write one row; a move back writes its own', async () => {
+    const project = await projectStarting('SD-26-094', '2026-12-01')
+    const id = madeId(await ws.addWorkstream(w.manager, project, { category: 'social_media' }, '2026-12-01'))
+    const cycle = (await get<{ id: string }>('SELECT id FROM cycles WHERE workstream_id = ?', id))!.id
+    const stages = await stagesOf(id)
+    const both = await Promise.all([ws.setCycleStage(w.manager, cycle, stages[2].id, '2026-12-07'), ws.setCycleStage(w.admin, cycle, stages[2].id, '2026-12-07')])
+    expect(both).toEqual([OK, OK])
+    expect(await ws.setCycleStage(w.manager, cycle, stages[0].id, '2026-12-08')).toEqual(OK)
+    expect(await moves(cycle)).toEqual([
+      { old_value: 'Plan', new_value: 'Publish' },
+      { old_value: 'Publish', new_value: 'Plan' },
+    ])
+    expect(await get('SELECT stage_id FROM cycles WHERE id = ?', cycle)).toEqual({ stage_id: stages[0].id })
+  })
+})

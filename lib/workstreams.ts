@@ -307,8 +307,9 @@ export async function skipStage(actor: User, stageId: string, skipped: boolean):
   return ok(null)
 }
 
-/** Moves a Fixed-scope Workstream to one of its live Stages. The Stage left is finished on `on`; the Stage entered
- * starts on `on` (if it never started) and dates its open, undated `stage:N` tasks from `on`. */
+/** Moves a Fixed-scope Workstream to one of its live Stages, forward or back ("Move to next stage" and "Make current"
+ * both name the Stage). The Stage left is finished on `on`; the Stage entered starts on `on` (if it never started) and
+ * dates its open, undated `stage:N` tasks from `on`. Already there: nothing changes and nothing is recorded. */
 export async function setStage(actor: User, workstreamId: string, stageId: string, on = today()): Promise<Result> {
   const found = await editable(actor, workstreamFor(workstreamId, actor))
   if (!found.ok) return found
@@ -323,13 +324,21 @@ async function moveTo(actor: User, found: Found<Workstream>, stageId: string, on
   if (!stage) return fail(NOT_FOUND)
   if (stage.skipped) return fail('That stage is skipped.')
   if (w.stage_id === stageId) return ok(null)
-  await tx(async () => {
-    if (w.stage_id) await run('UPDATE workstream_stages SET finished_on = ? WHERE id = ?', on, w.stage_id)
+  // Read again under a lock: of two moves at once, the second finds the Workstream already there and changes nothing.
+  const moved = await tx(async (): Promise<{ from: string | null } | string | null> => {
+    const now = await get<{ stage_id: string | null; done_on: string | null }>('SELECT stage_id, done_on FROM workstreams WHERE id = ? FOR UPDATE', w.id)
+    if (!now) return NOT_FOUND
+    if (now.done_on) return REOPEN_FIRST
+    if (now.stage_id === stageId) return null
+    if (now.stage_id) await run('UPDATE workstream_stages SET finished_on = ? WHERE id = ?', on, now.stage_id)
     await run('UPDATE workstream_stages SET started_on = COALESCE(started_on, ?), finished_on = NULL WHERE id = ?', on, stageId)
     await run('UPDATE workstreams SET stage_id = ? WHERE id = ?', stageId, w.id)
     await dateStageTasks(w.id, stageId, on, null)
+    return { from: now.stage_id }
   })
-  await record(actor, { ...base(w, found.project), kind: 'stage', what: 'Moved the Stage', from: await stageName(w.stage_id), to: stage.name, detail: label(w) })
+  if (typeof moved === 'string') return fail(moved)
+  if (!moved) return ok(null)
+  await record(actor, { ...base(w, found.project), kind: 'stage', what: 'Moved the Stage', from: await stageName(moved.from), to: stage.name, detail: label(w) })
   return ok(null)
 }
 
@@ -346,15 +355,20 @@ async function moveCycle(actor: User, found: Found<Cycle>, stageId: string, on: 
   if (!stage) return fail(NOT_FOUND)
   if (stage.skipped) return fail('That stage is skipped.')
   if (c.stage_id === stageId) return ok(null)
-  await tx(async () => {
+  // As moveTo: the Cycle is read again under a lock, so the same move twice writes once.
+  const moved = await tx(async (): Promise<{ from: string | null } | null> => {
+    const now = await get<{ stage_id: string | null }>('SELECT stage_id FROM cycles WHERE id = ? FOR UPDATE', c.id)
+    if (!now || now.stage_id === stageId) return null
     await run('UPDATE cycles SET stage_id = ? WHERE id = ?', stageId, c.id)
     await dateStageTasks(c.workstream_id, stageId, on, c.id)
+    return { from: now.stage_id }
   })
+  if (!moved) return ok(null)
   await record(actor, {
     kind: 'stage',
     what: 'Moved the Stage',
     subject: { type: 'cycle', id: c.id },
-    from: await stageName(c.stage_id),
+    from: await stageName(moved.from),
     to: stage.name,
     detail: c.month,
     projectId: found.project.id,
