@@ -96,4 +96,25 @@ describe('the morning digest', () => {
     expect(text).toContain('Late 15 · Kaveri Heights identity · was due 1 Mar 2027')
     expect(text).not.toMatch(/Late 15[^\n]*\nand/)
   })
+
+  it('leaves out a task of a Project the person was taken off, and a task of an archived Workstream', async () => {
+    await reset()
+    await run('UPDATE tasks SET due_on = NULL')
+    const tasks = await import('@/lib/tasks')
+    const { removeMember } = await import('@/lib/projects')
+    await run("UPDATE tasks SET state = 'done' WHERE assignee_id = ?", w.memberB.id)
+    expect(await removeMember(w.manager, w.B.id, w.memberB.id)).toEqual({ ok: true, data: null })
+    expect(await tasks.setTaskState(w.manager, w.B.task, 'in_progress')).toEqual({ ok: true, data: null })
+    await run('UPDATE tasks SET due_on = ? WHERE id = ?', ON, w.B.task)
+
+    const ws = await put('workstreams', {
+      id: newId(), project_id: w.A.id, category: 'social_media', kind: 'fixed', archived_at: '2027-03-01T00:00:00.000Z', created_at: '2026-11-02T04:30:00.000Z',
+    })
+    await addTask({ id: w.A.id, workstream: ws }, w.memberA.id, 'On an archived workstream', ON)
+
+    expect(await sendMorningDigest(ON)).toEqual({ sent: 0 })
+    expect(await mails()).toEqual([])
+    expect(await notices(w.memberB.id)).toEqual([])
+    expect(await notices(w.memberA.id)).toEqual([])
+  })
 })

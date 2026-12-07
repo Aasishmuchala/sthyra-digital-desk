@@ -8,7 +8,7 @@ import { queueEmail } from '@/lib/notify/mail'
 const MAX_LINES = 15
 const HREF = '/tasks?who=me'
 
-type Person = { id: string; name: string; email: string }
+type Person = { id: string; name: string; email: string; level: string }
 type Row = { title: string; project_name: string; due_on: string }
 
 const list = (head: string, lines: string[], total: number) => {
@@ -18,13 +18,15 @@ const list = (head: string, lines: string[], total: number) => {
 }
 
 async function digestFor(p: Person, on: string): Promise<boolean> {
+  // Only tasks the person may see, as listTasks: unarchived Workstreams, and for a Member the Projects they are on.
   const rows = await all<Row>(
     `SELECT t.title, pr.name AS project_name, t.due_on
-       FROM tasks t JOIN projects pr ON pr.id = t.project_id
-      WHERE t.assignee_id = ? AND t.archived_at IS NULL AND t.state <> 'done'
+       FROM tasks t JOIN projects pr ON pr.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
+      WHERE t.assignee_id = ? AND t.archived_at IS NULL AND t.state <> 'done' AND w.archived_at IS NULL
         AND pr.archived_at IS NULL AND pr.status = 'active' AND t.due_on IS NOT NULL AND t.due_on <= ?
+        AND (? <> 'member' OR pr.id IN (SELECT project_id FROM project_members WHERE user_id = ?))
       ORDER BY t.due_on, t.title, t.id`,
-    p.id, on,
+    p.id, on, p.level, p.id,
   )
   const due = rows.filter((r) => r.due_on === on)
   const late = rows.filter((r) => r.due_on < on)
@@ -55,7 +57,7 @@ export async function sendMorningDigest(on: string = today()): Promise<{ sent: n
   let sent = 0
   try {
     const people = await all<Person>(
-      "SELECT id, name, email FROM users WHERE active = 1 AND digest = 1 AND level IN ('admin', 'manager', 'member') ORDER BY id",
+      "SELECT id, name, email, level FROM users WHERE active = 1 AND digest = 1 AND level IN ('admin', 'manager', 'member') ORDER BY id",
     )
     for (const p of people) {
       try {
