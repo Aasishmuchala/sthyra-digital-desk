@@ -1,0 +1,17 @@
+# What never goes to Vercel: local data, local databases, settings files with passwords, builds and test output.
+node_modules
+.next
+.next-*
+.data
+.data-test
+.data-join
+.pg
+.env
+.env.*
+!.env.example
+.checks
+.claude
+test-results
+playwright-report
+*.tsbuildinfo
+.data-staging
