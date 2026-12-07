@@ -36,9 +36,10 @@ export async function search(viewer: User, q: string): Promise<SearchResult> {
   const projects = (
     await all<{ id: string; code: string; name: string; client_name: string }>(
       `SELECT p.id, p.code, p.name, c.name AS client_name FROM projects p JOIN clients c ON c.id = p.client_id
-        WHERE ${scope.sql} AND p.archived_at IS NULL AND (p.name ILIKE ? OR p.code ILIKE ?)
+        WHERE ${scope.sql} AND p.archived_at IS NULL AND (p.name ILIKE ? OR p.code ILIKE ? OR c.name ILIKE ?)
         ORDER BY p.code DESC LIMIT ${LIMIT}`,
       ...scope.params,
+      pattern,
       pattern,
       pattern,
     )

@@ -106,7 +106,8 @@ describe('dashboardFor', () => {
     expect(d.deliverables.withClient.map((x) => x.name)).toEqual(['Kaveri Heights identity: first options'])
     expect(d.deliverables.internalReview).toEqual([])
     expect(d.milestones.map((m) => m.name)).toEqual(['Handover signed off'])
-    expect(d.attention).toEqual({ delayedWorkstreams: 0, blockedWorkstreams: 0, delayedDeliverables: 1, outOfScope: 0 })
+    expect(d.attention).toMatchObject({ delayedWorkstreams: 0, blockedWorkstreams: 0, delayedDeliverables: 1, outOfScope: 0 })
+    expect(d.attention.rows.map((r) => r.kind)).toEqual(['deliverable_delayed'])
     expect(d.nextCycleOn).toBeNull()
   })
 
@@ -126,7 +127,7 @@ describe('dashboardFor', () => {
     expect(d.enquiries?.open.map((e) => e.title)).toEqual(['Launch campaign for Kaveri Gardens'])
     expect(d.newClients?.map((c) => c.name)).toEqual(['Fresh Co'])
     const arjun = d.workload?.find((p) => p.name === 'Arjun Member')
-    expect(arjun).toEqual({ user_id: w.memberA.id, name: 'Arjun Member', open: 6, overdue: 1 })
+    expect(arjun).toEqual({ user_id: w.memberA.id, name: 'Arjun Member', open: 6, overdue: 1, departments: [], job: null })
   })
 
   it('an unassigned subtask, an archived task and an archived Project are in no count or list', async () => {
