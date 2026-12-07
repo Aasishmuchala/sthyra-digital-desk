@@ -374,7 +374,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
   const TK: Record<string, string> = {}
   const task = async (key: string, o: {
     ws: string; title: string; who: string | null; due: string | null; pri?: string; state?: string; del?: string; rev?: string
-    done?: string; parent?: string; created?: string; creator?: string; hours?: number
+    done?: string; parent?: string; created?: string; creator?: string; hours?: number; repeats?: boolean
   }): Promise<string> => {
     const w = W[o.ws]
     const state = o.state ?? 'todo'
@@ -384,7 +384,7 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
       id: tid, project_id: w.projectId, workstream_id: w.id, cycle_id: w.cycle, stage_id: w.stage[w.cur],
       deliverable_id: o.del ? DEL[o.del] : null, parent_id: o.parent ? TK[o.parent] : null, title: o.title,
       assignee_id: o.who ? P[o.who] : null, reviewer_id: o.rev ? P[o.rev] : null, state, priority: o.pri ?? 'normal',
-      due_on: o.due ? D(o.due) : null, estimate_hours: o.hours ?? null,
+      due_on: o.due ? D(o.due) : null, estimate_hours: o.hours ?? null, recurring: o.repeats ? 1 : 0,
       done_at: state === 'done' ? T(o.done ?? o.due ?? SPEC_TODAY, '17:30') : null, sort: tsort++,
       created_by: P[o.creator ?? MANAGER[w.project]], created_at: T(o.created ?? addDays(o.due ?? SPEC_TODAY, -10), '10:00'),
     })
@@ -466,7 +466,8 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
     ['Farah Khan', '012sm', 'Schedule batch 2', '2026-12-17'],
     ['Farah Khan', '012sm', 'Check every scheduled post against the calendar', '2026-12-18'],
   ]
-  for (const [i, [who, wkey, title, due]] of more.entries()) await task(`more${i}`, { ws: wkey, title, who, due })
+  // In a Retainer's Cycle these come from the Template, so they repeat: the job copies them into the next Cycle.
+  for (const [i, [who, wkey, title, due]] of more.entries()) await task(`more${i}`, { ws: wkey, title, who, due, repeats: !!W[wkey].cycle })
 
   // ---------------------------------------------------------------- Activity (the Dashboard's "Recent activity")
   const act = (who: string, when: [string, string], what: string, kind: string, o: { project?: string; type?: string; subject?: string; from?: string; to?: string } = {}) =>

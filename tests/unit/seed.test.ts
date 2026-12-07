@@ -110,6 +110,20 @@ describe('the demo desk', () => {
     expect(await count(`SELECT 1 FROM tasks WHERE ${open} AND due_on <= ?`, addDays(TODAY, 7))).toBe(18)
   })
 
+  it("marks the Retainers' Template tasks as repeating, so the next Cycle gets them, and the month's one-offs as not", async () => {
+    const rows = await db.all<{ code: string; category: string; n: number }>(
+      `SELECT p.code, w.category, count(*)::int AS n FROM tasks t JOIN workstreams w ON w.id = t.workstream_id JOIN projects p ON p.id = w.project_id
+        WHERE t.recurring = 1 GROUP BY 1, 2 ORDER BY 1, 2`,
+    )
+    expect(rows).toEqual([
+      { code: 'SD-26-011', category: 'social_media', n: 2 },
+      { code: 'SD-26-012', category: 'performance_marketing', n: 4 },
+      { code: 'SD-26-012', category: 'social_media', n: 4 },
+    ])
+    expect(await count('SELECT 1 FROM tasks WHERE recurring = 1 AND cycle_id IS NULL')).toBe(0)
+    expect(await count("SELECT 1 FROM tasks WHERE recurring = 0 AND title IN ('Set up December ad sets', 'Storyboard for reel 04', 'Schedule week 2 posts')")).toBe(3)
+  })
+
   it.each(PEOPLE)("matches the People table for %s: %i open, %i due this week, %i overdue", async (name, open, week, late) => {
     const { addDays } = await import('@/lib/format')
     const base = "FROM tasks t JOIN users u ON u.id = t.assignee_id WHERE u.name = ? AND t.parent_id IS NULL AND t.state <> 'done' AND t.archived_at IS NULL"
