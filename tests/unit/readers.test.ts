@@ -361,7 +361,7 @@ describe('recentActivity', () => {
     if (!won.ok) throw new Error(won.error)
     const projectId = won.data.projectId
     expect(await addMember(w.manager, projectId, w.memberA.id)).toEqual({ ok: true, data: null })
-    const aboutEnquiry = (rows: { subject_type: string | null }[]) => rows.filter((r) => r.subject_type === 'enquiry')
+    const aboutEnquiry = <R extends { subject_type: string | null }>(rows: R[]) => rows.filter((r) => r.subject_type === 'enquiry')
     expect(aboutEnquiry(await recentActivity(w.memberA, { projectId }))).toEqual([])
     expect(aboutEnquiry(await recentActivity(w.memberA, { limit: 200 }))).toEqual([])
     expect(aboutEnquiry(await recentActivity(w.manager, { projectId })).map((r) => r.what)).toContain('Marked the enquiry Won')
