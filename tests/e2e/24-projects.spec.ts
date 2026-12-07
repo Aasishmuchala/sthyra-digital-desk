@@ -50,6 +50,28 @@ test('Meera filters the list by Manager', async ({ as }) => {
   await expect(main(meera).getByText('SD-26-013', { exact: true })).toHaveCount(0)
 })
 
+test('Meera filters the list by Category and by Client', async ({ as }) => {
+  const meera = await as(person('manager', 'Meera'))
+  await meera.goto('/projects', { waitUntil: 'networkidle' })
+  const listed = async (code: string, shown: boolean) =>
+    expect(main(meera).getByText(code, { exact: true }), code).toHaveCount(shown ? 1 : 0)
+  await main(meera).getByLabel('Category', { exact: true }).selectOption({ label: 'Website' })
+  await meera.waitForURL((u) => u.searchParams.get('category') === 'website')
+  for (const code of ['SD-26-009', 'SD-26-011', 'SD-26-013']) await listed(code, true)
+  for (const code of ['SD-26-012', 'SD-26-015']) await listed(code, false)
+
+  await main(meera).getByLabel('Client', { exact: true }).selectOption({ label: 'Aranya Living' })
+  await meera.waitForURL((u) => u.searchParams.get('client') !== null)
+  expect(new URL(meera.url()).searchParams.get('category')).toBe('website')
+  await listed('SD-26-011', true)
+  for (const code of ['SD-26-009', 'SD-26-012', 'SD-26-013', 'SD-26-015']) await listed(code, false)
+
+  await main(meera).getByLabel('Category', { exact: true }).selectOption({ label: 'All categories' })
+  // The form sends an empty `category=` for "All categories"; the page ignores it, and the Client stays.
+  await meera.waitForURL((u) => !u.searchParams.get('category') && !!u.searchParams.get('client'))
+  await listed('SD-26-011', true)
+})
+
 test('adding Dev Malhotra to SD-26-013 gives him a notice', async ({ as }) => {
   expect(await member('SD-26-013', 'Dev Malhotra'), 'Dev is not on SD-26-013 yet').toBe(0)
   const dev = await userId('Dev Malhotra')
@@ -133,6 +155,8 @@ test('Zoya sees only SD-26-011, no values, no controls, and a 404 for SD-26-009'
   expect(await main(zoya).innerText()).not.toContain('₹')
   await expect(main(zoya).getByRole('link', { name: 'Go to Enquiries' })).toHaveCount(0)
   await expect(main(zoya).getByLabel('Manager', { exact: true })).toHaveCount(0)
+  await expect(main(zoya).getByLabel('Category', { exact: true })).toHaveCount(0)
+  await expect(main(zoya).getByLabel('Client', { exact: true })).toHaveCount(0)
   // The Client is plain text for a Member.
   await expect(main(zoya).getByRole('link', { name: 'Aranya Living' })).toHaveCount(0)
 
