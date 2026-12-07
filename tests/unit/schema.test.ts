@@ -221,3 +221,29 @@ describe('the local-only switches do nothing on Vercel', () => {
     expect(await prepareIn('demohosted', { DESK_DEMO: '1', VERCEL: '1' })).toBe(0)
   }, 120_000)
 })
+
+describe('a hosted desk never makes its tables in the public schema', () => {
+  it('prepare() on Vercel refuses when the login lands in public, says what to do, and makes nothing', async () => {
+    const sql = freshDb('pub', 'public')
+    try {
+      const made = withEnv({ VERCEL: '1', DESK_DEMO: undefined }, async () => (await import('@/lib/schema')).prepare(sql))
+      await expect(made).rejects.toThrow(/ddesk_app.*DEPLOY\.md/s)
+      const [{ users }] = await sql.unsafe<{ users: string | null }[]>("SELECT to_regclass('users')::text AS users")
+      expect(users).toBeNull()
+    } finally {
+      await sql.end()
+    }
+  }, 60_000)
+
+  it('makes them in its own schema on Vercel, and in public off Vercel', async () => {
+    expect(await prepareIn('own', { VERCEL: '1', DESK_DEMO: undefined })).toBe(0)
+    const sql = freshDb('local', 'public')
+    try {
+      await withEnv({ VERCEL: undefined, DESK_DEMO: undefined }, async () => (await import('@/lib/schema')).prepare(sql))
+      const [{ users }] = await sql.unsafe<{ users: string | null }[]>("SELECT to_regclass('public.users')::text AS users")
+      expect(users).toBe('users')
+    } finally {
+      await sql.end()
+    }
+  }, 60_000)
+})

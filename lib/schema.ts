@@ -582,6 +582,9 @@ CREATE INDEX IF NOT EXISTS digest_runs_by_user ON digest_runs(user_id);
 // The demo desk is for this Mac only: on Vercel DESK_DEMO is ignored, so a hosted desk never gets the demo people and
 // their known passwords.
 const demo = () => process.env.DESK_DEMO === '1' && !process.env.VERCEL
+const PUBLIC_REFUSED =
+  "The desk will not make its tables in the database's public schema. Put the desk's own login (ddesk_app) in " +
+  'DATABASE_URL, so its tables go in its private schema ddesk, then deploy again: see DEPLOY.md, part A, step 3.'
 const wanted = [BASE_NAME, ...migrations.map((m) => m.name)]
 
 /** True when every change is recorded and no demo seed or Template seed is owed. One query; a missing table means "not yet". */
@@ -659,6 +662,12 @@ export async function prepare(sql: postgres.Sql): Promise<void> {
       `SELECT to_regclass('migrations') IS NOT NULL AND to_regclass('users') IS NOT NULL AS ok`,
     )
     if (ok && (await upToDate(t))) return
+    // A hosted desk signs in as its own login, whose tables go in its own schema; the `postgres` login would put them
+    // in `public`, next to anything else in that Supabase project (and where Supabase's data service can reach them).
+    if (process.env.VERCEL) {
+      const [{ schema }] = await t.unsafe<{ schema: string | null }[]>('SELECT current_schema() AS schema')
+      if (!schema || schema === 'public') throw new Error(PUBLIC_REFUSED)
+    }
     await t.unsafe('CREATE EXTENSION IF NOT EXISTS citext').simple()
     await t.unsafe('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)').simple()
     const done = new Set((await t.unsafe<{ name: string }[]>('SELECT name FROM migrations')).map((r) => r.name))
