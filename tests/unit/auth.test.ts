@@ -94,3 +94,22 @@ describe('senderAddress: where a request came from', () => {
     expect(senderAddress('', '', null)).toBeNull()
   })
 })
+
+describe('the session cookie', () => {
+  const name = async (vars: Record<string, string | undefined>) => {
+    for (const [k, v] of Object.entries(vars)) vi.stubEnv(k, v)
+    try {
+      jar.clear()
+      await auth.signIn('u-member@example.com', PASSWORD)
+      return [...jar.keys()]
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }
+
+  it('is __Host- in production, and DESK_INSECURE_COOKIES=1 drops it only off Vercel', async () => {
+    expect(await name({ NODE_ENV: 'production', DESK_INSECURE_COOKIES: undefined, VERCEL: undefined })).toEqual(['__Host-ddesk_session'])
+    expect(await name({ NODE_ENV: 'production', DESK_INSECURE_COOKIES: '1', VERCEL: undefined })).toEqual(['ddesk_session'])
+    expect(await name({ NODE_ENV: 'production', DESK_INSECURE_COOKIES: '1', VERCEL: '1' })).toEqual(['__Host-ddesk_session'])
+  })
+})

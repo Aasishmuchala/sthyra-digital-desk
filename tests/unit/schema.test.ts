@@ -2,6 +2,9 @@
 // lib/domain.ts, and that nothing a business table points at is deleted along with it. The Template list is replaced
 // here by one small Template, so the one-time Template seed is exercised too.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { join, resolve } from 'node:path'
+import postgres from 'postgres'
 import { put, useTempDb } from './helpers/tempdb'
 
 vi.mock('@/lib/templates-seed', () => ({
@@ -169,4 +172,52 @@ describe('the starting Templates', () => {
     await db.get('SELECT 1 AS one')
     expect((await seeded()).length).toBe(6)
   })
+})
+
+/** Sets the variables for the length of `work`, then puts back what was there. */
+async function withEnv<T>(vars: Record<string, string | undefined>, work: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]))
+  const set = (v: Record<string, string | undefined>) => {
+    for (const [k, x] of Object.entries(v)) {
+      if (x === undefined) delete process.env[k]
+      else process.env[k] = x
+    }
+  }
+  set(vars)
+  try {
+    return await work()
+  } finally {
+    set(saved)
+  }
+}
+
+/** A new, empty scratch database of this file's own (`ddesk_uschema<suffix>`), and a connection to it whose tables
+ * land in `schema` (made here unless it is `public`). Answers the connection; end it after use. */
+function freshDb(suffix: string, schema: string): postgres.Sql {
+  const name = `ddesk_uschema${suffix}`
+  const root = resolve(__dirname, '..', '..')
+  const reset = spawnSync(process.execPath, [join(root, 'scripts', 'local-pg.mjs'), 'reset', name], { cwd: root, encoding: 'utf8' })
+  if (reset.status !== 0) throw new Error(`Could not empty ${name}: ${reset.stderr || reset.stdout}`)
+  const url = (process.env.DATABASE_URL as string).replace(/\/[^/]+$/, `/${name}`)
+  return postgres(url, { max: 1, onnotice: () => {}, connection: schema === 'public' ? {} : { search_path: schema } })
+}
+
+/** prepare() on a new database whose tables land in the schema `desk`; answers how many people it made. */
+async function prepareIn(suffix: string, vars: Record<string, string | undefined>): Promise<number> {
+  const sql = freshDb(suffix, 'desk')
+  try {
+    await sql.unsafe('CREATE SCHEMA desk')
+    await withEnv(vars, async () => (await import('@/lib/schema')).prepare(sql))
+    const [{ n }] = await sql.unsafe<{ n: number }[]>('SELECT count(*)::int AS n FROM desk.users')
+    return n
+  } finally {
+    await sql.end()
+  }
+}
+
+describe('the local-only switches do nothing on Vercel', () => {
+  it('DESK_DEMO=1 seeds the demo people on this Mac, and leaves a hosted desk empty', async () => {
+    expect(await prepareIn('demolocal', { DESK_DEMO: '1', VERCEL: undefined })).toBeGreaterThan(0)
+    expect(await prepareIn('demohosted', { DESK_DEMO: '1', VERCEL: '1' })).toBe(0)
+  }, 120_000)
 })

@@ -9,14 +9,14 @@ import { allow } from './security/limit'
 import { senderAddress } from './security/sender'
 import type { Result, User } from './types'
 
-// Settings from the environment, read here only.
+// Settings from the environment, read here only (each time, so a test can set them).
 //   NODE_ENV=production        the cookie is sent over https only, under the __Host- prefix
-//   DESK_INSECURE_COOKIES=1    turn that off, for `next start` on http://localhost
+//   DESK_INSECURE_COOKIES=1    turn that off, for `next start` on http://localhost (ignored on Vercel)
 //   DESK_SECURE_COOKIES=1      turn it on outside production
-const SECURE =
+const secure = () =>
   process.env.DESK_SECURE_COOKIES === '1' ||
-  (process.env.NODE_ENV === 'production' && process.env.DESK_INSECURE_COOKIES !== '1')
-const COOKIE = SECURE ? '__Host-ddesk_session' : 'ddesk_session'
+  (process.env.NODE_ENV === 'production' && (process.env.DESK_INSECURE_COOKIES !== '1' || !!process.env.VERCEL))
+const cookieName = () => (secure() ? '__Host-ddesk_session' : 'ddesk_session')
 const DAY_MS = 86_400_000
 const LIFE_MS = 14 * DAY_MS // a session lasts at most this long
 const IDLE_MS = 3 * DAY_MS // and is dropped after this long without use
@@ -85,7 +85,7 @@ async function startSession(userId: string): Promise<void> {
     sha(token), userId, t, expires.toISOString(), t,
   )
   const jar = await cookies()
-  jar.set(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: SECURE, path: '/', expires })
+  jar.set(cookieName(), token, { httpOnly: true, sameSite: 'lax', secure: secure(), path: '/', expires })
 }
 
 /**
@@ -132,16 +132,16 @@ export async function signIn(email: string, password: string): Promise<User | nu
 
 export async function signOut(): Promise<void> {
   const jar = await cookies()
-  const token = jar.get(COOKIE)?.value
+  const token = jar.get(cookieName())?.value
   if (token) await run('DELETE FROM sessions WHERE id = ?', sha(token))
   // With the attributes it was set with: a browser refuses to clear a __Host- cookie by a deletion without Secure.
-  jar.delete({ name: COOKIE, httpOnly: true, sameSite: 'lax', secure: SECURE, path: '/' })
+  jar.delete({ name: cookieName(), httpOnly: true, sameSite: 'lax', secure: secure(), path: '/' })
 }
 
 /** The signed-in person, or null. Reads the cookie; safe to call from any page, layout or action. */
 export async function currentUser(): Promise<User | null> {
   const jar = await cookies()
-  const token = jar.get(COOKIE)?.value
+  const token = jar.get(cookieName())?.value
   if (!token) return null
   const id = sha(token)
   const row = await get<User & { seen: string }>(
@@ -166,7 +166,7 @@ export async function endSessionsOf(userId: string): Promise<void> {
 
 /** Ends every session of this person except the one making the request. Returns how many were ended. */
 export async function endOtherSessions(userId: string): Promise<number> {
-  const token = (await cookies()).get(COOKIE)?.value
+  const token = (await cookies()).get(cookieName())?.value
   return (await run('DELETE FROM sessions WHERE user_id = ? AND id != ?', userId, token ? sha(token) : '')).changes
 }
 

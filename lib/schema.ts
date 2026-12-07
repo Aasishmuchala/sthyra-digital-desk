@@ -579,7 +579,9 @@ CREATE INDEX IF NOT EXISTS limit_hits_until ON limit_hits(until);
 CREATE INDEX IF NOT EXISTS digest_runs_by_user ON digest_runs(user_id);
 `
 
-const demo = () => process.env.DESK_DEMO === '1'
+// The demo desk is for this Mac only: on Vercel DESK_DEMO is ignored, so a hosted desk never gets the demo people and
+// their known passwords.
+const demo = () => process.env.DESK_DEMO === '1' && !process.env.VERCEL
 const wanted = [BASE_NAME, ...migrations.map((m) => m.name)]
 
 /** True when every change is recorded and no demo seed or Template seed is owed. One query; a missing table means "not yet". */
