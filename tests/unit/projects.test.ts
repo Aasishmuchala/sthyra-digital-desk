@@ -51,11 +51,16 @@ describe('reads', () => {
     expect(await projects.projectPage(w.clientLevel, 'SD-26-001')).toBeNull()
     const page = await projects.projectPage(w.memberA, 'SD-26-001')
     expect(page?.project.id).toBe(w.A.id)
-    expect(page?.client).toEqual({ id: w.client, name: 'Kaveri Estates' })
+    expect(page?.client).toEqual({ id: w.client, name: 'Kaveri Estates', industry: null, city: 'Bengaluru' })
     expect(page?.members.map((m) => m.user_id)).toEqual([w.memberA.id])
     expect(page?.workstreams).toEqual([
-      { id: w.A.workstream, category: 'branding', kind: 'fixed', stage_name: 'Discovery', progress: 0, delayed: false, blocked_reason: null, retainer_status: null },
+      {
+        id: w.A.workstream, category: 'branding', kind: 'fixed', stage_name: 'Discovery', progress: 0, delayed: false, blocked_reason: null,
+        blocked_at: null, retainer_status: null, cycle_month: null, done_on: null, late: null, out_of_scope: 0,
+      },
     ])
+    expect(page?.owner_name).toBe('Meera Manager')
+    expect(page?.archived_categories).toEqual([])
   })
 
   it('a dated, unfinished Milestone makes the Workstream and the Project Delayed; a Blocked one is counted', async () => {

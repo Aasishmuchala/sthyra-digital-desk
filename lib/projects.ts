@@ -8,8 +8,8 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, projectFor, projectScope } from './access'
 import { record } from './audit'
-import { projectDelayed, workstreamDelayed, type MilestoneDates } from './delayed'
-import { PRIORITIES, PROJECT_STATUSES, PROJECT_STATUSES_LABEL, type Category, type Level, type Priority, type ProjectStatus, type RetainerStatus, type WorkstreamKind } from './domain'
+import { projectDelayed, workstreamDelayed, workstreamLate, type Late, type MilestoneDates } from './delayed'
+import { PRIORITIES, PROJECT_STATUSES, PROJECT_STATUSES_LABEL, type Category, type Department, type DeliverableState, type Level, type Priority, type ProjectStatus, type RetainerStatus, type WorkstreamKind } from './domain'
 import { today } from './format'
 import { addedToProject } from './notify/events'
 import { projectProgress, workstreamProgress } from './progress'
@@ -26,6 +26,7 @@ export type ProjectRow = {
   client_name: string
   status: ProjectStatus
   priority: Priority
+  owner_id: string | null
   owner_name: string | null
   start_on: string | null
   due_on: string | null
@@ -37,25 +38,42 @@ export type ProjectRow = {
   blocked: number
   categories: Category[]
   archived_at: string | null
+  /** Its unarchived Workstreams, in their order, one line each. */
+  workstreams: ProjectRowWorkstream[]
+  /** The earliest dated, unfinished Milestone of its Workstreams; `delayed` when its day has passed. */
+  next_milestone: { id: string; name: string; due_on: string; category: Category; delayed: boolean } | null
+  /** Over the Deliverables that count now: `approved` is Approved and Delivered; `cycle` when one Workstream is a Retainer. */
+  deliverables: { approved: number; total: number; cycle: boolean }
 }
 
-export type ProjectPageWorkstream = {
+/** One line of a Project on the list: where the Workstream is and what is late on it. */
+export type ProjectRowWorkstream = {
   id: string
   category: Category
   kind: WorkstreamKind
   stage_name: string | null
-  progress: number | null
-  delayed: boolean
-  blocked_reason: string | null
+  /** A Retainer's latest Cycle, 'YYYY-MM'. */
+  cycle_month: string | null
   retainer_status: RetainerStatus | null
+  done_on: string | null
+  blocked_reason: string | null
+  blocked_at: string | null
+  late: Late | null
+  /** Of the Deliverables that count now, those past their agreed Revision rounds. */
+  out_of_scope: number
 }
+
+export type ProjectPageWorkstream = ProjectRowWorkstream & { progress: number | null; delayed: boolean }
 
 export type ProjectPage = {
   project: Project
-  client: { id: string; name: string }
-  members: { user_id: string; name: string; level: Level; job: string | null; added_at: string }[]
-  contacts: { id: string; name: string; title: string | null; organisation: string | null; email: string | null; phone: string | null }[]
+  owner_name: string | null
+  client: { id: string; name: string; industry: string | null; city: string | null }
+  members: { user_id: string; name: string; level: Level; job: string | null; added_at: string; departments: Department[] }[]
+  contacts: { id: string; name: string; title: string | null; organisation: string | null; email: string | null; phone: string | null; is_primary: number }[]
   workstreams: ProjectPageWorkstream[]
+  /** The Categories of this Project's archived Workstreams: `addWorkstream` refuses them. */
+  archived_categories: Category[]
 }
 
 type WsRow = {
@@ -67,40 +85,55 @@ type WsRow = {
   due_on: string | null
   done_on: string | null
   blocked_reason: string | null
+  blocked_at: string | null
   retainer_status: RetainerStatus | null
+  cycle_month: string | null
   archived_at: string | null
 }
 type StageRow = { id: string; workstream_id: string; name: string; sort: number; skipped: number }
-type MsRow = MilestoneDates & { workstream_id: string }
+type MsRow = MilestoneDates & { id: string; name: string; workstream_id: string }
+type DelRow = { workstream_id: string; name: string; state: DeliverableState; due_on: string | null; archived_at: string | null; out_of_scope: number }
 
 const ids = (list: string[]) => list.join(',')
 
-/** Each unarchived Workstream of these Projects with its Stages and Milestones, ready for the roll-ups. A Retainer's
- * current Stage is its latest Cycle's. */
+/** Each unarchived Workstream of these Projects with its Stages, Milestones and the Deliverables that count now (a
+ * Retainer's are its latest Cycle's), ready for the roll-ups. A Retainer's current Stage is its latest Cycle's. */
 async function workstreamsOf(projectIds: string[]) {
-  if (projectIds.length === 0) return { ws: [] as WsRow[], stages: [] as StageRow[], milestones: [] as MsRow[] }
+  if (projectIds.length === 0) return { ws: [] as WsRow[], stages: [] as StageRow[], milestones: [] as MsRow[], deliverables: [] as DelRow[] }
   const ws = await all<WsRow>(
     `SELECT w.id, w.project_id, w.category, w.kind,
             CASE WHEN w.kind = 'retainer'
                  THEN (SELECT c.stage_id FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1)
                  ELSE w.stage_id END AS stage_id,
-            w.due_on, w.done_on, w.blocked_reason, w.retainer_status, w.archived_at
+            w.due_on, w.done_on, w.blocked_reason, w.blocked_at, w.retainer_status,
+            CASE WHEN w.kind = 'retainer'
+                 THEN (SELECT c.month FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1)
+                 ELSE NULL END AS cycle_month,
+            w.archived_at
        FROM workstreams w
       WHERE w.project_id = ANY(string_to_array(?, ',')) AND w.archived_at IS NULL
       ORDER BY w.sort, w.created_at`,
     ids(projectIds),
   )
   const wsIds = ids(ws.map((w) => w.id))
-  if (ws.length === 0) return { ws, stages: [], milestones: [] }
+  if (ws.length === 0) return { ws, stages: [], milestones: [], deliverables: [] }
   const stages = await all<StageRow>(
     `SELECT id, workstream_id, name, sort, skipped FROM workstream_stages WHERE workstream_id = ANY(string_to_array(?, ','))`,
     wsIds,
   )
   const milestones = await all<MsRow>(
-    `SELECT workstream_id, due_on, done_on, archived_at FROM milestones WHERE workstream_id = ANY(string_to_array(?, ','))`,
+    `SELECT id, name, workstream_id, due_on, done_on, archived_at FROM milestones WHERE workstream_id = ANY(string_to_array(?, ','))`,
     wsIds,
   )
-  return { ws, stages, milestones }
+  const deliverables = await all<DelRow>(
+    `SELECT d.workstream_id, d.name, d.state, d.due_on, d.archived_at, (d.rounds_used > d.rounds_agreed)::int AS out_of_scope
+       FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id
+      WHERE d.workstream_id = ANY(string_to_array(?, ',')) AND d.archived_at IS NULL
+        AND (w.kind <> 'retainer' OR d.cycle_id = (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id ORDER BY c.month DESC LIMIT 1))
+      ORDER BY d.sort, d.created_at, d.id`,
+    wsIds,
+  )
+  return { ws, stages, milestones, deliverables }
 }
 
 /** The roll-up for one Project: its progress, Delayed flag and how many Workstreams are Blocked. */
@@ -109,14 +142,43 @@ function rollUp(
   ws: WsRow[],
   stages: StageRow[],
   milestones: MsRow[],
+  deliverables: DelRow[],
   on: string,
 ) {
   const items = ws.map((w) => ({
     w,
     stages: stages.filter((s) => s.workstream_id === w.id),
     milestones: milestones.filter((m) => m.workstream_id === w.id),
+    deliverables: deliverables.filter((d) => d.workstream_id === w.id),
   }))
+  const counted = items.flatMap((i) => i.deliverables)
+  const next = items
+    .flatMap((i) => i.milestones.filter((m) => !m.archived_at && !m.done_on && m.due_on).map((m) => ({ m, category: i.w.category })))
+    .sort((a, b) => a.m.due_on!.localeCompare(b.m.due_on!) || a.m.name.localeCompare(b.m.name) || a.m.id.localeCompare(b.m.id))[0]
   return {
+    lines: items.map(
+      (i): ProjectRowWorkstream => ({
+        id: i.w.id,
+        category: i.w.category,
+        kind: i.w.kind,
+        stage_name: i.stages.find((s) => s.id === i.w.stage_id)?.name ?? null,
+        cycle_month: i.w.cycle_month,
+        retainer_status: i.w.retainer_status,
+        done_on: i.w.done_on,
+        blocked_reason: i.w.blocked_reason,
+        blocked_at: i.w.blocked_at,
+        late: workstreamLate(i.w, i.milestones.filter((m) => !m.archived_at), i.deliverables, on),
+        out_of_scope: i.deliverables.filter((d) => d.out_of_scope === 1).length,
+      }),
+    ),
+    next_milestone: next
+      ? { id: next.m.id, name: next.m.name, due_on: next.m.due_on!, category: next.category, delayed: next.m.due_on! < on }
+      : null,
+    deliverables: {
+      approved: counted.filter((d) => d.state === 'approved' || d.state === 'delivered').length,
+      total: counted.length,
+      cycle: ws.some((w) => w.kind === 'retainer'),
+    },
     progress: projectProgress(items.map((i) => workstreamProgress(w2(i.w), i.stages))),
     delayed: projectDelayed(p, items.map((i) => ({ workstream: i.w, milestones: i.milestones })), on),
     blocked: ws.filter((w) => w.blocked_reason !== null).length,
@@ -147,8 +209,8 @@ export async function listProjects(viewer: User, filter: ListFilter = {}, on = t
     const like = `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
     params.push(like, like, like)
   }
-  const rows = await all<Omit<ProjectRow, 'progress' | 'delayed' | 'blocked' | 'categories'>>(
-    `SELECT p.id, p.code, p.name, p.client_id, c.name AS client_name, p.status, p.priority, u.name AS owner_name,
+  const rows = await all<Omit<ProjectRow, 'progress' | 'delayed' | 'blocked' | 'categories' | 'workstreams' | 'next_milestone' | 'deliverables'>>(
+    `SELECT p.id, p.code, p.name, p.client_id, c.name AS client_name, p.status, p.priority, p.owner_id, u.name AS owner_name,
             p.start_on, p.due_on, p.status_changed_on, p.status_note, p.archived_at
        FROM projects p
        JOIN clients c ON c.id = p.client_id
@@ -157,11 +219,20 @@ export async function listProjects(viewer: User, filter: ListFilter = {}, on = t
       ORDER BY p.code DESC`,
     ...params,
   )
-  const { ws, stages, milestones } = await workstreamsOf(rows.map((r) => r.id))
+  const { ws, stages, milestones, deliverables } = await workstreamsOf(rows.map((r) => r.id))
   return rows.map((r) => {
     const mine = ws.filter((w) => w.project_id === r.id)
-    const roll = rollUp(r, mine, stages, milestones, on)
-    return { ...r, progress: roll.progress, delayed: roll.delayed, blocked: roll.blocked, categories: mine.map((w) => w.category) }
+    const roll = rollUp(r, mine, stages, milestones, deliverables, on)
+    return {
+      ...r,
+      progress: roll.progress,
+      delayed: roll.delayed,
+      blocked: roll.blocked,
+      categories: mine.map((w) => w.category),
+      workstreams: roll.lines,
+      next_milestone: roll.next_milestone,
+      deliverables: roll.deliverables,
+    }
   })
 }
 
@@ -173,31 +244,45 @@ export async function projectPage(viewer: User, code: string, on = today()): Pro
   const found = await projectFor(hit.id, viewer)
   if (!found) return null
   const project = found.row
-  const client = await get<{ id: string; name: string }>('SELECT id, name FROM clients WHERE id = ?', project.client_id)
+  const client = await get<ProjectPage['client']>('SELECT id, name, industry, city FROM clients WHERE id = ?', project.client_id)
   if (!client) return null
-  const members = await all<ProjectPage['members'][number]>(
+  const memberRows = await all<Omit<ProjectPage['members'][number], 'departments'>>(
     `SELECT m.user_id, u.name, u.level, u.job, m.added_at FROM project_members m JOIN users u ON u.id = m.user_id
       WHERE m.project_id = ? ORDER BY m.added_at, u.name`,
     project.id,
   )
+  const depts = memberRows.length
+    ? await all<{ user_id: string; department: Department }>(
+        `SELECT user_id, department FROM user_departments WHERE user_id = ANY(string_to_array(?, ',')) ORDER BY department`,
+        ids(memberRows.map((m) => m.user_id)),
+      )
+    : []
+  const members = memberRows.map((m) => ({ ...m, departments: depts.filter((d) => d.user_id === m.user_id).map((d) => d.department) }))
   const contacts = await all<ProjectPage['contacts'][number]>(
-    `SELECT c.id, c.name, c.title, c.organisation, c.email, c.phone FROM project_contacts pc JOIN contacts c ON c.id = pc.contact_id
-      WHERE pc.project_id = ? ORDER BY c.is_primary DESC, c.name`,
+    `SELECT c.id, c.name, c.title, c.organisation, c.email, c.phone, c.is_primary FROM project_contacts pc JOIN contacts c ON c.id = pc.contact_id
+      WHERE pc.project_id = ? AND c.archived_at IS NULL ORDER BY c.is_primary DESC, c.name`,
     project.id,
   )
-  const { ws, stages, milestones } = await workstreamsOf([project.id])
-  const roll = rollUp(project, ws, stages, milestones, on)
-  const workstreams = roll.items.map((i) => ({
-    id: i.w.id,
-    category: i.w.category,
-    kind: i.w.kind,
-    stage_name: i.stages.find((s) => s.id === i.w.stage_id)?.name ?? null,
+  const { ws, stages, milestones, deliverables } = await workstreamsOf([project.id])
+  const roll = rollUp(project, ws, stages, milestones, deliverables, on)
+  const workstreams = roll.items.map((i, n) => ({
+    ...roll.lines[n],
     progress: workstreamProgress(w2(i.w), i.stages),
     delayed: workstreamDelayed(i.w, i.milestones, on),
-    blocked_reason: i.w.blocked_reason,
-    retainer_status: i.w.retainer_status,
   }))
-  return { project, client, members, contacts, workstreams }
+  const archived = await all<{ category: Category }>(
+    `SELECT DISTINCT category FROM workstreams WHERE project_id = ? AND archived_at IS NOT NULL ORDER BY category`,
+    project.id,
+  )
+  return {
+    project,
+    owner_name: await nameOf(project.owner_id),
+    client,
+    members,
+    contacts,
+    workstreams,
+    archived_categories: archived.map((a) => a.category),
+  }
 }
 
 /** The next code for the year of `on`: SD-26-001, SD-26-002 ... One statement, so two callers never get the same one. */
