@@ -1,8 +1,10 @@
 // Enquiries (design/project/Enquiries.dc.html): the count tiles, the board by Stage, and the chosen Enquiry's panel.
 //   /enquiries?e=<id>        opens that Enquiry's panel under the board
 //   /enquiries?new=1         opens "New enquiry"; ?new=<clientId> opens it with that Client chosen
+//   /enquiries?archived=1    adds "Archived enquiries" under the board (the board and the counts never show them)
 // Won and Lost count, and show, the Enquiries decided since the first day of this calendar quarter. The open-value
 // tiles are the company's pipeline, which only the Admin is answered.
+import Link from 'next/link'
 import { requireUser } from '@/lib/guard'
 import { enquiryDetail, listEnquiries } from '@/lib/enquiries'
 import { listClients, listContacts, listNotes } from '@/lib/clients'
@@ -16,13 +18,16 @@ import { DeskBar } from '@/components/shell/Bars'
 import { PageHead } from '@/components/ui/PageHead'
 import { Dialog } from '@/components/ui/Dialog'
 import { Money } from '@/components/ui/Money'
+import { Empty } from '@/components/ui/Empty'
+import { EnquiryStageChip } from '@/components/ui/Chips'
 import { Board } from '@/components/enquiries/Board'
 import { Panel } from '@/components/enquiries/Panel'
 import { EnquiryForm } from '@/components/enquiries/EnquiryForm'
+import { ArchiveEnquiry } from '@/components/enquiries/ArchiveEnquiry'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-type Search = { e?: string | string[]; new?: string | string[] }
+type Search = { e?: string | string[]; new?: string | string[]; archived?: string | string[] }
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? ''
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -44,6 +49,9 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   const shown = [...open, ...decided]
   const wonCount = decided.filter((e) => e.stage === 'won').length
   const lostCount = decided.filter((e) => e.stage === 'lost').length
+
+  const showArchived = one(sp.archived) === '1'
+  const archivedRows = showArchived ? await listEnquiries(user, { archived: true }) : []
 
   const selectedId = one(sp.e)
   const selected = selectedId ? await enquiryDetail(user, selectedId) : null
@@ -111,6 +119,45 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
         </div>
 
         <Board rows={shown} values={values} selected={selected?.id ?? null} sinceMonth={sinceMonth} />
+
+        <p className="small" style={{ marginTop: 20 }}>
+          Nothing is deleted, only archived. Archived enquiries are hidden from this board.{' '}
+          {showArchived ? <Link href="/enquiries">Hide archived</Link> : <Link href="/enquiries?archived=1">Show archived</Link>}.
+        </p>
+
+        {showArchived ? (
+          <section className="panel" style={{ marginTop: 28 }} aria-labelledby="archived">
+            <div className="panel-head"><h2 className="h2" id="archived">Archived enquiries</h2><span className="code">{two(archivedRows.length)}</span></div>
+            {archivedRows.length === 0 ? (
+              <Empty>No archived enquiries.</Empty>
+            ) : (
+              <div className="scroll">
+                <table className="tbl" aria-label="Archived enquiries" style={{ minWidth: 640 }}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Enquiry</th>
+                      <th scope="col">Client</th>
+                      <th scope="col">Stage</th>
+                      <th scope="col">Added</th>
+                      <th scope="col"><span className="sr">Restore</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {archivedRows.map((e) => (
+                      <tr key={e.id}>
+                        <td><Link href={`/enquiries?archived=1&e=${e.id}#detail`}>{e.title}</Link></td>
+                        <td>{e.client_name}</td>
+                        <td><EnquiryStageChip stage={e.stage} on={e.decided_on} /></td>
+                        <td className="num" style={{ whiteSpace: 'nowrap' }}>{fmtShort(e.received_on)}</td>
+                        <td style={{ textAlign: 'right' }}><ArchiveEnquiry id={e.id} archived /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {panel}
       </main>

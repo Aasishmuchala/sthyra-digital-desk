@@ -1,6 +1,6 @@
 'use server'
 // The Project page's changes, for Admin and Manager: Project status, the Agreed value, the Project's details, its
-// People and Contacts, and its notes. Each calls one operation in lib/ and refreshes the pages that show the change.
+// People and Contacts, its notes, and archiving it. Each calls one operation in lib/ and refreshes the pages that show the change.
 import { revalidatePath } from 'next/cache'
 import { actionUser } from '@/lib/guard'
 import { projectFor } from '@/lib/access'
@@ -13,13 +13,19 @@ import type { Result } from '@/lib/types'
 const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
 const GONE: Result<never> = { ok: false, error: 'That was not found.' }
 
-/** After a success: the Project's page and the list; the Dashboard and the Client's page when they show the change. */
-const done = <T,>(r: Result<T>, also: { dashboard?: boolean; client?: boolean } = {}): Result<T> => {
+/** After a success: the Project's page and the list; the Dashboard and the Client's page when they show the change;
+ * every list of tasks and dates when the Project leaves them or comes back (`lists`). */
+const done = <T,>(r: Result<T>, also: { dashboard?: boolean; client?: boolean; lists?: boolean } = {}): Result<T> => {
   if (r.ok) {
     revalidatePath('/projects/[code]', 'page')
     revalidatePath('/projects')
-    if (also.dashboard) revalidatePath('/dashboard')
+    if (also.dashboard || also.lists) revalidatePath('/dashboard')
     if (also.client) revalidatePath('/clients/[id]', 'page')
+    if (also.lists) {
+      revalidatePath('/tasks')
+      revalidatePath('/calendar')
+      revalidatePath('/team')
+    }
   }
   return r
 }
@@ -34,6 +40,19 @@ export async function saveProject(projectId: string, fields: projects.ProjectFie
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
   return done(await projects.updateProject(me, projectId, fields), { dashboard: true, client: true })
+}
+
+/** Archiving hides the Project from the Projects list, the calendar and everyone's tasks; nothing is deleted. */
+export async function archiveProject(projectId: string): Promise<Result> {
+  const me = await actionUser('admin', 'manager')
+  if (!me) return NO
+  return done(await projects.archiveProject(me, projectId), { client: true, lists: true })
+}
+
+export async function restoreProject(projectId: string): Promise<Result> {
+  const me = await actionUser('admin', 'manager')
+  if (!me) return NO
+  return done(await projects.restoreProject(me, projectId), { client: true, lists: true })
 }
 
 export async function setValue(projectId: string, amount: number | null, monthly: boolean): Promise<Result> {

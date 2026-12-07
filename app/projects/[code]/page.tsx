@@ -21,6 +21,7 @@ import { ValueForm } from '@/components/project/ValueForm'
 import { People } from '@/components/project/People'
 import { ChooseContacts } from '@/components/project/Contacts'
 import { Notes } from '@/components/project/Notes'
+import { ArchiveProject } from '@/components/project/ArchiveProject'
 import { inWords } from '@/components/project/words'
 import { Workstreams } from '@/components/workstream/Workstreams'
 import { WorkingFiles } from '@/components/workstream/WorkingFiles'
@@ -32,6 +33,8 @@ import { loadSections } from '@/components/workstream/load'
 // components/workstream/ (read by components/workstream/load.ts: `?d=<id>` opens a Deliverable's history, `?cycle=<month>`
 // shows a Retainer's earlier Cycle, `?archived=1` lists archived Deliverables and Workstreams). Every control and the notes are for Admin and Manager; a Member sees why they
 // see the Project, no values, and the Client as plain text. A Project the viewer may not see answers 404.
+// An archived Project still opens, for everyone who could open it before: a line under the breadcrumb says so (with
+// "Restore project" for Admin and Manager) and every control that changes something is withheld (`mayEdit`).
 const BLOCK = { display: 'block' } as const
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -49,6 +52,8 @@ export default async function ProjectPage({ params, searchParams }: {
   if (!page) notFound()
   const { project: p, client } = page
   const staff = can(user, 'project.edit')
+  const archived = !!p.archived_at
+  const mayEdit = staff && !archived
   const money = canSeeMoney(user)
   const value = money ? (await agreedValues(user, [p.id])).get(p.id) : undefined
   const activity = await recentActivity(user, { projectId: p.id, limit: 12 })
@@ -81,6 +86,12 @@ export default async function ProjectPage({ params, searchParams }: {
         <nav className="small" aria-label="Breadcrumb" style={{ marginBottom: 22 }}>
           <Link href="/projects">Projects</Link> · <span aria-current="page">{p.name}</span>
         </nav>
+        {archived ? (
+          <div className="row" style={{ marginTop: -6, marginBottom: 22 }}>
+            <p className="small">This project is archived. It is hidden from the Projects list, the calendar and everyone&apos;s tasks until it is restored.</p>
+            {staff ? <ArchiveProject projectId={p.id} archived /> : null}
+          </div>
+        ) : null}
 
         <div className="split">
           <div>
@@ -92,7 +103,7 @@ export default async function ProjectPage({ params, searchParams }: {
               One engagement, {inWords(n)} {n === 1 ? 'Workstream' : 'Workstreams'}. Each Category moves through its own Stages, and the project&apos;s progress is where each one stands.
             </p>
           </div>
-          {staff ? (
+          {mayEdit ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
               <div className="row" style={{ alignItems: 'flex-end' }}>
                 <StatusForm projectId={p.id} status={p.status} />
@@ -129,7 +140,7 @@ export default async function ProjectPage({ params, searchParams }: {
               code={p.code}
               sections={ws.sections}
               on={on}
-              staff={can(user, 'workstream.edit') && can(user, 'deliverable.edit')}
+              staff={mayEdit && can(user, 'workstream.edit') && can(user, 'deliverable.edit')}
               people={people}
               query={{ cycle: cycle ?? null, archived: showArchived }}
               archivedWorkstreams={page.archived_workstreams}
@@ -164,7 +175,7 @@ export default async function ProjectPage({ params, searchParams }: {
                     <dd className="num">
                       {value && value.amount !== null ? <Money value={value} /> : <span className="small">Not set</span>}
                       <span className="small" style={BLOCK}>Admins and Managers only. Members never see values.</span>
-                      {staff ? <div style={{ marginTop: 8 }}><ValueForm projectId={p.id} amount={value?.amount ?? null} monthly={value?.monthly ?? false} /></div> : null}
+                      {mayEdit ? <div style={{ marginTop: 8 }}><ValueForm projectId={p.id} amount={value?.amount ?? null} monthly={value?.monthly ?? false} /></div> : null}
                     </dd>
                   </div>
                 ) : null}
@@ -178,7 +189,7 @@ export default async function ProjectPage({ params, searchParams }: {
                         {c.is_primary ? <> <span className="chip mute">Primary</span></> : null}
                       </span>
                     ))}
-                    {staff ? (
+                    {mayEdit ? (
                       <div style={{ marginTop: 8 }}>
                         <ChooseContacts projectId={p.id} choices={contactChoices.map((c) => ({ id: c.id, name: c.name, title: c.title }))} chosen={page.contacts.map((c) => c.id)} />
                       </div>
@@ -186,17 +197,22 @@ export default async function ProjectPage({ params, searchParams }: {
                   </dd>
                 </div>
               </dl>
+              {mayEdit ? (
+                <div style={{ marginTop: 22, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+                  <ArchiveProject projectId={p.id} archived={false} />
+                </div>
+              ) : null}
             </section>
 
             <section className="panel" aria-labelledby="people">
-              <People projectId={p.id} members={members} choices={choices} staff={staff} />
+              <People projectId={p.id} members={members} choices={choices} staff={mayEdit} />
             </section>
 
             <WorkingFiles
               projectId={p.id}
               links={ws.links}
-              canAdd={can(user, 'link.add', { onProject })}
-              staff={can(user, 'link.archive', { addedByMe: false })}
+              canAdd={!archived && can(user, 'link.add', { onProject })}
+              staff={!archived && can(user, 'link.archive', { addedByMe: false })}
               workstreams={page.workstreams.map((w) => ({ id: w.id, name: CATEGORIES_LABEL[w.category] }))}
             />
 

@@ -1,6 +1,8 @@
 // One Enquiry's panel under the board ('?e=<id>'): its facts, its notes with "Add a note", and, while it is open, the
 // controls that move it on or close it. A Won or Lost Enquiry has no move or close controls; a Won one cannot be
-// edited either (the library refuses it), so its panel shows the Project it became.
+// edited either (the library refuses it), so its panel shows the Project it became. An Enquiry that is not Won can be
+// archived from the foot of the panel; an archived one says so under its heading, offers "Restore enquiry" and nothing
+// that changes it (the library refuses an edit, a move and a close on it).
 import Link from 'next/link'
 import { EnquiryStageChip } from '@/components/ui/Chips'
 import { Dialog } from '@/components/ui/Dialog'
@@ -13,6 +15,7 @@ import type { Value } from '@/lib/money'
 import type { ClientNote } from '@/lib/types'
 import { EnquiryForm, type Choice, type ContactPick } from './EnquiryForm'
 import { MarkLost, MarkWon, MoveStage, NoteForm, type WonDefaults } from './Controls'
+import { ArchiveEnquiry } from './ArchiveEnquiry'
 
 const NEXT: Partial<Record<EnquiryStage, EnquiryStage>> = { new: 'discovery', discovery: 'proposal_sent' }
 
@@ -30,6 +33,7 @@ export function Panel({
   /** What the Edit dialog needs. */
   form: { clients: Choice[]; contacts: ContactPick[]; people: Choice[]; meId: string }
 }) {
+  const archived = !!e.archived_at
   const open = e.stage === 'new' || e.stage === 'discovery' || e.stage === 'proposal_sent'
   const next = NEXT[e.stage]
   const categories = e.categories.map((c) => CATEGORIES_LABEL[c]).join(', ')
@@ -40,10 +44,16 @@ export function Panel({
         <div>
           <p className="eyebrow">Enquiry · <Link href={`/clients/${e.client_id}`}>{e.client_name}</Link></p>
           <h2 className="h2" id="detail-title" style={{ marginTop: 8 }}>{e.title}</h2>
+          {archived ? (
+            <div className="row" style={{ gap: 12, marginTop: 12, alignItems: 'center' }}>
+              <p className="small">This enquiry is archived. It is hidden from the board until it is restored.</p>
+              <ArchiveEnquiry id={e.id} archived />
+            </div>
+          ) : null}
         </div>
         <div className="row">
           <EnquiryStageChip stage={e.stage} on={open ? null : e.decided_on} />
-          {e.stage !== 'won' ? (
+          {e.stage !== 'won' && !archived ? (
             <Dialog title="Edit enquiry" trigger="Edit" triggerClass="btn sm quiet" closeLabel="Cancel">
               <EnquiryForm
                 {...form}
@@ -62,7 +72,7 @@ export function Panel({
               />
             </Dialog>
           ) : null}
-          {open && next ? <MoveStage id={e.id} to={next} /> : null}
+          {open && next && !archived ? <MoveStage id={e.id} to={next} /> : null}
         </div>
       </div>
 
@@ -96,7 +106,7 @@ export function Panel({
           <NoteForm clientId={e.client_id} enquiryId={e.id} />
         </section>
 
-        {open ? (
+        {open && !archived ? (
           <section aria-labelledby="close">
             <h3 className="h3" id="close" style={{ marginTop: 18 }}>Close this enquiry</h3>
             <div className="note">
@@ -114,6 +124,12 @@ export function Panel({
           </section>
         ) : null}
       </div>
+
+      {e.stage !== 'won' && !archived ? (
+        <div style={{ marginTop: 28, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+          <ArchiveEnquiry id={e.id} archived={false} />
+        </div>
+      ) : null}
     </section>
   )
 }

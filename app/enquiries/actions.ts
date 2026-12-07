@@ -54,6 +54,19 @@ export async function markWon(id: string, input: enquiries.WinEnquiryInput): Pro
   return done(await enquiries.winEnquiry(me, id, input), null, true)
 }
 
+/** Refused for a Won Enquiry ('Archive the project instead.'): its Project is what gets archived. */
+export async function archiveEnquiry(id: string): Promise<Result<{ id: string }>> {
+  const me = await actionUser('admin', 'manager')
+  if (!me) return NO
+  return done(await enquiries.archiveEnquiry(me, id))
+}
+
+export async function restoreEnquiry(id: string): Promise<Result<{ id: string }>> {
+  const me = await actionUser('admin', 'manager')
+  if (!me) return NO
+  return done(await enquiries.restoreEnquiry(me, id))
+}
+
 export async function addEnquiryNote(clientId: string, enquiryId: string, body: string): Promise<Result<{ id: string }>> {
   const me = await actionUser('admin', 'manager')
   if (!me) return NO
