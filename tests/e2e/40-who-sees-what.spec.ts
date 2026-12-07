@@ -226,7 +226,8 @@ test('guessing addresses as Zoya: no parameter widens a page to another Project'
     { path: `/tasks?project=SD-26-009&view=list&due=all`, meera: CROSS, zoya: ['/tasks?project=SD-26-009'] },
     { path: `/tasks?who=${ids.nikhil}&view=list&due=all`, meera: CROSS, zoya: [`/tasks?who=${ids.nikhil}`] },
     { path: `/tasks?q=Cross-browser&view=list&due=all`, meera: CROSS, zoya: ['/tasks?q=Cross-browser'] },
-    { path: `/team?p=${ids.nikhil}`, meera: 'Fix the bug list' },
+    // Not "Fix the bug list": the Website Template gives that title to the journey's Project too, which Zoya is on.
+    { path: `/team?p=${ids.nikhil}`, meera: CROSS },
     { path: '/calendar?project=SD-26-009&m=2026-12', meera: CROSS, zoya: ['/calendar?project=SD-26-009'] },
     { path: '/search?q=Northlight', meera: 'Northlight website' },
     { path: '/search?q=Northlight', meera: 'Northlight Clinics' },
