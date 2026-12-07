@@ -1,0 +1,482 @@
+// lib/workstreams.ts on the test world: adding a Workstream from its Template (Fixed-scope, Retainer, empty), Stages
+// and the current Stage, Blocked, Milestones, the detail read, and every operation's refusals.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { useTempDb, put } from './helpers/tempdb'
+import type { World } from './helpers/world'
+
+// lib/workstreams.ts imports lib/db.ts, which reads DATABASE_URL when first imported: the scratch database comes first.
+const temp = useTempDb('ddesk_uworkstreams')
+const ws = await import('@/lib/workstreams')
+const { all, get, newId, run, tx } = await import('@/lib/db')
+const { makeWorld, setTemplate } = await import('./helpers/world')
+
+const DENIED = { ok: false, error: 'You cannot do that.' }
+const MISSING = { ok: false, error: 'That was not found.' }
+const OK = { ok: true, data: null }
+const AT = '2026-11-02T04:30:00.000Z'
+let w: World
+
+const empty = { stages: [], tasks: [], deliverables: [], milestones: [] }
+
+beforeAll(async () => {
+  w = await makeWorld()
+  // Every Category these tests use gets its Template here, whatever a fresh database happens to hold.
+  await setTemplate('website', {
+    category: 'website',
+    defaultKind: 'fixed',
+    stages: [{ name: 'Discovery' }, { name: 'Wireframes' }, { name: 'Design' }, { name: 'Launch' }],
+    tasks: [
+      { stage: 'Discovery', title: 'Kick-off call', due: 'stage:2' },
+      { stage: 'Wireframes', title: 'Draw the wireframes', due: 'stage:3' },
+      { stage: 'Launch', title: 'Go live', due: 'stage:1' },
+      { stage: null, title: 'Keep the sitemap', due: null },
+    ],
+    deliverables: [{ name: 'Wireframe set', madeIn: 'Wireframes' }],
+    milestones: [{ name: 'Site live', closes: 'Launch' }],
+  })
+  await setTemplate('social_media', {
+    category: 'social_media',
+    defaultKind: 'retainer',
+    stages: [{ name: 'Plan' }, { name: 'Create' }, { name: 'Publish' }],
+    tasks: [
+      { stage: 'Plan', title: 'Content calendar', due: 'day:3' },
+      { stage: 'Create', title: 'Post designs', due: 'day:20' },
+      { stage: 'Plan', title: 'Next month brief', due: 'before:3' },
+      { stage: 'Publish', title: 'Monthly report', due: 'next:5' },
+      { stage: null, title: 'Brand audit', firstCycleOnly: true },
+    ],
+    deliverables: [{ name: 'Monthly posts', madeIn: 'Create' }],
+    milestones: [],
+  })
+  await setTemplate('campaigns', { category: 'campaigns', defaultKind: 'fixed', ...empty })
+  await setTemplate('brand_experience', { category: 'brand_experience', defaultKind: 'retainer', ...empty })
+  await setTemplate('performance_marketing', {
+    category: 'performance_marketing',
+    defaultKind: 'retainer',
+    stages: [{ name: 'Set up' }, { name: 'Run' }],
+    tasks: [],
+    deliverables: [],
+    milestones: [],
+  })
+  await setTemplate('branding_strategy', { category: 'branding_strategy', defaultKind: 'fixed', stages: [{ name: 'Research' }], tasks: [], deliverables: [], milestones: [] })
+})
+afterAll(async () => {
+  await temp.done()
+})
+
+const stagesOf = (id: string) =>
+  all<{ id: string; name: string; sort: number; skipped: number; started_on: string | null; finished_on: string | null }>(
+    'SELECT id, name, sort, skipped, started_on, finished_on FROM workstream_stages WHERE workstream_id = ? ORDER BY sort',
+    id,
+  )
+const row = (id: string) =>
+  get<{ kind: string; stage_id: string | null; done_on: string | null; retainer_status: string | null; start_on: string | null; due_on: string | null; lead_id: string | null; blocked_at: string | null; blocked_reason: string | null; blocked_by: string | null; archived_at: string | null }>(
+    'SELECT * FROM workstreams WHERE id = ?',
+    id,
+  )
+const tasksOf = (id: string) =>
+  all<{ id: string; title: string; stage_id: string | null; cycle_id: string | null; due_on: string | null; due_rule: string | null; recurring: number }>(
+    'SELECT id, title, stage_id, cycle_id, due_on, due_rule, recurring FROM tasks WHERE workstream_id = ? ORDER BY sort, title',
+    id,
+  )
+const madeId = (r: { ok: boolean; data?: unknown }) => {
+  expect(r.ok).toBe(true)
+  return (r as { ok: true; data: { id: string } }).data.id
+}
+
+describe('helpers', () => {
+  it('monthOf and cycleBounds give the calendar month', () => {
+    expect(ws.monthOf('2027-01-18')).toBe('2027-01')
+    expect(ws.cycleBounds('2027-02')).toEqual({ startsOn: '2027-02-01', endsOn: '2027-02-28' })
+    expect(ws.cycleBounds('2028-02')).toEqual({ startsOn: '2028-02-01', endsOn: '2028-02-29' })
+    expect(ws.cycleBounds('2027-12')).toEqual({ startsOn: '2027-12-01', endsOn: '2027-12-31' })
+    expect(ws.cycleBounds('2027-04').endsOn).toBe('2027-04-30')
+  })
+})
+
+let website: string
+let social: string
+
+describe('adding a Workstream', () => {
+  it('Fixed-scope: copies the Template, the first Stage is current and starts on the Project start', async () => {
+    website = madeId(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' }, '2026-12-07'))
+    const r = await row(website)
+    expect(r).toMatchObject({ kind: 'fixed', retainer_status: null, start_on: '2026-11-02', done_on: null })
+    const stages = await stagesOf(website)
+    expect(stages.map((s) => s.name)).toEqual(['Discovery', 'Wireframes', 'Design', 'Launch'])
+    expect(r?.stage_id).toBe(stages[0].id)
+    expect(stages.map((s) => s.started_on)).toEqual(['2026-11-02', null, null, null])
+    const tasks = await tasksOf(website)
+    const by = (t: string) => tasks.find((k) => k.title === t)
+    expect(by('Kick-off call')).toMatchObject({ stage_id: stages[0].id, due_on: '2026-11-03', cycle_id: null, recurring: 0 })
+    expect(by('Draw the wireframes')).toMatchObject({ stage_id: stages[1].id, due_on: null, due_rule: 'stage:3' })
+    expect(by('Keep the sitemap')).toMatchObject({ stage_id: null, due_on: null })
+    expect(await get('SELECT stage_id FROM deliverables WHERE workstream_id = ?', website)).toEqual({ stage_id: stages[1].id })
+    expect(await get('SELECT stage_id, due_on FROM milestones WHERE workstream_id = ?', website)).toEqual({ stage_id: stages[3].id, due_on: null })
+    expect(await all('SELECT 1 FROM cycles WHERE workstream_id = ?', website)).toEqual([])
+  })
+
+  it('a second Workstream of the same Category is refused, archived or not', async () => {
+    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' })).toEqual({ ok: false, error: 'This project already has a Website workstream.' })
+    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'branding' })).toEqual({ ok: false, error: 'This project already has a Branding workstream.' })
+    expect((await stagesOf(website)).length).toBe(4)
+  })
+
+  it('a Retainer: running, one Cycle for the start month at the first Stage, and nothing due before the start', async () => {
+    social = madeId(await ws.addWorkstream(w.manager, w.A.id, { category: 'social_media', startOn: '2027-01-18' }, '2026-12-07'))
+    const r = await row(social)
+    expect(r).toMatchObject({ kind: 'retainer', retainer_status: 'running', stage_id: null, start_on: '2027-01-18' })
+    const stages = await stagesOf(social)
+    expect(stages.map((s) => s.name)).toEqual(['Plan', 'Create', 'Publish'])
+    expect(stages.every((s) => s.started_on === null)).toBe(true)
+    const cycles = await all<{ id: string; month: string; starts_on: string; ends_on: string; stage_id: string; made_by: string }>(
+      'SELECT id, month, starts_on, ends_on, stage_id, made_by FROM cycles WHERE workstream_id = ?',
+      social,
+    )
+    expect(cycles).toHaveLength(1)
+    const [c] = cycles
+    expect(c).toMatchObject({ month: '2027-01', starts_on: '2027-01-01', ends_on: '2027-01-31', stage_id: stages[0].id, made_by: w.manager.id })
+    const tasks = await tasksOf(social)
+    expect(tasks).toHaveLength(5)
+    expect(tasks.every((t) => t.cycle_id === c.id)).toBe(true)
+    const by = (t: string) => tasks.find((k) => k.title === t)
+    for (const t of ['Content calendar', 'Post designs', 'Next month brief', 'Monthly report']) expect(by(t)?.recurring).toBe(1)
+    expect(by('Brand audit')).toMatchObject({ recurring: 0, due_on: null })
+    expect(tasks.filter((t) => t.due_on !== null && t.due_on < '2027-01-18')).toEqual([])
+    expect(by('Content calendar')?.due_on).toBe('2027-01-18')
+    expect(by('Post designs')?.due_on).toBe('2027-01-20')
+    expect(by('Monthly report')?.due_on).toBe('2027-02-05')
+    expect(await get('SELECT cycle_id, recurring FROM deliverables WHERE workstream_id = ?', social)).toEqual({ cycle_id: c.id, recurring: 1 })
+  })
+
+  it('a Retainer has no end date', async () => {
+    expect(await ws.addWorkstream(w.manager, w.B.id, { category: 'social_media', dueOn: '2027-06-30' })).toEqual({ ok: false, error: 'A retainer has no end date.' })
+    expect(await get("SELECT 1 FROM workstreams WHERE project_id = ? AND category = 'social_media'", w.B.id)).toBeUndefined()
+  })
+
+  it('an empty Template gives one Stage named Onboarding, Fixed-scope or Retainer', async () => {
+    const fixed = madeId(await ws.addWorkstream(w.manager, w.A.id, { category: 'campaigns', startOn: '2026-12-09' }))
+    const fs = await stagesOf(fixed)
+    expect(fs.map((s) => [s.name, s.started_on])).toEqual([['Onboarding', '2026-12-09']])
+    expect((await row(fixed))?.stage_id).toBe(fs[0].id)
+    const ret = madeId(await ws.addWorkstream(w.manager, w.A.id, { category: 'brand_experience', startOn: '2026-12-09' }))
+    const rs = await stagesOf(ret)
+    expect(rs.map((s) => s.name)).toEqual(['Onboarding'])
+    expect(await all('SELECT month, stage_id FROM cycles WHERE workstream_id = ?', ret)).toEqual([{ month: '2026-12', stage_id: rs[0].id }])
+  })
+
+  it('kind, lead and dates are checked; the kind given beats the Template', async () => {
+    expect(await ws.addWorkstream(w.manager, w.B.id, { category: 'branding_strategy', startOn: '2026-02-30' })).toEqual({ ok: false, error: 'Write the date as day, month and year.' })
+    expect(await ws.addWorkstream(w.manager, w.B.id, { category: 'branding_strategy', leadId: w.clientLevel.id })).toEqual({
+      ok: false, error: 'Choose an active Admin, Manager or Member as the lead.',
+    })
+    expect((await ws.addWorkstream(w.manager, w.B.id, { category: 'nope' as never })).ok).toBe(false)
+    const id = madeId(await ws.addWorkstream(w.admin, w.B.id, { category: 'branding_strategy', kind: 'retainer', startOn: '2027-03-04' }))
+    expect(await row(id)).toMatchObject({ kind: 'retainer', retainer_status: 'running' })
+    expect(await all('SELECT month FROM cycles WHERE workstream_id = ?', id)).toEqual([{ month: '2027-03' }])
+  })
+
+  it('inside the caller\'s transaction it rolls back with it', async () => {
+    await expect(
+      tx(async () => {
+        const made = await ws.addWorkstream(w.admin, w.B.id, { category: 'campaigns' })
+        expect(made.ok).toBe(true)
+        throw new Error('the caller failed')
+      }),
+    ).rejects.toThrow('the caller failed')
+    expect(await get("SELECT 1 FROM workstreams WHERE project_id = ? AND category = 'campaigns'", w.B.id)).toBeUndefined()
+  })
+})
+
+describe('moving through the Stages (Fixed-scope)', () => {
+  it('advanceStage dates the next Stage\'s undated stage:N tasks from the day and leaves dated ones alone', async () => {
+    const stages = await stagesOf(website)
+    const dated = await put('tasks', {
+      id: newId(), project_id: w.A.id, workstream_id: website, stage_id: stages[1].id, title: 'Already dated', due_on: '2027-01-30', due_rule: 'stage:5', created_at: AT,
+    })
+    const finished = await put('tasks', {
+      id: newId(), project_id: w.A.id, workstream_id: website, stage_id: stages[1].id, title: 'Done already', state: 'done', due_rule: 'stage:2', created_at: AT,
+    })
+    const archived = await put('tasks', {
+      id: newId(), project_id: w.A.id, workstream_id: website, stage_id: stages[1].id, title: 'Archived', due_rule: 'stage:2', created_at: AT, archived_at: AT,
+    })
+    expect(await ws.advanceStage(w.manager, website, '2026-12-14')).toEqual(OK)
+    expect((await row(website))?.stage_id).toBe(stages[1].id)
+    const tasks = await tasksOf(website)
+    expect(tasks.find((t) => t.title === 'Draw the wireframes')?.due_on).toBe('2026-12-16')
+    expect(tasks.find((t) => t.id === dated)?.due_on).toBe('2027-01-30')
+    expect(tasks.find((t) => t.id === finished)?.due_on).toBeNull()
+    expect(tasks.find((t) => t.id === archived)?.due_on).toBeNull()
+    expect(tasks.find((t) => t.title === 'Go live')?.due_on).toBeNull()
+    const after = await stagesOf(website)
+    expect(after[0]).toMatchObject({ started_on: '2026-11-02', finished_on: '2026-12-14' })
+    expect(after[1]).toMatchObject({ started_on: '2026-12-14', finished_on: null })
+  })
+
+  it('setStage writes one stage activity row with the two Stage names', async () => {
+    const stages = await stagesOf(website)
+    expect(await ws.setStage(w.manager, website, stages[0].id, '2026-12-15')).toEqual(OK)
+    const rows = await all<{ kind: string; old_value: string; new_value: string; subject_type: string; project_id: string; user_id: string }>(
+      "SELECT kind, old_value, new_value, subject_type, project_id, user_id FROM activity WHERE subject_id = ? AND kind = 'stage' ORDER BY at, id",
+      website,
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows).toContainEqual({ kind: 'stage', old_value: 'Wireframes', new_value: 'Discovery', subject_type: 'workstream', project_id: w.A.id, user_id: w.manager.id })
+    // Going back: the Stage entered keeps its first start and is no longer finished.
+    expect((await stagesOf(website))[0]).toMatchObject({ started_on: '2026-11-02', finished_on: null })
+    expect(await ws.setStage(w.manager, website, stages[0].id, '2026-12-15')).toEqual(OK)
+    expect((await all("SELECT 1 FROM activity WHERE subject_id = ? AND kind = 'stage'", website)).length).toBe(2)
+  })
+
+  it('setStage refuses a Stage of another Workstream, a skipped Stage and a Retainer', async () => {
+    const stages = await stagesOf(website)
+    expect(await ws.setStage(w.manager, website, w.A.stages[1])).toEqual(MISSING)
+    expect(await ws.skipStage(w.manager, stages[2].id, true)).toEqual(OK)
+    expect(await ws.setStage(w.manager, website, stages[2].id)).toEqual({ ok: false, error: 'That stage is skipped.' })
+    const plan = (await stagesOf(social))[1]
+    expect((await ws.setStage(w.manager, social, plan.id)).ok).toBe(false)
+  })
+
+  it('advancing passes over skipped Stages, and from the last one finishes the Workstream', async () => {
+    const stages = await stagesOf(website)
+    expect(await ws.advanceStage(w.manager, website, '2026-12-16')).toEqual(OK) // Discovery → Wireframes
+    expect(await ws.advanceStage(w.manager, website, '2026-12-17')).toEqual(OK) // Design is skipped → Launch
+    expect((await row(website))?.stage_id).toBe(stages[3].id)
+    expect((await tasksOf(website)).find((t) => t.title === 'Go live')?.due_on).toBe('2026-12-17')
+    expect(await ws.advanceStage(w.manager, website, '2026-12-18')).toEqual(OK)
+    expect(await row(website)).toMatchObject({ done_on: '2026-12-18', stage_id: stages[3].id })
+    expect((await stagesOf(website))[3].finished_on).toBe('2026-12-18')
+    expect((await ws.workstreamDetail(w.manager, website))?.progress).toBe(100)
+    expect(await ws.advanceStage(w.manager, website)).toEqual({ ok: false, error: 'Reopen the workstream first.' })
+    expect(await ws.setStage(w.manager, website, stages[0].id)).toEqual({ ok: false, error: 'Reopen the workstream first.' })
+    expect(await get("SELECT old_value, new_value FROM activity WHERE subject_id = ? AND what = 'Finished the workstream'", website)).toEqual({ old_value: 'Open', new_value: 'Finished' })
+  })
+
+  it('reopen clears the finish; a Retainer is ended, not finished', async () => {
+    expect(await ws.reopenWorkstream(w.manager, website)).toEqual(OK)
+    expect((await row(website))?.done_on).toBeNull()
+    expect((await stagesOf(website))[3].finished_on).toBeNull()
+    expect(await ws.finishWorkstream(w.manager, website, '2026-12-20')).toEqual(OK)
+    expect((await row(website))?.done_on).toBe('2026-12-20')
+    expect(await ws.reopenWorkstream(w.manager, website)).toEqual(OK)
+    expect(await ws.finishWorkstream(w.manager, social)).toEqual({ ok: false, error: 'A retainer is ended, not finished.' })
+    expect(await ws.reopenWorkstream(w.manager, social)).toEqual({ ok: false, error: 'A retainer is ended, not finished.' })
+  })
+})
+
+describe('a Retainer\'s Cycle', () => {
+  it('advanceStage moves the current Cycle and stops at its last Stage', async () => {
+    const stages = await stagesOf(social)
+    const cycle = (await get<{ id: string }>('SELECT id FROM cycles WHERE workstream_id = ?', social))!.id
+    expect(await ws.advanceStage(w.manager, social, '2027-01-20')).toEqual(OK)
+    expect(await get('SELECT stage_id FROM cycles WHERE id = ?', cycle)).toEqual({ stage_id: stages[1].id })
+    expect((await row(social))?.stage_id).toBeNull()
+    expect(await get("SELECT subject_type, old_value, new_value FROM activity WHERE subject_id = ? AND kind = 'stage'", cycle)).toEqual({
+      subject_type: 'cycle', old_value: 'Plan', new_value: 'Create',
+    })
+    expect(await ws.advanceStage(w.manager, social, '2027-01-25')).toEqual(OK)
+    expect(await ws.advanceStage(w.manager, social, '2027-01-26')).toEqual({ ok: false, error: 'This cycle is at its last stage.' })
+    expect(await ws.setCycleStage(w.manager, cycle, stages[0].id)).toEqual(OK)
+    expect(await ws.setCycleStage(w.manager, cycle, w.A.stages[0])).toEqual(MISSING)
+  })
+
+  it('the current Stage is the Cycle\'s for the month of the day, else the latest Cycle\'s', async () => {
+    const stages = await stagesOf(social)
+    const feb = await put('cycles', {
+      id: newId(), workstream_id: social, month: '2027-02', starts_on: '2027-02-01', ends_on: '2027-02-28', stage_id: stages[2].id, made_by: 'job', created_at: AT,
+    })
+    const jan = await ws.workstreamDetail(w.manager, social, '2027-01-28')
+    expect(jan?.currentStageId).toBe(stages[0].id)
+    expect(jan?.cycles.map((c) => c.month)).toEqual(['2027-01', '2027-02'])
+    expect(jan?.progress).toBeNull()
+    expect((await ws.workstreamDetail(w.manager, social, '2027-02-03'))?.currentStageId).toBe(stages[2].id)
+    expect((await ws.workstreamDetail(w.manager, social, '2027-05-03'))?.currentStageId).toBe(stages[2].id)
+    expect((await ws.workstreamDetail(w.manager, social, '2026-12-07'))?.currentStageId).toBe(stages[2].id)
+    // advanceStage in January moves January's Cycle, not February's.
+    expect(await ws.advanceStage(w.manager, social, '2027-01-28')).toEqual(OK)
+    expect(await get('SELECT stage_id FROM cycles WHERE id = ?', feb)).toEqual({ stage_id: stages[2].id })
+  })
+})
+
+describe('editing Stages', () => {
+  it('adds at a place, renames and reorders', async () => {
+    const before = await stagesOf(website)
+    const id = madeId(await ws.addStage(w.manager, website, '  Content  ', 2))
+    expect((await stagesOf(website)).map((s) => s.name)).toEqual(['Discovery', 'Wireframes', 'Content', 'Design', 'Launch'])
+    const end = madeId(await ws.addStage(w.manager, website, 'Care'))
+    expect((await stagesOf(website)).at(-1)?.id).toBe(end)
+    expect(await ws.addStage(w.manager, website, '   ')).toEqual({ ok: false, error: 'Give it a name of 1 to 120 characters.' })
+    expect(await ws.renameStage(w.manager, id, 'Copy')).toEqual(OK)
+    expect(await ws.moveStageOrder(w.manager, id, 0)).toEqual(OK)
+    expect((await stagesOf(website)).map((s) => s.name)).toEqual(['Copy', 'Discovery', 'Wireframes', 'Design', 'Launch', 'Care'])
+    expect(await ws.moveStageOrder(w.manager, id, 99)).toEqual(OK)
+    expect((await stagesOf(website)).map((s) => s.sort)).toEqual([0, 1, 2, 3, 4, 5])
+    expect((await stagesOf(website)).at(-1)?.name).toBe('Copy')
+    expect(await ws.renameStage(w.manager, 'nope', 'X')).toEqual(MISSING)
+    expect(before.length).toBe(4)
+  })
+
+  it('the current Stage, of the Workstream or of any Cycle, cannot be skipped; the last live Stage neither', async () => {
+    expect(await ws.skipStage(w.manager, w.A.stages[0], true)).toEqual({ ok: false, error: 'Move the workstream to another stage first.' })
+    const cycleStage = (await get<{ stage_id: string }>("SELECT stage_id FROM cycles WHERE workstream_id = ? AND month = '2027-02'", social))!.stage_id
+    expect(await ws.skipStage(w.manager, cycleStage, true)).toEqual({ ok: false, error: 'Move the workstream to another stage first.' })
+    const onboarding = (await get<{ id: string }>(
+      "SELECT s.id FROM workstream_stages s JOIN workstreams x ON x.id = s.workstream_id WHERE x.project_id = ? AND x.category = 'campaigns'",
+      w.A.id,
+    ))!.id
+    expect(await ws.skipStage(w.manager, onboarding, true)).toEqual({ ok: false, error: 'A workstream needs at least one stage.' })
+    // A Workstream with no current Stage: the last live one is still kept.
+    await run('UPDATE workstreams SET stage_id = NULL WHERE id = ?', w.A.workstream)
+    expect(await ws.skipStage(w.manager, w.A.stages[1], true)).toEqual(OK)
+    expect(await ws.skipStage(w.manager, w.A.stages[2], true)).toEqual(OK)
+    expect(await ws.skipStage(w.manager, w.A.stages[0], true)).toEqual({ ok: false, error: 'A workstream needs at least one stage.' })
+    expect(await ws.skipStage(w.manager, w.A.stages[1], false)).toEqual(OK)
+    expect(await ws.skipStage(w.manager, w.A.stages[2], false)).toEqual(OK)
+    await run('UPDATE workstreams SET stage_id = ? WHERE id = ?', w.A.stages[0], w.A.workstream)
+  })
+
+  it('skipping another Stage changes the progress', async () => {
+    expect(await ws.setStage(w.manager, w.A.workstream, w.A.stages[1], '2026-12-10')).toEqual(OK)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream))?.progress).toBe(33)
+    expect(await ws.skipStage(w.manager, w.A.stages[2], true)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream))?.progress).toBe(50)
+    expect(await ws.skipStage(w.manager, w.A.stages[0], true)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream))?.progress).toBe(0)
+    expect(await ws.skipStage(w.manager, w.A.stages[0], false)).toEqual(OK)
+    expect(await ws.skipStage(w.manager, w.A.stages[2], false)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream))?.progress).toBe(33)
+  })
+})
+
+describe('Blocked', () => {
+  it('needs a reason of 3 to 500 characters', async () => {
+    expect(await ws.blockWorkstream(w.admin, w.A.workstream, 'no')).toEqual({ ok: false, error: 'Say what it is waiting for.' })
+    expect(await ws.blockWorkstream(w.admin, w.A.workstream, 'x'.repeat(501))).toEqual({ ok: false, error: 'Say what it is waiting for.' })
+    expect((await row(w.A.workstream))?.blocked_at).toBeNull()
+  })
+
+  it('sets all three columns, records clear → blocked and writes one notice for the Project\'s owner', async () => {
+    expect(await ws.blockWorkstream(w.admin, w.A.workstream, '  Waiting for the logo files  ')).toEqual(OK)
+    const r = await row(w.A.workstream)
+    expect(r?.blocked_at).toBeTruthy()
+    expect(r).toMatchObject({ blocked_reason: 'Waiting for the logo files', blocked_by: w.admin.id })
+    expect(await all("SELECT user_id FROM notices WHERE kind = 'workstream-blocked'")).toEqual([{ user_id: w.manager.id }])
+    expect(await get("SELECT old_value, new_value FROM activity WHERE subject_id = ? AND what = 'Blocked the workstream'", w.A.workstream)).toEqual({
+      old_value: 'clear', new_value: 'blocked',
+    })
+    // A new reason keeps the first time and sends no second notice.
+    expect(await ws.blockWorkstream(w.admin, w.A.workstream, 'Waiting for the client copy')).toEqual(OK)
+    expect((await row(w.A.workstream))?.blocked_at).toBe(r?.blocked_at)
+    expect((await all("SELECT 1 FROM notices WHERE kind = 'workstream-blocked'")).length).toBe(1)
+  })
+
+  it('unblock clears all three', async () => {
+    expect(await ws.unblockWorkstream(w.manager, w.A.workstream)).toEqual(OK)
+    expect(await row(w.A.workstream)).toMatchObject({ blocked_at: null, blocked_reason: null, blocked_by: null })
+    expect(await get("SELECT old_value, new_value FROM activity WHERE subject_id = ? AND what = 'Unblocked the workstream'", w.A.workstream)).toEqual({
+      old_value: 'blocked', new_value: 'clear',
+    })
+    expect(await ws.unblockWorkstream(w.manager, w.A.workstream)).toEqual(OK)
+  })
+})
+
+describe('Milestones', () => {
+  it('add, change the date (recorded), mark done, archive', async () => {
+    const id = madeId(await ws.addMilestone(w.manager, w.A.workstream, { name: 'Logo approved', dueOn: '2026-12-20' }))
+    expect(await ws.addMilestone(w.manager, w.A.workstream, { name: '', dueOn: null })).toEqual({ ok: false, error: 'Give it a name of 1 to 120 characters.' })
+    expect(await ws.addMilestone(w.manager, w.A.workstream, { name: 'Bad', dueOn: '2026-13-01' })).toEqual({ ok: false, error: 'Write the date as day, month and year.' })
+    expect(await ws.addMilestone(w.manager, w.A.workstream, { name: 'Other', stageId: w.B.stages[0] })).toEqual(MISSING)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream, '2026-12-21'))?.delayed).toBe(true)
+    expect(await ws.updateMilestone(w.manager, id, { dueOn: '2026-12-28' })).toEqual(OK)
+    expect(await get("SELECT old_value, new_value FROM activity WHERE subject_id = ? AND kind = 'dates' AND what = 'Changed a milestone date'", id)).toEqual({
+      old_value: '2026-12-20', new_value: '2026-12-28',
+    })
+    expect(await ws.updateMilestone(w.manager, id, { name: 'Logo signed off' })).toEqual(OK)
+    expect((await all("SELECT 1 FROM activity WHERE subject_id = ? AND what = 'Changed a milestone date'", id)).length).toBe(1)
+    expect(await ws.setMilestoneDone(w.manager, id, true, '2026-12-27')).toEqual(OK)
+    expect(await get('SELECT name, due_on, done_on FROM milestones WHERE id = ?', id)).toEqual({ name: 'Logo signed off', due_on: '2026-12-28', done_on: '2026-12-27' })
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream, '2027-01-05'))?.delayed).toBe(false)
+    expect(await ws.setMilestoneDone(w.manager, id, false)).toEqual(OK)
+    expect((await ws.workstreamDetail(w.manager, w.A.workstream, '2027-01-05'))?.delayed).toBe(true)
+    expect(await ws.archiveMilestone(w.manager, id)).toEqual(OK)
+    const detail = await ws.workstreamDetail(w.manager, w.A.workstream, '2027-01-05')
+    expect(detail?.milestones.map((m) => m.id)).toEqual([w.A.milestone])
+    expect(detail?.delayed).toBe(false)
+    expect(await ws.updateMilestone(w.manager, id, { name: 'Again' })).toEqual(MISSING)
+  })
+})
+
+describe('the Workstream itself', () => {
+  it('dates and the lead change with records; a Retainer takes no due date', async () => {
+    expect(await ws.updateWorkstream(w.manager, w.A.workstream, { dueOn: '2027-02-15', leadId: w.memberA.id })).toEqual(OK)
+    expect(await row(w.A.workstream)).toMatchObject({ due_on: '2027-02-15', lead_id: w.memberA.id, start_on: '2026-11-02' })
+    const recs = await all<{ kind: string; old_value: string | null; new_value: string | null }>(
+      "SELECT kind, old_value, new_value FROM activity WHERE subject_id = ? AND kind IN ('dates', 'assignment') ORDER BY kind",
+      w.A.workstream,
+    )
+    expect(recs).toEqual([
+      { kind: 'assignment', old_value: 'Meera Manager', new_value: 'Arjun Member' },
+      { kind: 'dates', old_value: null, new_value: '2027-02-15' },
+    ])
+    expect(await ws.updateWorkstream(w.manager, w.A.workstream, { dueOn: 'soon' })).toEqual({ ok: false, error: 'Write the date as day, month and year.' })
+    expect(await ws.updateWorkstream(w.manager, social, { dueOn: '2027-06-30' })).toEqual({ ok: false, error: 'A retainer has no end date.' })
+    expect(await ws.updateWorkstream(w.manager, w.A.workstream, { leadId: w.inactive.id })).toEqual({ ok: false, error: 'Choose an active Admin, Manager or Member as the lead.' })
+  })
+
+  it('archive and restore', async () => {
+    expect(await ws.archiveWorkstream(w.manager, website)).toEqual(OK)
+    expect((await row(website))?.archived_at).toBeTruthy()
+    expect(await ws.addWorkstream(w.manager, w.A.id, { category: 'website' })).toEqual({ ok: false, error: 'This project already has a Website workstream.' })
+    expect(await ws.restoreWorkstream(w.manager, website)).toEqual(OK)
+    expect((await row(website))?.archived_at).toBeNull()
+  })
+
+  it('the detail read', async () => {
+    const d = await ws.workstreamDetail(w.memberA, w.A.workstream, '2026-12-07')
+    expect(d?.workstream.id).toBe(w.A.workstream)
+    expect(d?.stages.map((s) => s.id)).toEqual(w.A.stages)
+    expect(d?.currentStageId).toBe(w.A.stages[1])
+    expect(d?.cycles).toEqual([])
+    expect(d?.progress).toBe(33)
+    expect(await ws.workstreamDetail(w.memberA, w.B.workstream)).toBeNull()
+    expect(await ws.workstreamDetail(w.outsider, w.A.workstream)).toBeNull()
+    expect(await ws.workstreamDetail(w.manager, 'nope')).toBeNull()
+  })
+})
+
+describe('who may', () => {
+  it('every operation as a Member: "cannot" on their own Project, "not found" on another', async () => {
+    const bRetainer = madeId(await ws.addWorkstream(w.admin, w.B.id, { category: 'performance_marketing', startOn: '2026-12-01' }))
+    const bCycle = (await get<{ id: string }>('SELECT id FROM cycles WHERE workstream_id = ?', bRetainer))!.id
+    const aCycle = (await get<{ id: string }>("SELECT id FROM cycles WHERE workstream_id = ? AND month = '2027-01'", social))!.id
+    const calls = (p: World['A'], cycle: string) => [
+      () => ws.addWorkstream(w.memberA, p.id, { category: 'campaigns' }),
+      () => ws.addStage(w.memberA, p.workstream, 'Extra'),
+      () => ws.renameStage(w.memberA, p.stages[1], 'Renamed'),
+      () => ws.moveStageOrder(w.memberA, p.stages[1], 0),
+      () => ws.skipStage(w.memberA, p.stages[2], true),
+      () => ws.setStage(w.memberA, p.workstream, p.stages[2]),
+      () => ws.advanceStage(w.memberA, p.workstream),
+      () => ws.setCycleStage(w.memberA, cycle, p.stages[0]),
+      () => ws.finishWorkstream(w.memberA, p.workstream),
+      () => ws.reopenWorkstream(w.memberA, p.workstream),
+      () => ws.blockWorkstream(w.memberA, p.workstream, 'Waiting for photos'),
+      () => ws.unblockWorkstream(w.memberA, p.workstream),
+      () => ws.addMilestone(w.memberA, p.workstream, { name: 'M', dueOn: '2027-01-01' }),
+      () => ws.updateMilestone(w.memberA, p.milestone, { dueOn: '2027-01-01' }),
+      () => ws.setMilestoneDone(w.memberA, p.milestone, true),
+      () => ws.archiveMilestone(w.memberA, p.milestone),
+      () => ws.updateWorkstream(w.memberA, p.workstream, { dueOn: '2027-01-01' }),
+      () => ws.archiveWorkstream(w.memberA, p.workstream),
+      () => ws.restoreWorkstream(w.memberA, p.workstream),
+    ]
+    const before = await get<{ n: number }>('SELECT count(*)::int AS n FROM activity')
+    for (const call of calls(w.A, aCycle)) expect(await call()).toEqual(DENIED)
+    for (const call of calls(w.B, bCycle)) expect(await call()).toEqual(MISSING)
+    expect(await get<{ n: number }>('SELECT count(*)::int AS n FROM activity')).toEqual(before)
+    expect((await row(w.A.workstream))?.blocked_at).toBeNull()
+    // Inactive people and the Client Level see nothing at all.
+    expect(await ws.advanceStage(w.inactive, w.A.workstream)).toEqual(MISSING)
+    expect(await ws.advanceStage(w.clientLevel, w.A.workstream)).toEqual(MISSING)
+  })
+})
