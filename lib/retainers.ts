@@ -22,6 +22,9 @@ const NOT_FOUND = 'That was not found.'
 const NOT_RETAINER = 'That is not a retainer.'
 const ENDED = 'This retainer has ended.'
 const PAUSED = 'Resume the retainer first.'
+const WORKSTREAM_ARCHIVED = 'Restore the workstream first.'
+const PROJECT_ARCHIVED = 'Restore the project first.'
+const PROJECT_NOT_ACTIVE = 'Set the project to Active first.'
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error })
 const ok = <T>(data: T): { ok: true; data: T } => ({ ok: true, data })
@@ -263,8 +266,9 @@ export async function makeCycle(workstreamId: string, month: string, madeBy: str
 }
 
 /**
- * "Start next cycle": makes next month's Cycle now, instead of waiting for the job. A paused Retainer makes no Cycle,
- * here as in the job: it is resumed first.
+ * "Start next cycle": makes next month's Cycle now, instead of waiting for the job, and only where the job would make
+ * one (lib/jobs/cycles.ts): a running Retainer that is not archived, on an Active Project that is not archived.
+ * Anything else is put right first, and nothing is written.
  */
 export async function startNextCycle(actor: User, workstreamId: string, on = today()): Promise<Result<{ id: string; month: string }>> {
   const found = await retainer(actor, workstreamId)
@@ -272,6 +276,9 @@ export async function startNextCycle(actor: User, workstreamId: string, on = tod
   const { row: w, project } = found.data
   if (w.retainer_status === 'ended') return fail(ENDED)
   if (w.retainer_status === 'paused') return fail(PAUSED)
+  if (w.archived_at) return fail(WORKSTREAM_ARCHIVED)
+  if (project.archived_at) return fail(PROJECT_ARCHIVED)
+  if (project.status !== 'active') return fail(PROJECT_NOT_ACTIVE)
   const month = nextMonth(monthOf(on))
   const latest = await get<{ month: string }>('SELECT max(month) AS month FROM cycles WHERE workstream_id = ?', w.id)
   if (latest?.month && latest.month >= month) return fail(`The ${monthName(month)} cycle is already made.`)

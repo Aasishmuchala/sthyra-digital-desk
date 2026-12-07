@@ -84,6 +84,8 @@ beforeAll(async () => {
   await row('otherA', '2026-12-03T10:00:00.000Z', 'other', A.id)
   await row('otherNone', '2026-12-03T11:00:00.000Z', 'other', null)
   await row('datesGhost', '2026-12-04T10:00:00.000Z', 'dates', ghostId)
+  await row('valueGhost', '2026-12-04T09:00:00.000Z', 'value', ghostId)
+  await row('otherGhost', '2026-12-04T08:00:00.000Z', 'other', ghostId)
   await row('statusNone', '2026-12-04T11:00:00.000Z', 'status', null)
   await setAgreedValue(w.manager, A.id, 5000000)
 })
@@ -291,6 +293,25 @@ describe('recentActivity', () => {
     expect((await recentActivity(w.admin, { limit: 2 })).length).toBe(2)
     expect((await recentActivity(w.admin, { projectId: w.A.id })).every((r) => r.project_id === w.A.id)).toBe(true)
     expect((await dashboardFor(w.admin, ON)).activity.length).toBeLessThanOrEqual(6)
+  })
+
+  it("asked for one Project by its id, an archived Project's rows go to whoever may see it; no feed shows them", async () => {
+    // The Project's own page still opens once it is archived, and its "Recent activity" asks by projectId.
+    expect(whats(await recentActivity(w.admin, { projectId: ghostId }))).toEqual(['Row datesGhost', 'Row valueGhost', 'Row otherGhost'])
+    expect(whats(await recentActivity(w.manager, { projectId: ghostId }))).toEqual(['Row datesGhost', 'Row valueGhost'])
+    expect(whats(await recentActivity(w.memberA, { projectId: ghostId }))).toEqual(['Row datesGhost'])
+    // Nobody else: memberB is not on it, and the Levels with no Projects see nothing.
+    for (const viewer of [w.memberB, w.outsider, w.clientLevel, w.inactive]) expect(await recentActivity(viewer, { projectId: ghostId })).toEqual([])
+    // The kind filter still holds on it.
+    expect(await recentActivity(w.memberA, { projectId: ghostId, kind: 'value' })).toEqual([])
+    expect(whats(await recentActivity(w.manager, { projectId: ghostId, kind: 'value' }))).toEqual(['Row valueGhost'])
+    // Every feed is as before: by Client, and with no filter at all.
+    for (const viewer of [w.manager, w.memberA]) {
+      for (const filter of [{}, { clientId: w.client }, { limit: 200 }, { withoutHousekeeping: true }]) {
+        const rows = whats(await recentActivity(viewer, filter))
+        for (const ghost of ['Row datesGhost', 'Row valueGhost', 'Row otherGhost']) expect(rows).not.toContain(ghost)
+      }
+    }
   })
 
   // Last in the file: these write rows through the operations themselves.

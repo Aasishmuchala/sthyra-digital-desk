@@ -274,6 +274,8 @@ describe('makeDueCycles: later months', () => {
 describe('startNextCycle and cyclesOf', () => {
   it('startNextCycle makes next month now, once', async () => {
     const dec = (await get<{ id: string }>("SELECT id FROM workstreams WHERE project_id = ? AND category = 'performance_marketing'", w.A.id))!.id
+    // solo() left it hidden (archived), and an archived Workstream makes no Cycle: show it again.
+    await run('UPDATE workstreams SET archived_at = NULL WHERE id = ?', dec)
     expect(await rt.startNextCycle(w.manager, dec, '2027-01-08')).toEqual({ ok: true, data: { id: expect.any(String), month: '2027-02' } })
     expect((await cycleOf(dec, '2027-02')).made_by).toBe(w.manager.id)
     expect(await rt.startNextCycle(w.manager, dec, '2027-01-09')).toEqual({ ok: false, error: 'The February 2027 cycle is already made.' })
@@ -283,6 +285,7 @@ describe('startNextCycle and cyclesOf', () => {
     // The Brand Experience Retainer was paused in "a paused Retainer … make nothing" and still is.
     const paused = (await get<{ id: string }>("SELECT id FROM workstreams WHERE project_id = ? AND category = 'brand_experience'", w.A.id))!.id
     expect(await get('SELECT retainer_status FROM workstreams WHERE id = ?', paused)).toEqual({ retainer_status: 'paused' })
+    await run('UPDATE workstreams SET archived_at = NULL WHERE id = ?', paused) // solo() left it hidden
     const before = await get('SELECT count(*)::int AS n FROM activity WHERE project_id = ?', w.A.id)
     expect(await rt.startNextCycle(w.manager, paused, '2027-01-08')).toEqual({ ok: false, error: 'Resume the retainer first.' })
     expect(await months(paused)).toEqual(['2027-01'])
@@ -293,6 +296,47 @@ describe('startNextCycle and cyclesOf', () => {
     expect(await rt.resumeRetainer(w.manager, paused)).toEqual(OK)
     expect(await rt.startNextCycle(w.manager, paused, '2027-01-08')).toEqual({ ok: true, data: { id: expect.any(String), month: '2027-02' } })
     expect(await months(paused)).toEqual(['2027-01', '2027-02'])
+  })
+
+  it('startNextCycle makes a Cycle only where the job would: not on an archived Workstream or Project, nor on a Project that is not Active', async () => {
+    // The Social Media Retainer on Project B: its only Cycle is January (the job skipped it while B was Paused).
+    const id = (await get<{ id: string }>("SELECT id FROM workstreams WHERE project_id = ? AND category = 'social_media'", w.B.id))!.id
+    await run('UPDATE workstreams SET archived_at = NULL WHERE id = ?', id) // solo() left it hidden
+    expect(await get('SELECT retainer_status FROM workstreams WHERE id = ?', id)).toEqual({ retainer_status: 'running' })
+    expect(await months(id)).toEqual(['2027-01'])
+    const counts = () =>
+      get(`SELECT (SELECT count(*)::int FROM activity) AS activity, (SELECT count(*)::int FROM cycles) AS cycles,
+                  (SELECT count(*)::int FROM tasks) AS tasks, (SELECT count(*)::int FROM notices) AS notices`)
+    const before = await counts()
+    const refused = async (error: string) => {
+      for (const actor of [w.manager, w.admin]) expect(await rt.startNextCycle(actor, id, '2027-01-08')).toEqual({ ok: false, error })
+      expect(await months(id)).toEqual(['2027-01'])
+      expect(await counts()).toEqual(before)
+    }
+
+    try {
+      for (const status of ['paused', 'completed', 'cancelled']) {
+        await run('UPDATE projects SET status = ? WHERE id = ?', status, w.B.id)
+        await refused('Set the project to Active first.')
+      }
+      await run("UPDATE projects SET status = 'active', archived_at = ? WHERE id = ?", AT, w.B.id)
+      await refused('Restore the project first.')
+      // Archived and Paused at once: restoring comes first.
+      await run("UPDATE projects SET status = 'paused' WHERE id = ?", w.B.id)
+      await refused('Restore the project first.')
+    } finally {
+      // Project B as it was, whatever happened above: later tests make Cycles on it.
+      await run("UPDATE projects SET status = 'active', archived_at = NULL WHERE id = ?", w.B.id)
+    }
+    await run('UPDATE workstreams SET archived_at = ? WHERE id = ?', AT, id)
+    await refused('Restore the workstream first.')
+    // Not allowed and hidden still come before any of them.
+    expect(await rt.startNextCycle(w.memberB, id, '2027-01-08')).toEqual(DENIED)
+    expect(await rt.startNextCycle(w.memberA, id, '2027-01-08')).toEqual(MISSING)
+    // Put right, it makes the Cycle, as the job would on its day.
+    await run('UPDATE workstreams SET archived_at = NULL WHERE id = ?', id)
+    expect(await rt.startNextCycle(w.manager, id, '2027-01-08')).toEqual({ ok: true, data: { id: expect.any(String), month: '2027-02' } })
+    expect(await months(id)).toEqual(['2027-01', '2027-02'])
   })
 
   it('cyclesOf: newest first, the current one marked, counts that skip unassigned subtasks', async () => {

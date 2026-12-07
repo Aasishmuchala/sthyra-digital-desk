@@ -59,26 +59,33 @@ function named({ subject_category, ...row }: Selected): ActivityRow {
   return subject_category ? { ...row, subject_name: CATEGORIES_LABEL[subject_category] ?? null } : row
 }
 
-/** The rows `viewer` may see as SQL conditions; null when they may see none. */
-function visible(viewer: User): { where: string[]; params: (string | number)[] } | null {
+/** The rows `viewer` may see as SQL conditions; null when they may see none. A feed leaves out the rows of an archived
+ * Project for everyone but Admin; `archivedToo` keeps them, for the read that asks for one Project by its id. */
+function visible(viewer: User, archivedToo = false): { where: string[]; params: (string | number)[] } | null {
   if (!viewer || viewer.active !== 1) return null
   if (viewer.level === 'admin') return { where: ['TRUE'], params: [] }
   if (viewer.level === 'manager') {
-    return { where: [`a.kind IN (${AUDITED.map(() => '?').join(', ')})`, '(a.project_id IS NULL OR p.archived_at IS NULL)'], params: [...AUDITED] }
+    const where = [`a.kind IN (${AUDITED.map(() => '?').join(', ')})`]
+    if (!archivedToo) where.push('(a.project_id IS NULL OR p.archived_at IS NULL)')
+    return { where, params: [...AUDITED] }
   }
   if (viewer.level === 'member') {
     const scope = projectScope(viewer)
-    return {
-      where: [`a.kind IN (${MEMBER_KINDS.map(() => '?').join(', ')})`, 'p.id IS NOT NULL', 'p.archived_at IS NULL', scope.sql],
-      params: [...MEMBER_KINDS, ...scope.params],
-    }
+    const where = [`a.kind IN (${MEMBER_KINDS.map(() => '?').join(', ')})`, 'p.id IS NOT NULL']
+    if (!archivedToo) where.push('p.archived_at IS NULL')
+    where.push(scope.sql)
+    return { where, params: [...MEMBER_KINDS, ...scope.params] }
   }
   return null
 }
 
-/** Newest first. Rows on an archived Project are left out for everyone but Admin. */
+/**
+ * Newest first. In a feed, rows on an archived Project are left out for everyone but Admin. Asked for one Project by
+ * `projectId` (the Project's own page, which still opens once it is archived), its rows are answered to whoever may
+ * see that Project: the same kinds as ever, so a Member still gets no `value` and no `other` row.
+ */
 export async function recentActivity(viewer: User, filter: ActivityFilter = {}): Promise<ActivityRow[]> {
-  const seen = visible(viewer)
+  const seen = visible(viewer, !!filter.projectId)
   if (!seen) return []
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 30) || 30, 1), 200)
   const where = seen.where
