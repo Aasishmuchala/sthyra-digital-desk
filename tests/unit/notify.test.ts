@@ -219,6 +219,41 @@ describe('nothing is sent to a person whose login is switched off', () => {
   })
 })
 
+describe('an email whose set-password link was taken out is never sent', () => {
+  const SET = { SMTP_URL: 'smtp://mail.example.test', MAIL_FROM: 'desk@example.test', DESK_PUBLIC_URL: 'https://desk.example.test' }
+  let mail: typeof import('@/lib/notify/mail')
+  const invite = { toEmail: 'newcomer@example.com', toName: null, kind: 'invite', subject: 'Your login', paragraphs: ['Hello.'], href: '/reset/AbCdEfGhIjKlMnOpQrStUvWxYz012345', linkLabel: 'Choose your password' }
+  const row = (id: string | null) => db.get<{ status: string; last_error: string | null; text: string }>('SELECT status, last_error, text FROM outbox WHERE id = ?', id)
+
+  beforeAll(async () => {
+    Object.assign(process.env, SET)
+    mail = await import('@/lib/notify/mail')
+  })
+  afterAll(() => {
+    for (const k of Object.keys(SET)) delete process.env[k]
+  })
+
+  it('"Send again" refuses it and says to send a new link; it stays as it was', async () => {
+    const id = await mail.queueEmail(invite)
+    // The nightly job took the link out of this failed email (no link of the outbox is live in this test).
+    await db.run("UPDATE outbox SET status = 'failed' WHERE id = ?", id)
+    expect(await mail.scrubOldLinks()).toBeGreaterThan(0)
+    expect((await row(id))?.text).toContain('[link removed after sending]')
+    expect(await mail.requeue(id!)).toBe('Its set-password link was taken out, so it cannot be sent again. Send a new set-password link instead.')
+    expect((await row(id))?.status).toBe('failed')
+  })
+
+  it('the flush does not send one that is queued; it is marked failed and says why', async () => {
+    const id = await mail.queueEmail(invite)
+    await mail.scrubOldLinks()
+    expect((await row(id))?.text).toContain('[link removed after sending]')
+    const before = sentTo.length
+    await mail.flushOutbox()
+    expect(sentTo.slice(before)).not.toContain('newcomer@example.com')
+    expect(await row(id)).toMatchObject({ status: 'failed', last_error: 'Its set-password link was taken out, so it cannot be sent again. Send a new set-password link instead.' })
+  })
+})
+
 describe('a mail server that accepts the connection and then says nothing', () => {
   let server: Server
   const sockets: Socket[] = []
