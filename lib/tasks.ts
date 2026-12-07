@@ -327,10 +327,14 @@ function related(id: string, side: 'blockedBy' | 'blocks', viewer: User): Promis
   )
 }
 
-/** One task with everything its panel shows; null when missing or hidden from `viewer`. Archived tasks answer too. */
+/**
+ * One task with everything its panel shows; null when missing or hidden from `viewer`. Archived tasks answer too. A
+ * task on an archived Project does not open, for anyone: the Project is hidden from everyone's tasks until it is
+ * restored, and an old notice or email still points here.
+ */
 export async function taskDetail(viewer: User, id: string): Promise<TaskDetail | null> {
   const found = await taskFor(id, viewer)
-  if (!found) return null
+  if (!found || found.project.archived_at) return null
   const scope = projectScope(viewer)
   const task = await get<Omit<TaskDetailTask, 'blocked'> & { blocked: number }>(
     `SELECT t.*, u.name AS assignee_name, r.name AS reviewer_name, p.code AS project_code, p.name AS project_name,
@@ -408,15 +412,16 @@ export type TaskFormOptions = {
 }
 
 /**
- * What the new-task dialog offers on one Project; null when `viewer` cannot see it. `people` follows createTask's rule
- * for giving a task away (`task.assign`): anyone else gets only themselves. A Retainer's Cycle is the one for the month
- * of `on`, as createTask picks it.
+ * What the new-task dialog offers on one Project; null when `viewer` cannot see it, or when it is archived (an
+ * archived Project takes no new task until it is restored). `people` follows createTask's rule for giving a task away
+ * (`task.assign`): anyone else gets only themselves. A Retainer's Cycle is the one for the month of `on`, as
+ * createTask picks it.
  */
 export async function taskFormOptions(viewer: User, projectCode: string, on = today()): Promise<TaskFormOptions | null> {
   const scope = projectScope(viewer)
   const project = await get<TaskFormOptions['project']>(
     `SELECT p.id, p.code, p.name, p.owner_id, o.name AS owner_name FROM projects p LEFT JOIN users o ON o.id = p.owner_id
-      WHERE p.code = ? AND ${scope.sql}`,
+      WHERE p.code = ? AND p.archived_at IS NULL AND ${scope.sql}`,
     projectCode,
     ...scope.params,
   )

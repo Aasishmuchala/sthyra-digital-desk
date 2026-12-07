@@ -1,14 +1,16 @@
 // Archiving and restoring an Enquiry and a Project on screen: Meera Pillai (Manager) adds a Client and an Enquiry
-// (Campaigns and Social Media), archives the Enquiry from its panel ("Show archived" lists it under the board) and
-// restores it; marks it Won with Social Media a Retainer, where "Archive enquiry" is gone and the action itself answers
-// 'Archive the project instead.'. On the Project she adds Farah Khan (Member) and a note, and Farah adds a working-file
-// link; then Meera archives the Project from its page (asked first, "Keep it" changes nothing). Archived, the page is a
-// read-only record for Meera and for Farah: no "Add person", "Add note", "Add link", "Archive", Deliverable state control
-// or "Create it now"; the tasks line reads "Hidden until the project is restored" and the Retainer says next month's
-// Cycle is not made. It leaves the Projects list, is listed by "Show archived", and is restored; set to Paused the
-// Retainer again says its next Cycle is not made, and back to Active the promise and "Create it now" return. Steps run in
-// order; rows are looked up by this spec's Client and the Project code read from the address after Won. With
-// DESK_LOOK_DIR set, it saves six full-page pictures there.
+// (Campaigns and Social Media), archives the Enquiry from its panel ("Show archived" lists it under the board; its
+// panel keeps its notes and has no "Add a note") and restores it; marks it Won with Social Media a Retainer, where
+// "Archive enquiry" is gone and the action itself answers 'Archive the project instead.'. On the Project she adds Farah
+// Khan (Member) and a note, and Farah adds a working-file link; then Meera archives the Project from its page (asked
+// first, "Keep it" changes nothing). Archived, the page is a read-only record for Meera and for Farah: no "Add person",
+// "Add note", "Add link", "Archive", Deliverable state control or "Create it now"; the tasks line reads "Hidden until
+// the project is restored" and the Retainer says next month's Cycle is not made. For both of them a task of the Project
+// no longer opens from its address ('/tasks?t='), and "New task" no longer takes the Project ('/tasks?new=1&project='
+// asks for a Project and does not offer this one). It leaves the Projects list, is listed by "Show archived", and is
+// restored, where the task opens again; set to Paused the Retainer again says its next Cycle is not made, and back to
+// Active the promise and "Create it now" return. Steps run in order; rows are looked up by this spec's Client and the
+// Project code read from the address after Won. With DESK_LOOK_DIR set, it saves six full-page pictures there.
 // Changes shared demo data: adds the Client "Marigold Stays" (Active from the Won), its Enquiry "Marigold Stays launch
 // film" (Won), and the Project made from it (Active and live at the end, with a Campaigns Workstream and a Social Media
 // Retainer with its first Cycle, both from their Templates), with their activity rows (the archive and restore, the
@@ -36,13 +38,13 @@ const main = (page: Page) => page.locator('main')
 const lane = (page: Page, stage: string) => main(page).getByRole('region', { name: new RegExp(`^${stage}, \\d+ enquir`) })
 /** The open Enquiry's panel, named by its title. */
 const panel = (page: Page) => main(page).getByRole('region', { name: ENQUIRY, exact: true })
-/** The "Open enquiries" tile's number. */
 /** Regions of the Project page. */
 const region = (page: Page, name: string) => main(page).getByRole('region', { name, exact: true })
 const section = (page: Page, category: string) => main(page).locator(`#ws-${category}`)
 const SECTIONS = ['campaigns', 'social_media']
 /** Every Deliverable state control on the page. */
 const stateControls = (page: Page) => main(page).getByRole('button', { name: /^Deliverable state of .*\. Change$/ })
+/** The "Open enquiries" tile's number. */
 const openCount = async (page: Page) => Number(await main(page).locator('.count').filter({ hasText: 'Open enquiries' }).locator('b').innerText())
 
 /** A full-page picture at 1440 and at 390 px wide, when DESK_LOOK_DIR is set; the page is left at 1440. */
@@ -75,6 +77,28 @@ const noteRow = () =>
 const linkRow = () =>
   row<{ archived_at: string | null }>('SELECT l.archived_at FROM links l JOIN projects p ON p.id = l.project_id WHERE p.code = ? AND l.label = ?', code, LINK)
 let controlsBefore = 0
+let taskId = ''
+
+/**
+ * What Tasks shows `page`'s person of this Project: `panel`, a task of it opened from its address; in the "New task"
+ * dialog opened on this Project, `form` (the task's fields), `asks` (the dialog asks for a Project instead) and
+ * `offered` (this Project among the choices).
+ */
+async function tasksOf(page: Page) {
+  await page.goto(`/tasks?t=${taskId}`, { waitUntil: 'networkidle' })
+  const panel = await main(page).locator('#task-detail').count()
+  await page.goto(`/tasks?new=1&project=${code}`, { waitUntil: 'networkidle' })
+  const dialog = page.getByRole('dialog', { name: 'New task' })
+  await expect(dialog).toBeVisible()
+  return {
+    panel,
+    form: await dialog.getByLabel('Title', { exact: true }).count(),
+    asks: await dialog.getByText('Choose the project first.', { exact: false }).count(),
+    offered: await dialog.getByLabel('Project', { exact: true }).locator(`option[value="${code}"]`).count(),
+  }
+}
+const SHOWN = { panel: 1, form: 1, asks: 0, offered: 1 }
+const HIDDEN = { panel: 0, form: 0, asks: 1, offered: 0 }
 
 test('Meera archives an Enquiry from its panel; "Show archived" lists it and "Restore enquiry" puts it back on the board', async ({ as }) => {
   test.setTimeout(90_000)
@@ -109,6 +133,7 @@ test('Meera archives an Enquiry from its panel; "Show archived" lists it and "Re
   await meera.goto(`/enquiries?e=${enquiryId}`, { waitUntil: 'networkidle' })
   await expect(lane(meera, 'New').getByRole('link', { name: ENQUIRY, exact: true })).toHaveCount(1)
   const before = await openCount(meera)
+  await expect(panel(meera).getByLabel('Add a note', { exact: true })).toHaveCount(1)
   await panel(meera).getByRole('button', { name: 'Archive enquiry', exact: true }).click()
   await until(enquiryRow, (e) => !!e?.archived_at, 'the Enquiry archived')
 
@@ -118,6 +143,9 @@ test('Meera archives an Enquiry from its panel; "Show archived" lists it and "Re
   await expect(panel(meera).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await expect(panel(meera).getByRole('button', { name: /^Move to / })).toHaveCount(0)
   await expect(panel(meera).getByRole('button', { name: 'Mark as Won' })).toHaveCount(0)
+  await expect(panel(meera).getByRole('heading', { name: 'Notes', exact: true })).toBeVisible()
+  await expect(panel(meera).getByLabel('Add a note', { exact: true })).toHaveCount(0)
+  await expect(panel(meera).getByRole('button', { name: 'Add note', exact: true })).toHaveCount(0)
   await expect(main(meera).getByRole('link', { name: ENQUIRY, exact: true })).toHaveCount(0)
   expect(await openCount(meera)).toBe(before - 1)
 
@@ -144,6 +172,7 @@ test('Meera archives an Enquiry from its panel; "Show archived" lists it and "Re
   await until(enquiryRow, (e) => e?.archived_at === null, 'the Enquiry restored')
   expect((await enquiryRow())!.stage).toBe('new')
   await expect(panel(meera).getByRole('button', { name: 'Archive enquiry', exact: true })).toBeVisible()
+  await expect(panel(meera).getByLabel('Add a note', { exact: true })).toHaveCount(1)
   await expect(archived).toContainText('No archived enquiries.')
 
   await meera.goto('/enquiries', { waitUntil: 'networkidle' })
@@ -213,6 +242,13 @@ test('before archiving: Meera adds Farah Khan and a note, Farah adds a link; the
   await expect(social).toContainText(PROMISE)
   await expect(social.getByRole('button', { name: 'Create it now', exact: true })).toBeVisible()
 
+  // Live, a task of this Project opens from its address and "New task" takes the Project, for both of them.
+  taskId = (await row<{ id: string }>(
+    'SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.code = ? AND t.archived_at IS NULL ORDER BY t.title, t.id LIMIT 1',
+    code,
+  ))!.id
+  expect(await tasksOf(meera)).toEqual(SHOWN)
+
   const farah = await as(person('member', 'Farah'))
   await farah.goto(page, { waitUntil: 'networkidle' })
   const files = region(farah, 'Working files')
@@ -226,6 +262,7 @@ test('before archiving: Meera adds Farah Khan and a note, Farah adds a link; the
   await expect(files.getByRole('link', { name: LINK })).toBeVisible()
   await expect(files.getByRole('button', { name: `Archive link ${LINK}` })).toBeVisible()
   await until(linkRow, (l) => l?.archived_at === null, 'the link saved')
+  expect(await tasksOf(farah)).toEqual(SHOWN)
 })
 
 test('Meera archives the Project from its page (asked first); the page is a read-only record and the Projects list follows', async ({ as }) => {
@@ -297,6 +334,8 @@ test('Meera archives the Project from its page (asked first); the page is a read
 
   expect(await listed('/projects')).toBe(0)
   expect(await listed('/projects?archived=1')).toBe(1)
+  // Its tasks do not open, and "New task" does not take it.
+  expect(await tasksOf(meera)).toEqual(HIDDEN)
 })
 
 test('Farah reads the archived Project: the archived line, no "Restore project", her link without "Archive"', async ({ as }) => {
@@ -314,6 +353,7 @@ test('Farah reads the archived Project: the archived line, no "Restore project",
   await expect(section(farah, 'social_media')).toContainText(CYCLE_OFF('archived'))
   await expect(region(farah, 'Recent activity')).toContainText(/archived the project/i)
   await look(farah, 'project-archived-member')
+  expect(await tasksOf(farah)).toEqual(HIDDEN)
 })
 
 test('Meera restores the Project: its controls are back; Paused, the Retainer makes no next Cycle; Active again, it does', async ({ as }) => {
@@ -345,6 +385,7 @@ test('Meera restores the Project: its controls are back; Paused, the Retainer ma
     return main(meera).locator(`a[href="${page}"]`).count()
   }
   expect(await listed('/projects')).toBe(1)
+  expect(await tasksOf(meera)).toEqual(SHOWN)
 
   // Paused: the Retainer says its next Cycle is not made, with no "Create it now".
   const setStatus = async (value: string, label: string) => {

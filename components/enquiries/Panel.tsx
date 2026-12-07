@@ -2,7 +2,7 @@
 // controls that move it on or close it. A Won or Lost Enquiry has no move or close controls; a Won one cannot be
 // edited either (the library refuses it), so its panel shows the Project it became. An Enquiry that is not Won can be
 // archived from the foot of the panel; an archived one says so under its heading, offers "Restore enquiry" and nothing
-// that changes it (the library refuses an edit, a move and a close on it).
+// that changes it (the library refuses an edit, a move and a close on it); its notes are read, with no "Add a note".
 import Link from 'next/link'
 import { EnquiryStageChip } from '@/components/ui/Chips'
 import { Dialog } from '@/components/ui/Dialog'
@@ -103,7 +103,7 @@ export function Panel({
             </div>
           ))}
           {notes.length === 0 ? <Empty>No notes yet.</Empty> : null}
-          <NoteForm clientId={e.client_id} enquiryId={e.id} />
+          {archived ? null : <NoteForm clientId={e.client_id} enquiryId={e.id} />}
         </section>
 
         {open && !archived ? (

@@ -428,6 +428,26 @@ describe('the list and its filters (manager)', () => {
     expect(ids(await tk.listTasks(w.manager, { includeDone: true }, ON))).toEqual(before)
     await run("UPDATE projects SET status = 'active' WHERE id = ?", w.B.id)
   })
+
+  it('an archived Project hides its tasks from everyone: no list, no task opens, no new-task choices, until it is restored', async () => {
+    const everyone = [w.admin, w.manager, w.memberB]
+    const open = async (who: User) => ({
+      listed: ids(await tk.listTasks(who, { projectCode: w.B.code, includeDone: true }, ON)).includes(w.B.task),
+      detail: (await tk.taskDetail(who, w.B.task))?.task.id ?? null,
+      form: (await tk.taskFormOptions(who, w.B.code, ON))?.project.code ?? null,
+    })
+    for (const who of everyone) expect(await open(who), who.name).toEqual({ listed: true, detail: w.B.task, form: w.B.code })
+    await run('UPDATE projects SET archived_at = ? WHERE id = ?', AT, w.B.id)
+    try {
+      for (const who of everyone) expect(await open(who), who.name).toEqual({ listed: false, detail: null, form: null })
+      // A task of another Project still opens, and that Project still takes a new task.
+      expect((await tk.taskDetail(w.manager, w.A.task))?.task.id).toBe(w.A.task)
+      expect((await tk.taskFormOptions(w.manager, w.A.code, ON))?.project.code).toBe(w.A.code)
+    } finally {
+      await run('UPDATE projects SET archived_at = NULL WHERE id = ?', w.B.id)
+    }
+    for (const who of everyone) expect(await open(who), who.name).toEqual({ listed: true, detail: w.B.task, form: w.B.code })
+  })
 })
 
 describe("a Member's limits", () => {
