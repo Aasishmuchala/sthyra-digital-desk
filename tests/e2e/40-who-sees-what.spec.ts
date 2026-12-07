@@ -98,8 +98,9 @@ const projectsOf = async (name: string) =>
 const isOn = async (name: string, code: string) => (await projectsOf(name)).includes(code)
 
 /**
- * Words that belong only to Projects `name` is not on: their codes and names, and the titles of their tasks that no
- * Project of theirs shares (Projects made from Templates repeat task names).
+ * Words that belong only to Projects `name` is not on: their codes and names, the titles of their tasks that no
+ * Project of theirs shares (Projects made from Templates repeat task names), and the names of the Clients none of
+ * their Projects is for (a Member knows a Client only as the name on their own Projects).
  */
 async function secretsOf(name: string): Promise<string[]> {
   const mine = await projectsOf(name)
@@ -114,7 +115,17 @@ async function secretsOf(name: string): Promise<string[]> {
     mine.join(','),
     mine.join(','),
   )
-  return [...hidden.map((p) => p.code), ...hidden.map((p) => p.name).filter((n) => !shown.has(n)), ...titles.map((t) => t.title)]
+  const clients = await rows<{ name: string }>(
+    `SELECT c.name FROM clients c
+      WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.client_id = c.id AND p.code = ANY(string_to_array(?, ',')))`,
+    mine.join(','),
+  )
+  return [
+    ...hidden.map((p) => p.code),
+    ...hidden.map((p) => p.name).filter((n) => !shown.has(n)),
+    ...titles.map((t) => t.title),
+    ...clients.map((c) => c.name),
+  ]
 }
 /** The secrets a page holds, in its HTML (which carries the navigation data too). */
 async function leaks(page: Page, secrets: string[], except: string[] = []): Promise<string[]> {
@@ -162,7 +173,11 @@ test('every page signed out ends on sign-in', async ({ stranger }) => {
 })
 
 test('the pages before sign-in are covered by the foundation specs', async () => {
-  for (const r of ROUTES.filter((x) => x.allowed === 'signed out')) expect(r.covered, r.file).toMatch(/^\d{2}-/)
+  const specs = readdirSync(join(ROOT, 'tests', 'e2e'))
+  for (const r of ROUTES.filter((x) => x.allowed === 'signed out')) {
+    expect(r.covered, r.file).toMatch(/^\d{2}-/)
+    for (const name of r.covered!.split(', ')) expect(specs.filter((f) => f === `${name}.spec.ts`), `${r.file}: the spec ${name}`).toHaveLength(1)
+  }
 })
 
 test('guessing addresses as Zoya: other Projects are 404 and the Admin and Manager pages end on the Dashboard', async ({ as }) => {
@@ -214,8 +229,11 @@ test('guessing addresses as Zoya: no parameter widens a page to another Project'
     { path: `/team?p=${ids.nikhil}`, meera: 'Fix the bug list' },
     { path: '/calendar?project=SD-26-009&m=2026-12', meera: CROSS, zoya: ['/calendar?project=SD-26-009'] },
     { path: '/search?q=Northlight', meera: 'Northlight website' },
+    { path: '/search?q=Northlight', meera: 'Northlight Clinics' },
     { path: '/search?q=Cross-browser', meera: CROSS },
   ]
+  // What Meera is shown at each address is one of the secrets Zoya must not find there.
+  for (const p of pairs) expect(secrets, `"${p.meera}" is a secret from Zoya`).toContain(p.meera)
   for (const p of pairs) {
     expect((await open(meera, p.path)).status, `${p.path} for Meera`).toBe(200)
     await expect(main(meera), `${p.path} shows Meera "${p.meera}"`).toContainText(p.meera)

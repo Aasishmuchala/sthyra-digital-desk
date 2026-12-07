@@ -27,6 +27,7 @@ import { callAction, expect, newSession, person, row, rows, test } from './fixtu
 import { APP_DIR, BASE, DIST, HOSTED, ROOT } from './env'
 
 test.describe.configure({ mode: 'serial' })
+test.skip(!!HOSTED, "The hosted desk's server-action ids are known only to its own build, which is not here.")
 
 const NO = 'You cannot do that.'
 const GONE = 'That was not found.'
@@ -541,12 +542,10 @@ async function tidyUp(): Promise<void> {
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(120_000)
-  if (HOSTED) return
   await setUp(browser)
 })
 test.afterAll(async () => {
   test.setTimeout(120_000)
-  if (HOSTED) return
   await tidyUp()
   expect([...new Set(problems)], 'page errors, console errors or 5xx answers in the shared sessions').toEqual([])
 })
@@ -572,7 +571,6 @@ function sourceActions(): string[] {
 }
 
 test('coverage: every action in the build and in the source is in the table, and the table names nothing else', async () => {
-  test.skip(!!HOSTED, "The hosted desk's build is not here.")
   const built = Object.values(manifest().node).map((v) => `${v.filename} ${v.exportedName}`).sort()
   const tabled = TABLE.map(label)
   const isFoundation = (a: string) => Object.keys(FOUNDATION).some((f) => a.startsWith(`${f} `))
@@ -584,6 +582,12 @@ test('coverage: every action in the build and in the source is in the table, and
   // Every exported action in the source is in the build, else named here as "not in the build".
   const notBuilt = sourceActions().filter((a) => !built.includes(a))
   expect(notBuilt, 'exported actions not in the build').toEqual([])
+  // Each foundation file has actions in the build, and the specs named for it exist.
+  const specs = readdirSync(join(ROOT, 'tests', 'e2e'))
+  for (const [file, by] of Object.entries(FOUNDATION)) {
+    expect(built.some((a) => a.startsWith(`${file} `)), `${file} has actions in the build`).toBe(true)
+    for (const name of by.split(', ')) expect(specs.filter((f) => f === `${name}.spec.ts`), `${file}: the spec ${name}`).toHaveLength(1)
+  }
   // The table agrees with each action's own Level check (actionUser('admin', ...) in its source).
   for (const e of TABLE) {
     const text = readFileSync(join(ROOT, e.file), 'utf8')
