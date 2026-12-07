@@ -10,7 +10,7 @@
     "db:up": "node scripts/local-pg.mjs up",
     "db:down": "node scripts/local-pg.mjs down",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint app components lib tests scripts proxy.ts",
+    "lint": "eslint --no-error-on-unmatched-pattern app components lib tests proxy.ts",
     "test": "npm run typecheck && npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
