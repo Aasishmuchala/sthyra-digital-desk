@@ -1,6 +1,6 @@
 // Team: the directory and each person's workload. Reads only; a viewer gets back only what they may see.
 import { all } from '@/lib/db'
-import { can } from '@/lib/access'
+import { can, projectScope } from '@/lib/access'
 import { addDays, today } from '@/lib/format'
 import type { Department, Level, Priority, TaskState } from '@/lib/domain'
 import type { User } from '@/lib/types'
@@ -98,12 +98,16 @@ export async function workload(viewer: User, userId?: string, on = today()): Pro
     ...(wanted ? [wanted] : []),
   )
   if (!people.length) return []
+  // Only tasks the viewer may see, as listTasks: Projects in their scope, unarchived Workstreams.
+  const scope = projectScope(viewer)
   const rows = await all<WorkloadTask & { assignee_id: string }>(
     `SELECT t.id, t.title, t.assignee_id, p.code AS project_code, p.name AS project_name, t.due_on, t.state, t.priority
-       FROM tasks t JOIN projects p ON p.id = t.project_id
+       FROM tasks t JOIN projects p ON p.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
       WHERE t.archived_at IS NULL AND t.state != 'done' AND p.archived_at IS NULL AND p.status IN ('active', 'paused')
+        AND w.archived_at IS NULL AND ${scope.sql}
         AND t.assignee_id IN (${people.map(() => '?').join(', ')})
       ORDER BY t.due_on IS NULL, t.due_on, t.title, t.id`,
+    ...scope.params,
     ...people.map((u) => u.id),
   )
   const weekEnd = addDays(on, 6)

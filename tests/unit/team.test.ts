@@ -95,6 +95,30 @@ describe('workload', () => {
     expect(await team.workload(w.clientLevel, undefined, ON)).toEqual([])
   })
 
+  it('a Member taken off a Project no longer sees its tasks in their own workload; a Manager still does', async () => {
+    const tasks = await import('@/lib/tasks')
+    const { removeMember } = await import('@/lib/projects')
+    expect(await tasks.setTaskState(w.manager, w.B.task, 'done')).toEqual({ ok: true, data: null })
+    expect(await removeMember(w.manager, w.B.id, w.memberB.id)).toEqual({ ok: true, data: null })
+    expect(await tasks.setTaskState(w.manager, w.B.task, 'in_progress')).toEqual({ ok: true, data: null })
+    const [own] = await team.workload(w.memberB, undefined, ON)
+    expect(own.tasks).toEqual([])
+    expect(own.open).toBe(0)
+    expect((await team.workload(w.manager, w.memberB.id, ON))[0].tasks.map((t) => t.id)).toEqual([w.B.task])
+  })
+
+  it('a task on an archived Workstream is not counted for anyone', async () => {
+    const ws = await put('workstreams', {
+      id: db.newId(), project_id: w.A.id, category: 'social_media', kind: 'fixed', archived_at: '2026-11-03T00:00:00Z', created_at: '2026-11-02T04:30:00.000Z',
+    })
+    await task('On an archived workstream', w.memberA.id, ON, { workstream_id: ws })
+    for (const v of [w.manager, w.memberA]) {
+      const [a] = await team.workload(v, w.memberA.id, ON)
+      expect(a.tasks.map((t) => t.title)).not.toContain('On an archived workstream')
+      expect(a.open).toBe(6)
+    }
+  })
+
   it('leaves out tasks on Completed or archived Projects', async () => {
     await db.run("UPDATE projects SET status = 'completed' WHERE id = ?", w.A.id)
     expect((await team.workload(w.manager, w.memberA.id, ON))[0].open).toBe(0)
