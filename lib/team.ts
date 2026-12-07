@@ -13,29 +13,43 @@ export type Person = {
   departments: Department[]
   email: string
   phone: string | null
-  /** Project codes; for a Member only the Projects they share with the person. */
+  /** Codes of the Active Projects the person is on; for a Member viewer only the Projects they share with the person. */
   projects: string[]
-  /** True until the person first signs in. */
+  /** Codes of the Active Projects this person manages (is the Manager of); for a Member viewer only Projects the viewer is on. */
+  manages: string[]
+  /** True while the person has never signed in and still has an unused invite. */
   pending: boolean
   invited_on: string | null
 }
 
-type PersonRow = Omit<Person, 'departments' | 'projects' | 'pending' | 'invited_on'> & { last_sign_in_at: string | null; invited_at: string | null }
+type PersonRow = Omit<Person, 'departments' | 'projects' | 'manages' | 'pending' | 'invited_on'> & {
+  last_sign_in_at: string | null
+  invited_at: string | null
+  has_open_invite: boolean
+}
 
 /** Active Admins, Managers and Members, by name. Every internal Level may see it. */
 export async function directory(viewer: User): Promise<Person[]> {
   if (!can(viewer, 'team.directory')) return []
   const people = await all<PersonRow>(
     `SELECT u.id, u.name, u.job, u.level, u.email, u.phone, u.last_sign_in_at,
-            (SELECT MAX(t.created_at) FROM reset_tokens t WHERE t.user_id = u.id AND t.kind = 'invite') AS invited_at
+            (SELECT MAX(t.created_at) FROM reset_tokens t WHERE t.user_id = u.id AND t.kind = 'invite') AS invited_at,
+            EXISTS (SELECT 1 FROM reset_tokens t WHERE t.user_id = u.id AND t.kind = 'invite' AND t.used_at IS NULL) AS has_open_invite
        FROM users u WHERE u.active = 1 AND u.level IN ('admin', 'manager', 'member') ORDER BY LOWER(u.name), u.id`,
   )
   const departments = await all<{ user_id: string; department: Department }>('SELECT user_id, department FROM user_departments')
   const everyone = viewer.level === 'admin' || viewer.level === 'manager'
   const links = await all<{ user_id: string; code: string }>(
     `SELECT m.user_id, p.code FROM project_members m JOIN projects p ON p.id = m.project_id
-      WHERE p.archived_at IS NULL
+      WHERE p.archived_at IS NULL AND p.status = 'active'
         ${everyone ? '' : 'AND m.project_id IN (SELECT project_id FROM project_members WHERE user_id = ?)'}
+      ORDER BY p.code`,
+    ...(everyone ? [] : [viewer.id]),
+  )
+  const managed = await all<{ owner_id: string; code: string }>(
+    `SELECT p.owner_id, p.code FROM projects p
+      WHERE p.archived_at IS NULL AND p.status = 'active' AND p.owner_id IS NOT NULL
+        ${everyone ? '' : 'AND p.id IN (SELECT project_id FROM project_members WHERE user_id = ?)'}
       ORDER BY p.code`,
     ...(everyone ? [] : [viewer.id]),
   )
@@ -48,7 +62,8 @@ export async function directory(viewer: User): Promise<Person[]> {
     email: u.email,
     phone: u.phone,
     projects: links.filter((l) => l.user_id === u.id).map((l) => l.code),
-    pending: !u.last_sign_in_at,
+    manages: managed.filter((l) => l.owner_id === u.id).map((l) => l.code),
+    pending: !u.last_sign_in_at && !!u.has_open_invite,
     invited_on: u.invited_at ? u.invited_at.slice(0, 10) : null,
   }))
 }

@@ -56,6 +56,21 @@ describe('directory', () => {
     const b = (await team.directory(w.admin)).find((p) => p.id === w.memberB.id)!
     expect(b.pending).toBe(false)
   })
+
+  it('is pending only with an unused invite, and lists Active Projects and who manages them', async () => {
+    const dir = async () => (await team.directory(w.admin)).find((p) => p.id === w.memberA.id)!
+    await db.run("UPDATE reset_tokens SET used_at = '2026-11-06T00:00:00Z' WHERE id = 'tok1'")
+    expect((await dir()).pending).toBe(false)
+    await db.run('UPDATE reset_tokens SET used_at = NULL WHERE id = ?', 'tok1')
+    expect((await dir()).pending).toBe(true)
+    const m = (await team.directory(w.admin)).find((p) => p.id === w.manager.id)!
+    expect(m.manages).toEqual(['SD-26-001', 'SD-26-002'])
+    await db.run("UPDATE projects SET status = 'paused' WHERE id = ?", w.A.id)
+    const after = (await team.directory(w.admin)).find((p) => p.id === w.manager.id)!
+    expect(after.projects).not.toContain('SD-26-001')
+    expect(after.manages).not.toContain('SD-26-001')
+    await db.run("UPDATE projects SET status = 'active' WHERE id = ?", w.A.id)
+  })
 })
 
 describe('workload', () => {
