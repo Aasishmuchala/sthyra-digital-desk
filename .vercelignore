@@ -15,3 +15,8 @@ test-results
 playwright-report
 *.tsbuildinfo
 .data-staging
+# The plan, the mock-ups, the tests and the documents: nothing under app/, components/ or lib/ reads a file from them.
+.router
+design
+tests
+docs

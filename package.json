@@ -2,6 +2,9 @@
   "name": "sthyra-digital-desk",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "node scripts/local-pg.mjs up && DESK_DEMO=1 DESK_INSECURE_COOKIES=1 next dev -p 4210",
     "build": "next build",

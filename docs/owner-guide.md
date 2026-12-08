@@ -45,8 +45,9 @@ their Level allows in them.
    differs.
 
 A Project names the person who manages it, an Admin or a Manager (the screens call them its Manager), and has a Project
-status you set by hand: Active, Paused, Completed or Cancelled. A Project is shown as Delayed when its own date, or the
-date of one of its Workstreams or Milestones, has passed without the work being finished. A Milestone is a dated
+status you set by hand: Active, Paused, Completed or Cancelled. An Active or Paused Project is shown as Delayed when its
+own date, or the date of one of its Workstreams, Milestones or Deliverables, has passed without the work being finished:
+a late Deliverable marks its Project Delayed too. A Milestone is a dated
 checkpoint on a Workstream. Nobody sets Delayed; the Desk works it out from the dates.
 
 ## Stages and Deliverables
@@ -90,10 +91,11 @@ either.
 
 The Desk never deletes a Client, Enquiry, Project, Deliverable or task. It **archives** it: it leaves the lists and the
 calendar, and nothing is lost. To find an archived thing, open the page where it lives and choose "Show archived":
-Clients on the Clients page, Enquiries on the Enquiries page, Projects on the Projects page, tasks on the Tasks page,
-and Deliverables and Workstreams on the Project's own page. Press its "Restore" button and it comes back as it was. An
-archived Project's own page still opens, to be read; nothing on it can be changed until it is restored. The activity
-log keeps a record of each change.
+Clients on the Clients page, Enquiries on the Enquiries page, Projects on the Projects page, tasks in the List view of
+the Tasks page, and Deliverables and Workstreams on the Project's own page. Press its "Restore" button and it comes back
+as it was. An archived Project's own page still opens, to be read; nothing on it can be changed until it is restored.
+The activity log keeps a record of each change. Archiving or restoring a Project or a Workstream is kept for good;
+archiving or restoring a Client, an Enquiry, a Deliverable or a task, like a sign-in, is kept for 400 days.
 
 ## The morning email
 

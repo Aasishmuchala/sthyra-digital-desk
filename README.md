@@ -67,8 +67,9 @@ The setting names stay `DESK_*`; `.env.example` lists every one with a plain lin
 - `app/` holds the screens, `components/` the parts they share, `lib/` the reads and operations and the database,
   `tests/unit/` and `tests/e2e/` the tests, `docs/templates.md` the seven Templates the desk starts with.
 - The timed jobs are `app/api/health/nightly`, `flush` and `morning`; `vercel.json` sets when Vercel will call them.
-  `/api/health` answers `{"ok":true}` when the database answers. By hand, send `POST` with the header
-  `x-desk-cron: <DESK_CRON_SECRET>`; without a secret set, those routes answer 404.
+  `/api/health` answers `{"ok":true}` when the database answers. By hand, send a `GET` with the header
+  `x-desk-cron: <DESK_CRON_SECRET>` (a `POST` without the desk's own Origin is refused by the proxy); without a secret
+  set, those routes answer 404.
 
 ## The layer rule
 
@@ -80,7 +81,8 @@ The setting names stay `DESK_*`; `.env.example` lists every one with a plain lin
   the foundation screens copied from the sister app.
 - Refusals use two fixed sentences: "You cannot do that." and "That was not found." (the same for missing and hidden).
 - Dates are text `YYYY-MM-DD`, times are ISO text, money is whole rupees, "today" is `today()` in India time.
-- Nothing is deleted: business rows carry `archived_at`.
+- Nothing is deleted: business rows carry `archived_at` (a checklist line, a blocked-by link and a Project's member row
+  are the exceptions: taking one off removes it).
 
 ## The fences
 

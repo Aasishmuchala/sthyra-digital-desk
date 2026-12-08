@@ -93,8 +93,9 @@ Vercel's free **Hobby** plan allows only once-a-day jobs and refuses to deploy t
 line with `/api/health/flush` from `vercel.json` and deploy again: the nightly and morning jobs are daily and stay.
 Email still goes out right after each action; you lose only the retry of what failed (the nightly job retries it too).
 
-Each job answers 404 to anyone without the secret. You will check: opening `/api/health/nightly` in a browser shows a
-404 page, and the same request with the header `Authorization: Bearer <your CRON_SECRET>` answers 200.
+Each job answers 404 to anyone without the secret. You will check: opening `/api/health/nightly` in a browser shows only
+`{"error":"Not found."}` (a 404 answer with nothing else in it), and the same request with the header
+`Authorization: Bearer <your CRON_SECRET>` answers 200 with the jobs it ran and their counts.
 
 ---
 

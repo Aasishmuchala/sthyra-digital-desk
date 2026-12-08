@@ -46,7 +46,7 @@ export default async function OutboxPage() {
           {problem ? `Email is not set up, so nothing is sent: each email is kept here as held. ${problem}` : `Email is set up. Emails go out from ${settings.from}.`}
         </p>
         {rows.length === 0 ? (
-          <p className="small" style={{ marginTop: 28 }}>No emails yet. They appear here when someone is given a task, a client is sent work, or someone asks for a new password.</p>
+          <p className="small" style={{ marginTop: 28 }}>No emails yet. They appear here when someone is given a login or a task, when the morning email of tasks due goes out, or when someone asks for a new password.</p>
         ) : (
           <div className="panel scroll" style={{ marginTop: 28 }}>
             <table className="tbl">
