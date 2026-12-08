@@ -57,6 +57,16 @@ describe('directory', () => {
     expect(b.pending).toBe(false)
   })
 
+  it('dates an invite by its India day: one sent at 2:00 am India time is that day, not the UTC day before', async () => {
+    await put('reset_tokens', { id: 'tok2', user_id: w.memberB.id, kind: 'invite', created_at: '2026-11-07T20:30:00.000Z', expires_at: '2026-11-14T20:30:00.000Z' })
+    try {
+      const b = (await team.directory(w.admin)).find((p) => p.id === w.memberB.id)!
+      expect(b.invited_on).toBe('2026-11-08')
+    } finally {
+      await db.run("DELETE FROM reset_tokens WHERE id = 'tok2'")
+    }
+  })
+
   it('is pending only with an unused invite, and lists Active Projects and who manages them', async () => {
     const dir = async () => (await team.directory(w.admin)).find((p) => p.id === w.memberA.id)!
     await db.run("UPDATE reset_tokens SET used_at = '2026-11-06T00:00:00Z' WHERE id = 'tok1'")

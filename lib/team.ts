@@ -1,7 +1,7 @@
 // Team: the directory and each person's workload. Reads only; a viewer gets back only what they may see.
 import { all } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
-import { addDays, today } from '@/lib/format'
+import { addDays, dayOf, today } from '@/lib/format'
 import type { Department, Level, Priority, TaskState } from '@/lib/domain'
 import type { User } from '@/lib/types'
 
@@ -64,7 +64,7 @@ export async function directory(viewer: User): Promise<Person[]> {
     projects: links.filter((l) => l.user_id === u.id).map((l) => l.code),
     manages: managed.filter((l) => l.owner_id === u.id).map((l) => l.code),
     pending: !u.last_sign_in_at && !!u.has_open_invite,
-    invited_on: u.invited_at ? u.invited_at.slice(0, 10) : null,
+    invited_on: dayOf(u.invited_at),
   }))
 }
 
