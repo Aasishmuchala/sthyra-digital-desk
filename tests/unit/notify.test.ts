@@ -129,6 +129,20 @@ describe('notify events', () => {
     expect(row?.text).toContain('You now have a login to the Sthyra Digital desk, where you will find your projects and tasks.')
   })
 
+  it('loginCreated tells someone who has signed in before that it is a new link, not a new login', async () => {
+    await db.run('UPDATE users SET last_sign_in_at = ? WHERE id = ?', T, 'mgr')
+    await ev.loginCreated('mgr', '/reset/def')
+    const o = (await outbox()).filter((x) => x.kind === 'invite' && x.to_email === 'mgr@example.com')
+    expect(o).toHaveLength(1)
+    expect(o[0].subject).toBe('A new link to choose your password for the Sthyra Digital desk')
+    const row = await db.get<{ text: string }>("SELECT text FROM outbox WHERE kind = 'invite' AND to_email = 'mgr@example.com'")
+    expect(row?.text).toContain('An Admin has sent you a new link to choose your password for the Sthyra Digital desk. Your old password no longer works.')
+    expect(row?.text).toContain('You sign in with this address, mgr@example.com. The link below works once, for 7 days.')
+    expect(row?.text).not.toContain('You now have a login')
+    expect(row?.text).toContain('/reset/def')
+    await db.run('UPDATE users SET last_sign_in_at = NULL WHERE id = ?', 'mgr')
+  })
+
   it('never throws on an unknown id', async () => {
     await expect(ev.taskAssigned('nope', 'mgr')).resolves.toBeUndefined()
     await expect(ev.workstreamBlocked('nope', 'mgr')).resolves.toBeUndefined()

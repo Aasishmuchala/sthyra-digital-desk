@@ -65,17 +65,28 @@ function task(taskId: string): Promise<TaskBits | undefined> {
  */
 export async function loginCreated(userId: string, link: string): Promise<void> {
   await quiet(async () => {
-    const u = await get<{ id: string; name: string; email: string; active: number }>('SELECT id, name, email, active FROM users WHERE id = ?', userId)
+    const u = await get<{ id: string; name: string; email: string; active: number; last_sign_in_at: string | null }>(
+      'SELECT id, name, email, active, last_sign_in_at FROM users WHERE id = ?',
+      userId,
+    )
     if (!u || !u.active) return
+    // Someone who has signed in before is being sent a new link by an Admin ("Send a new set-password link"), which
+    // has already stopped their old password: they are not told they have a new login.
+    const returning = !!u.last_sign_in_at
     const id = await queueEmail({
       toEmail: u.email,
       toName: u.name,
       kind: 'invite',
-      subject: `Your login to the ${STUDIO} desk`,
-      paragraphs: [
-        `You now have a login to the ${STUDIO} desk, where you will find your projects and tasks.`,
-        `You sign in with this address, ${u.email}. Choose your password with the link below; it works once, for 7 days.`,
-      ],
+      subject: returning ? `A new link to choose your password for the ${STUDIO} desk` : `Your login to the ${STUDIO} desk`,
+      paragraphs: returning
+        ? [
+            `An Admin has sent you a new link to choose your password for the ${STUDIO} desk. Your old password no longer works.`,
+            `You sign in with this address, ${u.email}. The link below works once, for 7 days.`,
+          ]
+        : [
+            `You now have a login to the ${STUDIO} desk, where you will find your projects and tasks.`,
+            `You sign in with this address, ${u.email}. Choose your password with the link below; it works once, for 7 days.`,
+          ],
       href: link,
       linkLabel: 'Choose your password',
     })
