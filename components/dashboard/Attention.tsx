@@ -1,22 +1,25 @@
 // The count tiles and "Needs attention", as design/project/Main.dc.html draws them. Server component.
-//   <Counts tiles={[['Active projects', 6, false], ['Delayed', 2, true]]} />
+//   <Counts tiles={[['Active projects', 6, false, '1 not started yet'], ['Delayed', 2, true]]} />
 //   <Attention rows={d.attention.rows} />
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import type { AttentionRow } from '@/lib/dashboard'
 import { CATEGORIES_LABEL, DELIVERABLE_STATES_LABEL } from '@/lib/domain'
 import { dayOf, fmtShort, two } from '@/lib/format'
 import { BlockedChip, DelayedChip, OutOfScopeChip } from '@/components/ui/Chips'
 import { Empty } from '@/components/ui/Empty'
 import { nextStep } from './words'
+import s from './dashboard.module.css'
 
-/** [label, count, late?]: a late tile is red only while it counts something. */
-export function Counts({ tiles }: { tiles: [string, number, boolean][] }) {
+/** [label, count, late?, note?]: a late tile is red only while it counts something; a note is a quiet line under the label. */
+export function Counts({ tiles }: { tiles: [string, number, boolean, ReactNode?][] }) {
   return (
     <div className="counts">
-      {tiles.map(([label, n, late]) => (
+      {tiles.map(([label, n, late, note]) => (
         <div key={label} className={late && n > 0 ? 'count risk' : 'count'}>
           <b>{two(n)}</b>
           <span>{label}</span>
+          {note ? <p className={s.note}>{note}</p> : null}
         </div>
       ))}
     </div>

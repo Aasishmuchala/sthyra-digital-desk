@@ -4,3 +4,6 @@
 @media (max-width: 640px) {
   :global(.tiles).wide { grid-template-columns: 1fr; }
 }
+
+/* A count tile's quiet second line ("0 not started yet · 2 completed in 30 days"): ordinary words, not a label. */
+.note { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink3); }

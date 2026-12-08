@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Fragment, type ReactNode } from 'react'
 import { requireUser } from '@/lib/guard'
 import { dashboardFor } from '@/lib/dashboard'
 import { expectedValues, type Value } from '@/lib/money'
@@ -22,12 +23,24 @@ export default async function DashboardPage() {
   const enquiries = staff ? d.enquiries : null
   const values: Map<string, Value> = enquiries ? await expectedValues(user, enquiries.open.map((e) => e.id)) : new Map()
 
-  const tiles: [string, number, boolean][] = [
-    ['Active projects', d.projects.active, false],
+  // Under two tiles, what the read also counts (lib/dashboard.ts): Active Projects whose Start date is after today,
+  // Projects set Completed in the last 30 days, and (Admin and Manager) Clients whose first Project was made in them.
+  const projectsNote = <>{d.projects.upcoming} not started yet<br />{d.projects.completed} completed in 30 days</>
+  const fresh = d.newClients ?? []
+  const clientsNote = d.newClients ? (
+    <>
+      {fresh.length} new {fresh.length === 1 ? 'client' : 'clients'} in 30 days
+      {fresh.length > 0 && fresh.length <= 3
+        ? fresh.map((c, i) => <Fragment key={c.id}>{i === 0 ? <br /> : ', '}<Link href={`/clients/${c.id}`}>{c.name}</Link></Fragment>)
+        : null}
+    </>
+  ) : null
+  const tiles: [string, number, boolean, ReactNode?][] = [
+    ['Active projects', d.projects.active, false, projectsNote],
     ['Delayed', d.attention.delayedWorkstreams + d.attention.delayedDeliverables, true],
     ['Blocked', d.attention.blockedWorkstreams, false],
     ['Deliverables with client', d.deliverables.withClient.length, false],
-    ...(enquiries ? [['Open enquiries', enquiries.open.length, false] as [string, number, boolean]] : []),
+    ...(enquiries ? [['Open enquiries', enquiries.open.length, false, clientsNote] as [string, number, boolean, ReactNode]] : []),
     ['Tasks overdue', d.tasks.overdue.length, true],
   ]
 
