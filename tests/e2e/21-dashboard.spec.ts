@@ -28,6 +28,12 @@ test('the Admin sees the counts, what needs attention, the waiting Deliverables,
   await expect(tile(page, 'Deliverables with client')).toHaveText('05')
   await expect(tile(page, 'Open enquiries')).toHaveText('04')
   await expect(tile(page, 'Tasks overdue')).toHaveText('03')
+  // Under "Open enquiries": the Clients won in the last 30 days (their first Project was made in them), each named as
+  // a link while there are three or fewer. On the seeded desk that is Tessera Tiles alone.
+  const won = main.locator('.counts .count').filter({ has: page.getByText('Open enquiries', { exact: true }) })
+  await expect(won).toContainText('1 client won in 30 days')
+  await expect(won.getByRole('link')).toHaveCount(1)
+  await expect(won.getByRole('link', { name: 'Tessera Tiles', exact: true })).toHaveAttribute('href', /^\/clients\/[^/]+$/)
 
   // Needs attention: the Blocked Campaigns Workstream of SD-26-015, and "Menu system" past its agreed rounds.
   const attn = panel(page, 'Needs attention')

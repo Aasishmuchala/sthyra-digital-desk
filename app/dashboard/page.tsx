@@ -24,12 +24,13 @@ export default async function DashboardPage() {
   const values: Map<string, Value> = enquiries ? await expectedValues(user, enquiries.open.map((e) => e.id)) : new Map()
 
   // Under two tiles, what the read also counts (lib/dashboard.ts): Active Projects whose Start date is after today,
-  // Projects set Completed in the last 30 days, and (Admin and Manager) Clients whose first Project was made in them.
+  // Projects set Completed in the last 30 days, and (Admin and Manager) the Clients won in them: those whose first
+  // Project was made in the last 30 days, each named while there are three or fewer.
   const projectsNote = <>{d.projects.upcoming} not started yet<br />{d.projects.completed} completed in 30 days</>
   const fresh = d.newClients ?? []
   const clientsNote = d.newClients ? (
     <>
-      {fresh.length} new {fresh.length === 1 ? 'client' : 'clients'} in 30 days
+      {fresh.length} {fresh.length === 1 ? 'client' : 'clients'} won in 30 days
       {fresh.length > 0 && fresh.length <= 3
         ? fresh.map((c, i) => <Fragment key={c.id}>{i === 0 ? <br /> : ', '}<Link href={`/clients/${c.id}`}>{c.name}</Link></Fragment>)
         : null}

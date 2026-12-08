@@ -1,6 +1,7 @@
 // Screens that show what the desk already holds (Wave 14, lane S).
 //   S1  The Dashboard's count tiles also say how many Active Projects have not started, how many were Completed in the
-//       last 30 days and (Admin and Manager only) which Clients are new in the last 30 days.
+//       last 30 days and (Admin and Manager only) how many Clients were won in the last 30 days, named while there are
+//       three or fewer.
 //   S2  "Edit project" sets a Project's priority; a priority other than Normal is a chip in the Projects list and in
 //       the Project's header.
 //   S4  A Contact's organisation is typed in the Contact dialog and shown on the Contact.
@@ -27,7 +28,7 @@ const CODE = 'SD-26-012'
 const CLIENT = 'Quillon Studio'
 const CONTACT = 'Wren Okafor'
 
-test('S1: the Dashboard says how many Projects have not started, how many were completed lately, and which Clients are new', async ({ as }) => {
+test('S1: the Dashboard says how many Projects have not started, how many were completed lately, and how many Clients were won', async ({ as }) => {
   const on = indiaToday()
   const since = minusDays(on, 30)
   const upcoming = (await row<{ n: number }>(
@@ -49,14 +50,19 @@ test('S1: the Dashboard says how many Projects have not started, how many were c
   await expect(active).toContainText(`${upcoming} not started yet`)
   await expect(active).toContainText(`${completed} completed in 30 days`)
   const enquiries = tile(page, 'Open enquiries')
-  await expect(enquiries).toContainText(`${fresh.length} new ${fresh.length === 1 ? 'client' : 'clients'} in 30 days`)
-  await expect(enquiries.getByRole('link', { name: 'Tessera Tiles', exact: true })).toHaveAttribute('href', /^\/clients\/.+/)
+  await expect(enquiries).toContainText(`${fresh.length} ${fresh.length === 1 ? 'client' : 'clients'} won in 30 days`)
+  // Each is named as a link while there are three or fewer; the specs that win Enquiries before this one make more,
+  // and then the tile has the count alone (21-dashboard reads the names on the seeded desk).
+  if (fresh.length <= 3) {
+    await expect(enquiries.getByRole('link')).toHaveCount(fresh.length)
+    for (const c of fresh) await expect(enquiries.getByRole('link', { name: c.name, exact: true })).toHaveAttribute('href', /^\/clients\/.+/)
+  } else await expect(enquiries.getByRole('link')).toHaveCount(0)
 
   // A Member sees the Projects line for their own Projects, and nothing about Clients.
   const zoya = await as(person('member', 'Zoya'))
   await zoya.goto('/dashboard', { waitUntil: 'networkidle' })
   await expect(tile(zoya, 'Active projects')).toContainText('not started yet')
-  await expect(main(zoya)).not.toContainText('new client')
+  await expect(main(zoya)).not.toContainText('won in 30 days')
   await expect(main(zoya).getByRole('link', { name: 'Tessera Tiles', exact: true })).toHaveCount(0)
 })
 
