@@ -4,6 +4,7 @@
 //   (c) a page under app/ starts without requireUser( or requireProject( (sign-in, setup, reset and / excepted);
 //   (d) a 'use server' file under app/ has more exported actions than actionUser( calls (the doors excepted);
 //   (e) an action file's refresh leaves out a page that lists what it changed (the table REFRESHES).
+//   (f) the upload list (.vercelignore) leaves out something the hosted build reads.
 // Each check is a plain function, first shown to catch a planted mistake, then run over the real files.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
@@ -128,6 +129,46 @@ function missingRefreshes(files: Source[], table: Refresh[]): string[] {
   return out
 }
 
+// What the hosted build cannot do without, at the top of the project.
+const NEEDED = ['app', 'components', 'lib', 'proxy.ts', 'next.config.ts', 'package.json', 'package-lock.json', 'tsconfig.json', 'vercel.json']
+
+/**
+ * (f) What is wrong with an upload list. A line without a slash at its start leaves out every folder and file of that
+ * name, wherever it is: so it may not be a name used inside app/, components/ or lib/ (`names`). No line may leave out
+ * what the build needs. And a .ts file at the top that is still sent (`rootFiles`; the build's type check reads every
+ * one) may not import from a folder that is left out.
+ */
+function uploadFaults(list: string, names: Set<string>, rootFiles: Source[]): string[] {
+  const lines = list.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('!'))
+  const bare = (l: string) => l.replace(/^\//, '').replace(/\/$/, '')
+  const like = (l: string, name: string) => new RegExp(`^${bare(l).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`).test(name)
+  const leftOut = (name: string) => lines.some((l) => like(l, name))
+  const out: string[] = []
+  for (const l of lines) {
+    if (!l.startsWith('/')) for (const n of names) if (like(l, n)) out.push(`"${l}" also leaves out ${n} inside the code: start the line with a slash`)
+  }
+  for (const n of NEEDED) if (leftOut(n)) out.push(`${n} is left out, and the build needs it`)
+  for (const f of rootFiles) {
+    if (leftOut(f.path)) continue
+    for (const m of f.text.matchAll(/from\s+['"]\.\/([^/'"]+)\//g)) if (leftOut(m[1])) out.push(`${f.path} is sent but imports from ${m[1]}/, which is left out`)
+  }
+  return out
+}
+
+/** The name of every folder and file under the given folders. */
+function namesUnder(...dirs: string[]): Set<string> {
+  const out = new Set<string>()
+  const walk = (abs: string) => {
+    for (const name of readdirSync(abs)) {
+      out.add(name)
+      const p = join(abs, name)
+      if (statSync(p).isDirectory()) walk(p)
+    }
+  }
+  for (const d of dirs) if (existsSync(join(ROOT, d))) walk(join(ROOT, d))
+  return out
+}
+
 describe('the fences catch what they are for', () => {
   it('(a) a money column outside lib/money.ts', () => {
     const files = [
@@ -185,6 +226,21 @@ describe('the fences catch what they are for', () => {
       'app/z/actions.ts: not found',
     ])
   })
+
+  it('(f) an upload list that leaves out part of the app', () => {
+    const names = new Set(['design', 'page.tsx', 'ThemeGrid.tsx', 'tasks'])
+    const root: Source[] = [
+      { path: 'playwright.config.ts', text: "import { BASE } from './tests/e2e/env'" },
+      { path: 'next.config.ts', text: "import type { NextConfig } from 'next'" },
+    ]
+    expect(uploadFaults('# notes\nnode_modules\n.next-*\n!.env.example\n/design\n/tests\n/playwright.config.ts\n', names, root)).toEqual([])
+    // A bare name is every folder of that name: the mock-ups at the top, and the Themes page under app/.
+    expect(uploadFaults('design\n', names, root)).toEqual(['"design" also leaves out design inside the code: start the line with a slash'])
+    expect(uploadFaults('*.tsx\n', names, root).length).toBe(2)
+    // The tests left out while a settings file that imports from them is still sent.
+    expect(uploadFaults('/tests\n', names, root)).toEqual(['playwright.config.ts is sent but imports from tests/, which is left out'])
+    expect(uploadFaults('/lib\npackage.json\n', names, root)).toEqual(['lib is left out, and the build needs it', 'package.json is left out, and the build needs it'])
+  })
 })
 
 describe('the source keeps inside the fences', () => {
@@ -210,5 +266,12 @@ describe('the source keeps inside the fences', () => {
   })
   it('(e) each action refreshes every page that lists what it changed', () => {
     expect(missingRefreshes(files, REFRESHES)).toEqual([])
+  })
+  it('(f) the upload list leaves out nothing the hosted build reads', () => {
+    const rootFiles = readdirSync(ROOT)
+      .filter((name) => /\.(ts|tsx|mts)$/.test(name) && statSync(join(ROOT, name)).isFile())
+      .map((name) => ({ path: name, text: readFileSync(join(ROOT, name), 'utf8') }))
+    expect(rootFiles.some((f) => f.path === 'next.config.ts')).toBe(true)
+    expect(uploadFaults(readFileSync(join(ROOT, '.vercelignore'), 'utf8'), namesUnder('app', 'components', 'lib'), rootFiles)).toEqual([])
   })
 })

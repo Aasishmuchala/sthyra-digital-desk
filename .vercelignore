@@ -16,7 +16,12 @@ playwright-report
 *.tsbuildinfo
 .data-staging
 # The plan, the mock-ups, the tests and the documents: nothing under app/, components/ or lib/ reads a file from them.
-.router
-design
-tests
-docs
+# Each line starts with a slash, so only the folder at the top is left out: app/design is the Themes page and stays.
+# The two test settings files go with the tests: the build's type check reads every .ts file it is sent, and
+# playwright.config.ts imports from tests/. tests/unit/fences.test.ts (f) checks this list.
+/.router
+/design
+/tests
+/docs
+/playwright.config.ts
+/vitest.config.ts
