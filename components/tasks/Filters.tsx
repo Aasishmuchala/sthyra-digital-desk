@@ -120,11 +120,13 @@ export function Filters({
             </select>
           </div>
         ) : null}
-        <div className={`field ${s.wide}`}>
-          <label htmlFor="f-q">Words in the task</label>
-          <input id="f-q" name="q" type="search" placeholder="Search tasks" defaultValue={q.q ?? ''} />
+        <div className={s.search}>
+          <div className={`field ${s.wide}`}>
+            <label htmlFor="f-q">Words in the task</label>
+            <input id="f-q" name="q" type="search" placeholder="Search tasks" defaultValue={q.q ?? ''} />
+          </div>
+          <button type="submit" className="btn sm">Apply</button>
         </div>
-        <button type="submit" className="btn sm">Apply</button>
       </form>
     </>
   )

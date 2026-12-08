@@ -48,6 +48,9 @@
 .filters input { min-height: 36px; padding: 6px 10px; font-size: 14px; }
 .narrow { width: min(170px, 100%); }
 .wide { width: min(230px, 100%); }
+/* The words field with "Apply": one item of the row, so they wrap to the next line together. */
+.search { display: flex; align-items: flex-end; gap: 28px; max-width: 100%; }
+.search > .wide { flex: 0 1 auto; width: 230px; min-width: 0; }
 
 /* A subtask or checklist line, as the mock-up draws it. */
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; }

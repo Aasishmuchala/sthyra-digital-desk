@@ -11,11 +11,13 @@
 .tiles > * { min-width: 0; }
 
 /* A figure in a count tile never breaks in the middle ("₹15,50, / 000"). On a phone the tiles are a wrapping row, so
-   a tile holding a long figure takes the room it needs instead of the 110 px of a grid track. */
+   a tile holding a long figure takes the room it needs instead of the 110 px of a grid track. Each starts 140 px
+   wide, two to a row on a phone from 320 px up: at 110 px a label's longest word ("Deliverables") broke in the
+   middle, and the quiet line under a Dashboard tile had no room. */
 .count b { overflow-wrap: normal; white-space: nowrap; }
 @media (max-width: 640px) {
   .counts { display: flex; flex-wrap: wrap; }
-  .count { flex: 1 1 110px; }
+  .count { flex: 1 1 140px; }
 }
 
 /* On a phone the top bar's links are one row that scrolls sideways, not two rows (components/shell/NavCurrent.tsx

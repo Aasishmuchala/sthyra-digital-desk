@@ -29,6 +29,9 @@
   margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
+/* A long title wraps; the button beside it keeps its width and stays on one line. */
+.dialogHead > :first-child { min-width: 0; }
+.dialogHead > button { flex: none; white-space: nowrap; }
 @media (max-width: 640px) {
   .dialog > * { margin-left: 16px; margin-right: 16px; }
   .dialog > :last-child { margin-bottom: 20px; }
