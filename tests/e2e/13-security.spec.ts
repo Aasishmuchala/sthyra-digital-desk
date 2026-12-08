@@ -166,7 +166,7 @@ test('/api/health/nightly refuses without its secret and runs every job with it'
       expect(res.headers()['cache-control'], how).toBe('no-store')
       const body = (await res.json()) as { ok: boolean; results: Record<string, unknown> }
       expect(body.ok, how).toBe(true)
-      expect(Object.keys(body.results).sort(), how).toEqual(['activity', 'cycles', 'limits', 'outbox', 'outboxLinks', 'sessions', 'tokens'])
+      expect(Object.keys(body.results).sort(), how).toEqual(['activity', 'cycles', 'limits', 'outbox', 'outboxLinks', 'sessions', 'tokens', 'trim'])
       for (const [job, result] of Object.entries(body.results)) expect(result, `the ${job} job, ${how}`).not.toBe('failed')
     }
   } finally {
