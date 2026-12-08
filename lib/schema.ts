@@ -382,6 +382,8 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 
 ALTER TABLE links ADD COLUMN IF NOT EXISTS task_id TEXT REFERENCES tasks(id);
+-- Who usually does it, kept from the Template task it was made from (a hint: such a task arrives unassigned).
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS department TEXT CHECK (department IS NULL OR department IN (${among(DEPARTMENTS)}));
 
 CREATE TABLE IF NOT EXISTS task_blocks (   -- task_id waits for blocked_by_id
   task_id TEXT NOT NULL REFERENCES tasks(id),

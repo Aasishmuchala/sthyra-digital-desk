@@ -553,10 +553,10 @@ export async function copyTemplateInto(input: CopyInput): Promise<{ stageIds: st
       }
       await run(
         `INSERT INTO tasks (id, project_id, workstream_id, cycle_id, stage_id, parent_id, title, description, priority, due_on, due_rule,
-                            estimate_hours, recurring, sort, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            estimate_hours, recurring, sort, department, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, projectId, workstreamId, cycle?.id ?? null, stage, k.parent_id ? (ids.get(k.parent_id) ?? null) : null, k.title, k.description,
-        k.priority, due, firstOnly ? null : k.due_rule, k.estimate_hours, cycle && !firstOnly ? 1 : 0, k.sort, createdBy, at,
+        k.priority, due, firstOnly ? null : k.due_rule, k.estimate_hours, cycle && !firstOnly ? 1 : 0, k.sort, k.department ?? null, createdBy, at,
       )
     }
     return { stageIds }

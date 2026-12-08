@@ -132,6 +132,7 @@ type OldTask = {
   estimate_hours: string | number | null
   recurring: number
   sort: number
+  department: string | null
 }
 
 /** The same place in the new month: the offset from the old Cycle's first day (at least 0), capped at the new last day. */
@@ -219,7 +220,7 @@ export async function writeCycle(workstreamId: string, month: string, madeBy: st
       }
 
       // Repeating top-level tasks and their unarchived subtasks; parents first.
-      const COLS = 't.id, t.parent_id, t.deliverable_id, t.stage_id, t.title, t.description, t.assignee_id, t.priority, t.start_on, t.due_on, t.due_rule, t.estimate_hours, t.recurring, t.sort'
+      const COLS = 't.id, t.parent_id, t.deliverable_id, t.stage_id, t.title, t.description, t.assignee_id, t.priority, t.start_on, t.due_on, t.due_rule, t.estimate_hours, t.recurring, t.sort, t.department'
       const parents = await all<OldTask>(
         `SELECT ${COLS} FROM tasks t
           WHERE t.cycle_id = ? AND t.parent_id IS NULL AND t.archived_at IS NULL AND t.recurring = 1 ORDER BY t.sort, t.created_at, t.id`,
@@ -245,11 +246,11 @@ export async function writeCycle(workstreamId: string, month: string, madeBy: st
         } else due = dueFromRule(t.due_rule, { cycleMonth: month })
         await run(
           `INSERT INTO tasks (id, project_id, workstream_id, cycle_id, stage_id, deliverable_id, parent_id, title, description,
-                              assignee_id, state, priority, start_on, due_on, due_rule, estimate_hours, recurring, sort, created_by, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              assignee_id, state, priority, start_on, due_on, due_rule, estimate_hours, recurring, sort, department, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           tid, w.project_id, workstreamId, id, t.stage_id, t.deliverable_id ? (newDeliverable.get(t.deliverable_id) ?? null) : null,
           parentId, t.title, t.description, assignee, t.priority, shift(t.start_on, old, bounds), due, t.due_rule,
-          t.estimate_hours === null ? null : String(t.estimate_hours), t.parent_id ? t.recurring : 1, t.sort, createdBy, at,
+          t.estimate_hours === null ? null : String(t.estimate_hours), t.parent_id ? t.recurring : 1, t.sort, t.department, createdBy, at,
         )
         const items = await all<{ text: string; sort: number }>('SELECT text, sort FROM task_checklist WHERE task_id = ? ORDER BY sort, id', t.id)
         for (const c of items) {

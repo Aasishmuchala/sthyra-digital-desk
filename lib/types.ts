@@ -349,6 +349,8 @@ export type Task = {
   created_by: string | null
   created_at: string
   archived_at: string | null
+  /** Kept from the Template task it was made from; null for a task made by hand. */
+  department: Department | null
 }
 
 export type TaskBlock = { task_id: string; blocked_by_id: string }

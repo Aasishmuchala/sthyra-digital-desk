@@ -4,7 +4,7 @@
 // can() rule their operation asks). On a task In review, whoever may move it chooses its reviewer.
 import Link from 'next/link'
 import { can } from '@/lib/access'
-import { CATEGORIES_LABEL, LINK_KINDS_LABEL, TASK_STATES_LABEL } from '@/lib/domain'
+import { CATEGORIES_LABEL, DEPARTMENTS_LABEL, LINK_KINDS_LABEL, TASK_STATES_LABEL } from '@/lib/domain'
 import { dayOf, fmtShort } from '@/lib/format'
 import type { LinkRow } from '@/lib/links'
 import type { RelatedTask, TaskDetail, TaskFormOptions } from '@/lib/tasks'
@@ -122,6 +122,12 @@ export function TaskPanel({
             {t.stage_name ? ` · Stage ${t.stage_name}` : ''}
           </dd>
         </div>
+        {t.department ? (
+          <div>
+            <dt>Department</dt>
+            <dd>{DEPARTMENTS_LABEL[t.department]}</dd>
+          </div>
+        ) : null}
         {t.parent_id ? (
           <div>
             <dt>Subtask of</dt>

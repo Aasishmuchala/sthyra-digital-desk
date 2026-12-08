@@ -226,6 +226,67 @@ describe('copyTemplateInto', () => {
   })
 })
 
+describe('copyTemplateInto: Departments (W14-T5c)', () => {
+  /** A subtask under the Template task `parentTitle` of `category`, with a Department (the seed format has no subtasks). */
+  async function subtask(category: Category, parentTitle: string, title: string, department: string): Promise<void> {
+    const parent = (await db.get<{ id: string; stage_id: string | null }>('SELECT id, stage_id FROM template_tasks WHERE category = ? AND title = ? AND archived_at IS NULL', category, parentTitle))!
+    await db.run(
+      'INSERT INTO template_tasks (id, category, stage_id, parent_id, title, department, sort) VALUES (?, ?, ?, ?, ?, ?, 9)',
+      db.newId(), category, parent.stage_id, parent.id, title, department,
+    )
+  }
+  const departments = async (workstreamId: string) =>
+    (await db.all<{ title: string; department: string | null; parent: string | null }>(
+      'SELECT t.title, t.department, p.title AS parent FROM tasks t LEFT JOIN tasks p ON p.id = t.parent_id WHERE t.workstream_id = ? ORDER BY t.title',
+      workstreamId,
+    ))
+
+  it('a Fixed-scope Workstream: each task, subtasks too, carries its Template task\'s Department; none stays none', async () => {
+    await setTemplate('brand_experience', {
+      category: 'brand_experience', defaultKind: 'fixed', stages: [{ name: 'Plan' }, { name: 'Build' }],
+      tasks: [
+        { stage: 'Plan', title: 'Site visit', department: 'creative', due: 'stage:1' },
+        { stage: 'Build', title: 'Fabrication drawings', department: 'development' },
+        { stage: 'Build', title: 'Install day' },
+      ],
+      deliverables: [], milestones: [],
+    } as never)
+    await subtask('brand_experience', 'Site visit', 'Measure the walls', 'marketing')
+    const ws = await makeWorkstream('brand_experience', 'fixed')
+    await t.copyTemplateInto({ workstreamId: ws.id, projectId: w.A.id, category: 'brand_experience', createdBy: w.manager.id, startOn: '2026-12-07' })
+    expect(await departments(ws.id)).toEqual([
+      { title: 'Fabrication drawings', department: 'development', parent: null },
+      { title: 'Install day', department: null, parent: null },
+      { title: 'Measure the walls', department: 'marketing', parent: 'Site visit' },
+      { title: 'Site visit', department: 'creative', parent: null },
+    ])
+  })
+
+  it("a Retainer's first Cycle: the repeating tasks and the first-Cycle set-up task carry theirs", async () => {
+    await setTemplate('performance_marketing', {
+      category: 'performance_marketing', defaultKind: 'retainer', stages: [{ name: 'Plan' }, { name: 'Run' }],
+      tasks: [
+        { stage: 'Plan', title: 'Media plan', department: 'marketing', due: 'before:5' },
+        { stage: 'Run', title: 'Ad creatives', department: 'creative', due: 'day:10' },
+        { title: 'Pixel set-up', department: 'development', firstCycleOnly: true },
+      ],
+      deliverables: [], milestones: [],
+    } as never)
+    await subtask('performance_marketing', 'Ad creatives', 'Resize for stories', 'creative')
+    const ws = await makeWorkstream('performance_marketing', 'retainer')
+    await t.copyTemplateInto({
+      workstreamId: ws.id, projectId: w.A.id, category: 'performance_marketing', createdBy: w.manager.id, startOn: '2027-01-01',
+      cycle: { id: ws.cycle!, month: '2027-01', first: true },
+    })
+    expect(await departments(ws.id)).toEqual([
+      { title: 'Ad creatives', department: 'creative', parent: null },
+      { title: 'Media plan', department: 'marketing', parent: null },
+      { title: 'Pixel set-up', department: 'development', parent: null },
+      { title: 'Resize for stories', department: 'creative', parent: 'Ad creatives' },
+    ])
+  })
+})
+
 describe('wrong-shaped arguments', () => {
   it('answers not found for an id, and its own sentence for an input, that is not what it should be; throws nothing', async () => {
     // What a tampered call to a server action can send (none at all arrives as undefined).

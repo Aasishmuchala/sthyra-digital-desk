@@ -751,6 +751,13 @@ describe('Wave 14', () => {
     expect((await recentActivity(w.admin, { projectId: w.A.id, limit: 200 })).some((r) => r.subject_id === t && r.what === 'Moved a task')).toBe(true)
   })
 
+  it('T5c: taskDetail gives the task’s Department, kept from its Template task; none for a task made by hand', async () => {
+    const t = await make({ title: 'From a Template' })
+    expect((await tk.taskDetail(w.manager, t))!.task.department).toBeNull()
+    await run("UPDATE tasks SET department = 'development' WHERE id = ?", t)
+    expect((await tk.taskDetail(w.memberA, t))!.task.department).toBe('development')
+  })
+
   it('T6b: a task added to a Retainer in a month with no Cycle goes into the Cycle the page treats as current', async () => {
     const r = await put('workstreams', { id: newId(), project_id: w.A.id, category: 'campaigns', kind: 'retainer', retainer_status: 'running', created_at: AT })
     const march = await put('cycles', { id: newId(), workstream_id: r, month: '2027-03', starts_on: '2027-03-01', ends_on: '2027-03-31', made_by: 'job', created_at: AT })

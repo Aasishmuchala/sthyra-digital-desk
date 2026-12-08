@@ -115,8 +115,8 @@ describe('makeDueCycles: when', () => {
     await task({ title: 'Early check', due_on: '2027-01-05', state: 'done', done_at: AT })
     await task({ title: 'One-off shoot', recurring: 0, due_on: '2027-01-12' })
     await task({ title: 'Dropped task', archived_at: AT })
-    const parent = await task({ title: 'Reel', due_on: '2027-01-20' })
-    await task({ title: 'Reel: edit', parent_id: parent, recurring: 0, due_on: '2027-01-18' })
+    const parent = await task({ title: 'Reel', due_on: '2027-01-20', department: 'creative' })
+    await task({ title: 'Reel: edit', parent_id: parent, recurring: 0, due_on: '2027-01-18', department: 'marketing' })
     await task({ title: 'Reel: archived step', parent_id: parent, archived_at: AT })
     await task({ title: 'Left by Ivan', assignee_id: w.inactive.id })
     const posts = await put('deliverables', {
@@ -202,6 +202,13 @@ describe('makeDueCycles: the copy into 2027-02', () => {
     expect(by('Reel: edit')?.parent_id).toBe(by('Reel')?.id)
     expect(by('Reel: edit')?.due_on).toBe('2027-02-18')
     expect(by('Content calendar')).toMatchObject({ priority: 'high', estimate_hours: '3.50', description: 'Thirty posts', due_rule: 'day:30', recurring: 1, stage_id: stages[1] })
+  })
+
+  it('Departments: a repeating task and its subtask keep theirs; a task with none has none (W14-T5c)', async () => {
+    const dept = async (title: string) => (await get<{ department: string | null }>('SELECT department FROM tasks WHERE cycle_id = ? AND title = ?', feb.id, title))!.department
+    expect(await dept('Reel')).toBe('creative')
+    expect(await dept('Reel: edit')).toBe('marketing')
+    expect(await dept('Content calendar')).toBeNull()
   })
 
   it('assignees: kept when active, else none', () => {

@@ -2,7 +2,8 @@
 // opens it from its title (the page's other filters kept), finds her task named as a link back and no "Add subtask",
 // and archives it again. Ishaan Rao's List view filters by State. On a Project of this spec's own, Meera Pillai
 // (Manager) adds a task to a Social Media Retainer with a Stage and "Repeats every cycle" (no tick on a Fixed-scope
-// Workstream), moves it and changes its Stage and due date, and its panel's History lists each change; Ishaan sees
+// Workstream), moves it and changes its Stage and due date, and its panel's History lists each change; a starter task
+// copied from the Branding Template shows its Department; Ishaan sees
 // "Remove" on other people's comments and removes Meera's; "Create it now" copies the repeating task into the next Cycle.
 // Changes shared demo data: Zoya's subtask under "Icon set for the website" (Done, then archived; its activity rows).
 // Adds the Client "Tamarind Row", its Enquiry "Tamarind Row launch" (Won) and the Project made from it (Active, Branding
@@ -162,6 +163,19 @@ test('Meera makes a Retainer of her own and adds a repeating task with a Stage',
   await meera.waitForURL((u) => u.searchParams.get('t') === made!.id)
   await meera.waitForLoadState('networkidle')
   await expect(main(meera).getByRole('region', { name: TASK, exact: true })).toContainText('Stage Production')
+  // A task made by hand has no Department line.
+  await expect(main(meera).getByRole('region', { name: TASK, exact: true }).getByRole('term').filter({ hasText: /^Department$/ })).toHaveCount(0)
+
+  // A starter task copied from the Branding Template keeps its Template task's Department, shown in its panel.
+  const starter = (await row<{ id: string; department: string }>(
+    `SELECT t.id, t.department FROM tasks t JOIN projects p ON p.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
+      WHERE p.code = ? AND w.category = 'branding' AND t.title = 'Run the kick-off call'`,
+    code,
+  ))!
+  expect(starter.department).toBe('creative')
+  await meera.goto(`/tasks?t=${starter.id}`, { waitUntil: 'networkidle' })
+  const facts = main(meera).getByRole('region', { name: 'Run the kick-off call', exact: true }).locator('dl.facts')
+  await expect(facts.locator('div').filter({ has: meera.getByRole('term').filter({ hasText: /^Department$/ }) }).getByRole('definition')).toHaveText('Creative')
 })
 
 test("the task's History lists its move and its date change; Edit task changes the Stage and keeps the tick", async ({ as }) => {
