@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { World } from './helpers/world'
 
 // lib/links.ts imports lib/db.ts, which reads DATABASE_URL when first imported: the scratch database comes first.
-const { useTempDb } = await import('./helpers/tempdb')
+const { useTempDb, put } = await import('./helpers/tempdb')
 const temp = useTempDb('ddesk_ulinks')
 const lk = await import('@/lib/links')
-const { get } = await import('@/lib/db')
+const { get, newId } = await import('@/lib/db')
 const { makeWorld } = await import('./helpers/world')
 
 const DENIED = { ok: false, error: 'You cannot do that.' }
@@ -58,6 +58,23 @@ describe('adding', () => {
     expect(await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, taskId: w.B.task })).toEqual(MISSING)
     expect(await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, taskId: 'nope' })).toEqual(MISSING)
     expect((await lk.addLink(w.memberB, { projectId: w.B.id, label: 'x', url: FIGMA, deliverableId: w.B.deliverable })).ok).toBe(true)
+  })
+
+  it('refuses a Deliverable named with a Workstream it is not in, though both are on the Project', async () => {
+    // A second Workstream on Project A, of another Category than its first.
+    const first = await get<{ category: string }>('SELECT category FROM workstreams WHERE id = ?', w.A.workstream)
+    const other = await put('workstreams', {
+      id: newId(), project_id: w.A.id, category: first?.category === 'website' ? 'branding' : 'website', kind: 'fixed', lead_id: w.manager.id,
+      start_on: '2026-11-02', created_at: '2026-11-02T04:30:00.000Z',
+    })
+    const count = async () => Number((await get<{ n: number }>('SELECT count(*)::int AS n FROM links WHERE project_id = ?', w.A.id))?.n)
+    const before = await count()
+    expect(await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, workstreamId: other, deliverableId: w.A.deliverable })).toEqual(MISSING)
+    expect(await count()).toBe(before)
+    // With its own Workstream, or with none named, the same Deliverable is accepted.
+    expect((await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, workstreamId: w.A.workstream, deliverableId: w.A.deliverable })).ok).toBe(true)
+    expect((await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, deliverableId: w.A.deliverable })).ok).toBe(true)
+    expect((await lk.addLink(w.manager, { projectId: w.A.id, label: 'x', url: FIGMA, workstreamId: other })).ok).toBe(true)
   })
 })
 

@@ -43,14 +43,15 @@ function webAddress(text: string): string | null {
   }
 }
 
-/** Every target must belong to the Project. */
+/** Every target must belong to the Project, and a Deliverable named together with a Workstream must be that Workstream's. */
 async function targetsOnProject(projectId: string, v: { workstreamId?: string | null; deliverableId?: string | null; taskId?: string | null }): Promise<boolean> {
   if (v.workstreamId && !(await get('SELECT 1 AS one FROM workstreams WHERE id = ? AND project_id = ?', v.workstreamId, projectId))) return false
-  if (
-    v.deliverableId &&
-    !(await get('SELECT 1 AS one FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id WHERE d.id = ? AND w.project_id = ?', v.deliverableId, projectId))
-  ) {
-    return false
+  if (v.deliverableId) {
+    const d = await get<{ workstream_id: string }>(
+      'SELECT d.workstream_id FROM deliverables d JOIN workstreams w ON w.id = d.workstream_id WHERE d.id = ? AND w.project_id = ?',
+      v.deliverableId, projectId,
+    )
+    if (!d || (v.workstreamId && d.workstream_id !== v.workstreamId)) return false
   }
   if (v.taskId && !(await get('SELECT 1 AS one FROM tasks WHERE id = ? AND project_id = ?', v.taskId, projectId))) return false
   return true
