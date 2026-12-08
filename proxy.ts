@@ -55,10 +55,11 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Skipped: static build files, the icon and the wordmark; and the route that takes large bodies
+    // Skipped: static build files and the favicon; and the route that takes large bodies
     // (upload pieces up to 16 MB), because a request that passes through the proxy
     // has its body cut off at 10 MB (experimental.proxyClientMaxBodySize). That route checks its own sender
     // (`isCrossSite` from lib/security/headers.ts); SameSite=Lax session cookies also keep other sites out.
-    '/((?!_next/static|_next/image|favicon|wordmark\\.svg|api/upload).*)',
+    // The icon (app/icon.svg, /icon.svg) passes through: it is a file, so nobody is sent to sign-in for it.
+    '/((?!_next/static|_next/image|favicon|api/upload).*)',
   ],
 }
