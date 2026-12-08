@@ -1,6 +1,7 @@
 'use client'
 // The task panel's controls, each over one action and drawn only when the page says the viewer may use it (the
 // rights come from taskDetail's `can`). A refusal stays on screen in ActError, in the library's own words.
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { PRIORITIES_LABEL, TASK_STATES, TASK_STATES_LABEL, type Priority, type TaskState } from '@/lib/domain'
@@ -106,21 +107,34 @@ export type EditValues = {
   description: string
   priority: Priority
   deliverableId: string
+  stageId: string
+  /** Shown only when `canRepeat`. */
+  recurring: boolean
   startOn: string
   dueOn: string
   estimate: string
 }
 
+type EditProps = {
+  taskId: string
+  values: EditValues
+  deliverables: { id: string; name: string }[]
+  /** The task's Workstream's Stages, in order. */
+  stages: { id: string; name: string }[]
+  /** "Repeats every cycle": a Retainer's task, for an Admin or a Manager. */
+  canRepeat: boolean
+}
+
 /** "Edit task": the task's own fields. Only what changed is sent. */
-export function EditTask({ taskId, values, deliverables }: { taskId: string; values: EditValues; deliverables: { id: string; name: string }[] }) {
+export function EditTask(props: EditProps) {
   return (
     <Dialog title="Edit task" trigger="Edit task" triggerClass="btn sm quiet">
-      <EditForm taskId={taskId} values={values} deliverables={deliverables} />
+      <EditForm {...props} />
     </Dialog>
   )
 }
 
-function EditForm({ taskId, values, deliverables }: { taskId: string; values: EditValues; deliverables: { id: string; name: string }[] }) {
+function EditForm({ taskId, values, deliverables, stages, canRepeat }: EditProps) {
   const close = useDialogClose()
   const { pending, error, act } = useAct()
   return (
@@ -129,12 +143,14 @@ function EditForm({ taskId, values, deliverables }: { taskId: string; values: Ed
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
-        const text = (k: keyof EditValues) => String(f.get(k) ?? '').trim()
+        const text = (k: Exclude<keyof EditValues, 'recurring'>) => String(f.get(k) ?? '').trim()
         const fields: TaskFields = {}
         if (text('title') !== values.title) fields.title = text('title')
         if (text('description') !== values.description) fields.description = text('description') || null
         if (text('priority') !== values.priority) fields.priority = text('priority') as Priority
         if (text('deliverableId') !== values.deliverableId) fields.deliverableId = text('deliverableId') || null
+        if (text('stageId') !== values.stageId) fields.stageId = text('stageId') || null
+        if (canRepeat && f.has('recurring') !== values.recurring) fields.recurring = f.has('recurring')
         if (text('startOn') !== values.startOn) fields.startOn = text('startOn') || null
         if (text('dueOn') !== values.dueOn) fields.dueOn = text('dueOn') || null
         if (text('estimate') !== values.estimate) fields.estimateHours = text('estimate') === '' ? null : Number(text('estimate'))
@@ -161,6 +177,13 @@ function EditForm({ taskId, values, deliverables }: { taskId: string; values: Ed
           </select>
         </div>
         <div className="field">
+          <label htmlFor="et-stage">Stage</label>
+          <select id="et-stage" name="stageId" defaultValue={values.stageId}>
+            <option value="">None</option>
+            {stages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </div>
+        <div className="field">
           <label htmlFor="et-start">Start date</label>
           <input id="et-start" name="startOn" type="date" defaultValue={values.startOn} />
         </div>
@@ -173,6 +196,12 @@ function EditForm({ taskId, values, deliverables }: { taskId: string; values: Ed
           <input id="et-estimate" name="estimate" type="number" min={0} max={999.99} step={0.25} inputMode="decimal" defaultValue={values.estimate} />
         </div>
       </div>
+      {canRepeat ? (
+        <label className="row" style={{ gap: 10, marginTop: 18 }}>
+          <input type="checkbox" name="recurring" defaultChecked={values.recurring} />
+          Repeats every cycle
+        </label>
+      ) : null}
       <div className="field" style={{ marginTop: 18 }}>
         <label htmlFor="et-description">Description</label>
         <textarea id="et-description" name="description" maxLength={5000} defaultValue={values.description} />
@@ -185,9 +214,10 @@ function EditForm({ taskId, values, deliverables }: { taskId: string; values: Ed
   )
 }
 
-export type SubtaskLine = { id: string; title: string; state: TaskState; assignee: string | null; canState: boolean }
+export type SubtaskLine = { id: string; title: string; state: TaskState; assignee: string | null; canState: boolean; href: string }
 
-/** Subtasks, one level deep: a tick moves one to Done (or back to To do) where the viewer may; "Add subtask" below. */
+/** Subtasks, one level deep: each title opens its own panel; a tick moves one to Done (or back to To do) where the
+ * viewer may; "Add subtask" below. */
 export function Subtasks({ parentId, workstreamId, subtasks, canAdd }: { parentId: string; workstreamId: string; subtasks: SubtaskLine[]; canAdd: boolean }) {
   const { pending, error, act } = useAct()
   const [title, setTitle] = useState('')
@@ -199,7 +229,7 @@ export function Subtasks({ parentId, workstreamId, subtasks, canAdd }: { parentI
             const done = t.state === 'done'
             const words = (
               <>
-                <span className={done ? s.doneText : undefined}>{t.title}</span>
+                <Link href={t.href} className={done ? s.doneText : undefined}>{t.title}</Link>
                 {t.assignee ? <span className="small">{t.assignee}</span> : null}
                 {!done && t.state !== 'todo' ? <span className="chip mute">{TASK_STATES_LABEL[t.state]}</span> : null}
               </>
@@ -207,10 +237,16 @@ export function Subtasks({ parentId, workstreamId, subtasks, canAdd }: { parentI
             return (
               <li key={t.id} className={s.line}>
                 {t.canState ? (
-                  <label className="row" style={{ gap: 12 }}>
-                    <input type="checkbox" checked={done} disabled={pending} onChange={(e) => act(() => setTaskState(t.id, e.target.checked ? 'done' : 'todo'))} />
+                  <>
+                    <input
+                      type="checkbox"
+                      aria-label={`Done: ${t.title}`}
+                      checked={done}
+                      disabled={pending}
+                      onChange={(e) => act(() => setTaskState(t.id, e.target.checked ? 'done' : 'todo'))}
+                    />
                     {words}
-                  </label>
+                  </>
                 ) : (
                   <>
                     {words}
@@ -355,8 +391,9 @@ export function BlockedBy({ taskId, blockedBy, choices, canChange }: { taskId: s
 
 export type CommentLine = { id: string; author: string; body: string; edited: boolean; mine: boolean; when: ReactNode; avatar: ReactNode }
 
-/** Comments, oldest first. The author may edit or remove their own; anyone on the Project may add one. */
-export function Comments({ taskId, comments, canComment }: { taskId: string; comments: CommentLine[]; canComment: boolean }) {
+/** Comments, oldest first. The author may edit or remove their own, and an Admin or a Manager remove anyone's
+ * (`canRemoveAny`); anyone on the Project may add one. */
+export function Comments({ taskId, comments, canComment, canRemoveAny }: { taskId: string; comments: CommentLine[]; canComment: boolean; canRemoveAny: boolean }) {
   const { pending, error, act } = useAct()
   const [body, setBody] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -372,10 +409,14 @@ export function Comments({ taskId, comments, canComment }: { taskId: string; com
                 <b style={{ fontSize: 14 }}>{c.author}</b>
                 <span className="code">{c.when}</span>
                 {c.edited ? <span className="small">edited</span> : null}
-                {canComment && c.mine && editing !== c.id ? (
+                {((canComment && c.mine) || canRemoveAny) && editing !== c.id ? (
                   <span className={`row ${s.end}`} style={{ gap: 8 }}>
-                    <button type="button" className="btn sm quiet" disabled={pending} onClick={() => { setEditing(c.id); setDraft(c.body) }}>Edit</button>
-                    <button type="button" className="btn sm quiet" disabled={pending} onClick={() => act(() => archiveComment(c.id))}>Remove</button>
+                    {canComment && c.mine ? (
+                      <button type="button" className="btn sm quiet" disabled={pending} onClick={() => { setEditing(c.id); setDraft(c.body) }}>Edit</button>
+                    ) : null}
+                    <button type="button" className="btn sm quiet" disabled={pending} aria-label={`Remove the comment by ${c.author}`} onClick={() => act(() => archiveComment(c.id))}>
+                      Remove
+                    </button>
                   </span>
                 ) : null}
               </div>

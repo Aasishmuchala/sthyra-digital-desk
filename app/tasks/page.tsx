@@ -1,4 +1,5 @@
 import { requireUser } from '@/lib/guard'
+import { can } from '@/lib/access'
 import { listTasks, taskDetail, taskFormOptions, type TaskFilter, type TaskRow } from '@/lib/tasks'
 import { listLinks } from '@/lib/links'
 import { listProjects } from '@/lib/projects'
@@ -126,7 +127,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <p className="lead">Every task assigned across the team, laid out by state, so late and waiting work is easy to see.</p>
           </div>
           <div className="row">
-            <NewTask q={q} open={newOpen} projects={openForNew} options={newOptions} viewerId={user.id} after={afterNew} />
+            <NewTask q={q} open={newOpen} projects={openForNew} options={newOptions} viewerId={user.id} after={afterNew} canRepeat={can(user, 'task.assign')} />
           </div>
         </div>
 

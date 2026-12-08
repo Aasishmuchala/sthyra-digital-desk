@@ -1,7 +1,7 @@
-// The task panel ('?t=<id>'), from taskDetail: every field, then subtasks, the checklist, what blocks it and what it
-// blocks, comments and Working-file links. Each control is drawn only where the viewer may use it (taskDetail's
-// `can`; links by the same can() rule their operation asks). On a task In review, whoever may move it chooses its
-// reviewer. No activity aside.
+// The task panel ('?t=<id>'), from taskDetail: every field, then subtasks (each opens its own panel; a subtask's panel
+// links back to its task), the checklist, what blocks it and what it blocks, comments, Working-file links and the
+// task's own History. Each control is drawn only where the viewer may use it (taskDetail's `can`; links by the same
+// can() rule their operation asks). On a task In review, whoever may move it chooses its reviewer.
 import Link from 'next/link'
 import { can } from '@/lib/access'
 import { CATEGORIES_LABEL, LINK_KINDS_LABEL, TASK_STATES_LABEL } from '@/lib/domain'
@@ -9,7 +9,7 @@ import { dayOf, fmtShort } from '@/lib/format'
 import type { LinkRow } from '@/lib/links'
 import type { RelatedTask, TaskDetail, TaskFormOptions } from '@/lib/tasks'
 import type { User } from '@/lib/types'
-import { ActivityWhen } from '@/components/ui/ActivityLine'
+import { ActivityLine, ActivityWhen } from '@/components/ui/ActivityLine'
 import { Avatar } from '@/components/ui/Avatar'
 import { PriorityChip, TaskStateChip } from '@/components/ui/Chips'
 import { ArchiveTask, AssigneeControl, BlockedBy, Checklist, Comments, EditTask, Links, ReviewerControl, StateControl, Subtasks } from './PanelParts'
@@ -62,6 +62,9 @@ export function TaskPanel({
   if (t.deliverable_id && t.deliverable_name && !deliverables.some((d) => d.id === t.deliverable_id)) {
     deliverables.unshift({ id: t.deliverable_id, name: t.deliverable_name })
   }
+  const stages = (options?.stages ?? []).filter((x) => x.workstream_id === t.workstream_id).map((x) => ({ id: x.id, name: x.name }))
+  // "Repeats every cycle" is a Retainer's, set by an Admin or a Manager (those who may assign).
+  const retainer = options?.workstreams.find((w) => w.id === t.workstream_id)?.kind === 'retainer'
   const subsDone = detail.subtasks.filter((x) => x.state === 'done').length
   const created = dayOf(t.created_at)
 
@@ -86,11 +89,15 @@ export function TaskPanel({
             <EditTask
               taskId={t.id}
               deliverables={deliverables}
+              stages={stages}
+              canRepeat={retainer && may.assign}
               values={{
                 title: t.title,
                 description: t.description ?? '',
                 priority: t.priority,
                 deliverableId: t.deliverable_id ?? '',
+                stageId: t.stage_id ?? '',
+                recurring: t.recurring === 1,
                 startOn: t.start_on ?? '',
                 dueOn: t.due_on ?? '',
                 estimate: t.estimate_hours === null || t.estimate_hours === undefined ? '' : String(Number(t.estimate_hours)),
@@ -196,7 +203,10 @@ export function TaskPanel({
                 parentId={t.id}
                 workstreamId={t.workstream_id}
                 canAdd={may.subtask && live}
-                subtasks={detail.subtasks.map((x) => ({ id: x.id, title: x.title, state: x.state, assignee: x.assignee_name, canState: x.can_state && live }))}
+                subtasks={detail.subtasks.map((x) => ({
+                  id: x.id, title: x.title, state: x.state, assignee: x.assignee_name, canState: x.can_state && live,
+                  href: tasksHref(q, { t: x.id }, '#task-detail'),
+                }))}
               />
             </section>
           )}
@@ -248,6 +258,7 @@ export function TaskPanel({
             <Comments
               taskId={t.id}
               canComment={may.comment && live}
+              canRemoveAny={may.assign && live}
               comments={detail.comments.map((c) => ({
                 id: c.id,
                 author: c.author_name,
@@ -279,6 +290,27 @@ export function TaskPanel({
                 canArchive: can(viewer, 'link.archive', { addedByMe: l.added_by === viewer.id }),
               }))}
             />
+          </section>
+
+          <section aria-labelledby="td-history" style={{ marginTop: 36 }}>
+            <div className="panel-head">
+              <h3 className="h3" id="td-history">History</h3>
+              <span className="small">Assignments, dates and state moves, newest first</span>
+            </div>
+            {detail.history.length > 0 ? (
+              <table className="tbl" aria-label="History of this task">
+                <tbody>
+                  {detail.history.map((row) => (
+                    <tr key={row.id}>
+                      <td className="code" style={{ whiteSpace: 'nowrap' }}><ActivityWhen at={row.at} on={on} /></td>
+                      <td><ActivityLine row={row} where={false} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="small" style={{ marginTop: 10 }}>Nothing recorded yet.</p>
+            )}
           </section>
 
           {may.edit ? (

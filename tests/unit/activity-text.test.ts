@@ -48,6 +48,13 @@ describe('activityText', () => {
     expect(t.change).toBeNull()
     expect(activityText(row({ what: 'Added a workstream', subject_type: 'workstream', subject_name: 'Website', old_value: 'Branding', new_value: 'Website' })).change).toBe('Branding → Website')
   })
+  it('words a task’s move with the task named once and the two states', () => {
+    const t = activityText(row({ what: 'Moved a task', kind: 'other', subject_type: 'task', subject_name: 'Icon set for the website', detail: 'Icon set for the website', old_value: 'To do', new_value: 'In progress' }))
+    expect(t).toEqual({ who: 'Meera Pillai', did: 'moved a task', subject: 'Icon set for the website', note: null, change: 'To do → In progress', where: 'Aranya Living · Brand and launch' })
+    expect(activityText(row({ what: 'Moved a task', kind: 'other', subject_type: 'task', subject_name: 'Icon set', detail: 'Icon set', old_value: 'In review', new_value: 'Done' })).change).toBe('In review → Done')
+    // A task since taken out of the database: its title is still the subject, from the detail.
+    expect(activityText(row({ what: 'Moved a task', kind: 'other', subject_type: 'task', subject_name: null, detail: 'Icon set', old_value: 'To do', new_value: 'Done' })).subject).toBe('Icon set')
+  })
   it('reads Someone for a row with no user', () => {
     expect(activityText(row({ user_name: null })).who).toBe('Someone')
   })

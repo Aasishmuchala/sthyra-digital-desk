@@ -13,6 +13,7 @@ export function NewTask({
   options,
   viewerId,
   after,
+  canRepeat,
 }: {
   q: TaskQuery
   open: boolean
@@ -21,6 +22,8 @@ export function NewTask({
   viewerId: string
   /** The view to land on after a save, with '?t=' or '&t=' left to add. */
   after: string
+  /** An Admin or a Manager: a Retainer's task may be set to repeat every cycle. */
+  canRepeat: boolean
 }) {
   return (
     <Dialog title="New task" trigger="New task" triggerClass="btn solid" startOpen={open}>
@@ -41,7 +44,7 @@ export function NewTask({
         <button type="submit" className="btn sm">{options ? 'Change project' : 'Next'}</button>
       </form>
       {options ? (
-        <NewTaskForm options={options} viewerId={viewerId} category={q.category ?? null} after={after} />
+        <NewTaskForm options={options} viewerId={viewerId} category={q.category ?? null} after={after} canRepeat={canRepeat} />
       ) : (
         <p className="small" style={{ marginTop: 14 }}>Choose the project first. The workstreams, people and deliverables follow from it.</p>
       )}

@@ -1,6 +1,8 @@
 // The activity feed: what changed on the Projects a viewer may see. Admin sees every row; a Manager the six audited
 // kinds; a Member only the changes on their own Projects that concern the work (never `value`, never `other`).
+// A task's own history (taskHistory) is read by whoever may open the task, whatever the rows' kind.
 //   const rows = await recentActivity(viewer, { projectId, kind: 'stage', limit: 12 })
+//   const history = await taskHistory(taskId)
 import { all } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
 import { AUDIT_KINDS, CATEGORIES_LABEL, type AuditKind, type Category } from '@/lib/domain'
@@ -34,7 +36,8 @@ export type ActivityFilter = {
   kind?: AuditKind
   limit?: number
   /** Leave out the housekeeping rows: kind `other` with no subject (sign-ins, account and people changes, task and
-   * note upkeep). The Dashboard's feed asks for this; /settings/activity shows every row. */
+   * note upkeep), and a task's state move (kind `other`, the task its subject, for the task's own history). The
+   * Dashboard's feed asks for this; /settings/activity shows every row. */
   withoutHousekeeping?: boolean
 }
 
@@ -103,7 +106,7 @@ export async function recentActivity(viewer: User, filter: ActivityFilter = {}):
     where.push('a.kind = ?')
     params.push(filter.kind)
   }
-  if (filter.withoutHousekeeping) where.push("(a.kind <> 'other' OR a.subject_type IS NOT NULL)")
+  if (filter.withoutHousekeeping) where.push("(a.kind <> 'other' OR (a.subject_type IS NOT NULL AND a.subject_type <> 'task'))")
   const rows = await all<Selected>(
     `SELECT ${COLUMNS}
        FROM ${FROM}
@@ -111,6 +114,23 @@ export async function recentActivity(viewer: User, filter: ActivityFilter = {}):
       ORDER BY a.at DESC, a.id DESC
       LIMIT ${limit}`,
     ...params,
+  )
+  return rows.map(named)
+}
+
+/**
+ * One task's own history: the rows whose subject is the task (assignments, dates, state moves), newest first, at most
+ * 30. No Level filter: taskDetail asks only after it has found the task for its viewer, and whoever may open a task
+ * reads its history.
+ */
+export async function taskHistory(taskId: string): Promise<ActivityRow[]> {
+  const rows = await all<Selected>(
+    `SELECT ${COLUMNS}
+       FROM ${FROM}
+      WHERE a.subject_type = 'task' AND a.subject_id = ?
+      ORDER BY a.at DESC, a.id DESC
+      LIMIT 30`,
+    taskId,
   )
   return rows.map(named)
 }

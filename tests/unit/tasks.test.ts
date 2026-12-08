@@ -688,3 +688,91 @@ describe('wrong-shaped arguments', () => {
     expect((await taskRow(w.A.task))!.archived_at).toBeNull()
   })
 })
+
+describe('Wave 14', () => {
+  it('T1: the parent’s assignee moves an unassigned subtask; another Member on the Project may not; an assigned one is its assignee’s', async () => {
+    const parent = w.A.task // memberA's
+    const made = await tk.createTask(w.memberA, { workstreamId: w.A.workstream, title: 'Subtask to tick', parentId: parent })
+    if (!made.ok) throw new Error(made.error)
+    const sub = made.data.id
+    const line = async (who: User) => (await tk.taskDetail(who, parent))!.subtasks.find((s) => s.id === sub)!
+    expect((await line(w.memberA)).can_state).toBe(true)
+    expect((await tk.taskDetail(w.memberA, sub))!.can.state).toBe(true)
+    await put('project_members', { project_id: w.A.id, user_id: w.memberB.id, added_by: w.manager.id, added_at: AT })
+    try {
+      expect((await line(w.memberB)).can_state).toBe(false)
+      expect(await tk.setTaskState(w.memberB, sub, 'done')).toEqual(DENIED)
+      expect(await tk.setTaskState(w.memberA, sub, 'done')).toEqual(OK)
+      expect((await taskRow(sub))!.state).toBe('done')
+      // Given to memberB, it is memberB's to move, not the parent's assignee's.
+      expect(await tk.assignTask(w.manager, sub, w.memberB.id)).toEqual(OK)
+      expect(await tk.setTaskState(w.memberA, sub, 'todo')).toEqual(DENIED)
+      expect((await line(w.memberA)).can_state).toBe(false)
+      expect(await tk.setTaskState(w.memberB, sub, 'todo')).toEqual(OK)
+    } finally {
+      await tk.archiveTask(w.manager, sub)
+      await run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', w.A.id, w.memberB.id)
+    }
+  })
+
+  it('T2: a Member’s new task or edit that sets "Repeats every cycle" on is refused; a Manager’s is not', async () => {
+    const base = { workstreamId: w.A.workstream, assigneeId: w.memberA.id }
+    expect(await tk.createTask(w.memberA, { ...base, title: 'Repeat me', recurring: true })).toEqual(DENIED)
+    expect(await count("tasks WHERE title = 'Repeat me'")).toBe(0)
+    const mine = await tk.createTask(w.memberA, { ...base, title: 'Once only', recurring: false })
+    if (!mine.ok) throw new Error(mine.error)
+    expect(await tk.updateTask(w.memberA, mine.data.id, { recurring: true })).toEqual(DENIED)
+    expect((await taskRow(mine.data.id))!.recurring).toBe(0)
+    expect(await tk.updateTask(w.manager, mine.data.id, { recurring: true })).toEqual(OK)
+    expect((await taskRow(mine.data.id))!.recurring).toBe(1)
+    // Turning it off, or a change that leaves it alone, is still the Member's to make.
+    expect(await tk.updateTask(w.memberA, mine.data.id, { title: 'Once only, renamed' })).toEqual(OK)
+    expect(await tk.updateTask(w.memberA, mine.data.id, { recurring: false })).toEqual(OK)
+    expect((await taskRow(mine.data.id))!.recurring).toBe(0)
+  })
+
+  it('T4: the detail carries the task’s history, newest first: the assignment, the date change and the move', async () => {
+    const t = await make({ title: 'With a history', dueOn: '2027-03-12' })
+    expect(await tk.assignTask(w.manager, t, w.memberA.id)).toEqual(OK)
+    expect(await tk.updateTask(w.manager, t, { dueOn: '2027-03-15' })).toEqual(OK)
+    expect(await tk.setTaskState(w.memberA, t, 'in_progress')).toEqual(OK)
+    // A Member who may open the task reads it too, though a move is kind `other`.
+    const h = (await tk.taskDetail(w.memberA, t))!.history
+    expect(h.map((r) => ({ who: r.user_name, what: r.what, from: r.old_value, to: r.new_value, kind: r.kind }))).toEqual([
+      { who: 'Arjun Member', what: 'Moved a task', from: 'To do', to: 'In progress', kind: 'other' },
+      { who: 'Meera Manager', what: 'Changed the due date', from: '2027-03-12', to: '2027-03-15', kind: 'dates' },
+      { who: 'Meera Manager', what: 'Assigned the task', from: null, to: 'Arjun Member', kind: 'assignment' },
+    ])
+    expect(h.every((r) => !!r.at && r.subject_id === t && r.subject_name === 'With a history')).toBe(true)
+    expect(await get("SELECT detail, subject_type FROM activity WHERE what = 'Moved a task' AND subject_id = ?", t)).toEqual({ detail: 'With a history', subject_type: 'task' })
+    // The Dashboard's feed still leaves a task's move out (housekeeping, as it was); the Project's feed shows it to Admin.
+    const { recentActivity } = await import('@/lib/activity')
+    expect((await recentActivity(w.admin, { limit: 200, withoutHousekeeping: true })).some((r) => r.subject_id === t && r.what === 'Moved a task')).toBe(false)
+    expect((await recentActivity(w.admin, { projectId: w.A.id, limit: 200 })).some((r) => r.subject_id === t && r.what === 'Moved a task')).toBe(true)
+  })
+
+  it('T6b: a task added to a Retainer in a month with no Cycle goes into the Cycle the page treats as current', async () => {
+    const r = await put('workstreams', { id: newId(), project_id: w.A.id, category: 'campaigns', kind: 'retainer', retainer_status: 'running', created_at: AT })
+    const march = await put('cycles', { id: newId(), workstream_id: r, month: '2027-03', starts_on: '2027-03-01', ends_on: '2027-03-31', made_by: 'job', created_at: AT })
+    try {
+      const t = await make({ workstreamId: r, title: 'Added in May' }, '2027-05-10')
+      expect((await taskRow(t))!.cycle_id).toBe(march)
+      const opts = (await tk.taskFormOptions(w.manager, w.A.code, '2027-05-10'))!
+      expect(opts.workstreams.find((x) => x.id === r)!.cycle_id).toBe(march)
+    } finally {
+      await run('UPDATE workstreams SET archived_at = ? WHERE id = ?', AT, r)
+    }
+  })
+
+  it('T6c: two opposite "blocked by" links added at the same moment never make a loop (twenty rounds)', async () => {
+    const bad: number[] = []
+    for (let i = 0; i < 20; i++) {
+      const x = await make({ title: `Race X ${i}` })
+      const y = await make({ title: `Race Y ${i}` })
+      const answers = await Promise.all([tk.addBlockedBy(w.manager, x, y), tk.addBlockedBy(w.manager, y, x)])
+      const links = await count('task_blocks WHERE (task_id = ? AND blocked_by_id = ?) OR (task_id = ? AND blocked_by_id = ?)', x, y, y, x)
+      if (links !== 1 || answers.filter((a) => a.ok).length !== 1) bad.push(i)
+    }
+    expect(bad, 'the rounds that made a loop').toEqual([])
+  })
+})

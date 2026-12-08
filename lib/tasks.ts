@@ -12,6 +12,8 @@ import { z } from 'zod'
 import { all, get, newId, now, run, tx } from './db'
 import { can, isOnProject, projectScope, taskFor, workstreamFor, type Found } from './access'
 import { audit, record } from './audit'
+import { taskHistory, type ActivityRow } from './activity'
+import { CURRENT_CYCLE_ORDER, cycleMonthOf } from './cycle-rule'
 import {
   PRIORITIES, TASK_STATES, TASK_STATES_LABEL,
   type Category, type DeliverableState, type Level, type Priority, type RetainerStatus, type TaskState, type WorkstreamKind,
@@ -19,7 +21,6 @@ import {
 import { addDays, dayOf, today } from './format'
 import { addedToProject, taskAssigned, taskCommented, taskForReview } from './notify/events'
 import type { Project, Result, Task, TaskChecklistItem, TaskComment, User } from './types'
-import { monthOf } from './workstreams'
 
 const NOT_ALLOWED = 'You cannot do that.'
 const NOT_FOUND = 'That was not found.'
@@ -113,6 +114,8 @@ export type TaskDetail = {
   /** The tasks waiting for it. */
   blocks: RelatedTask[]
   links: TaskLink[]
+  /** The changes recorded with the task as their subject (assignments, dates, moves), newest first, at most 30. */
+  history: ActivityRow[]
   /** `subtask`: the viewer may add a subtask under this task (what createTask with this parent allows). `checklist`: the
    * viewer may add, tick and remove its checklist items (never on an archived task). */
   can: { edit: boolean; assign: boolean; state: boolean; comment: boolean; subtask: boolean; checklist: boolean }
@@ -127,8 +130,14 @@ const madeTask = (actor: User, t: Pick<Task, 'assignee_id' | 'created_by'>) =>
 
 const mayEdit = (actor: User, t: Task) => can(actor, 'task.edit', { ownTask: ownTask(actor, t), madeTask: madeTask(actor, t) })
 /** The assignee may move it, and so may an Admin or Manager (a reviewer is always one of those, so being its reviewer
- * gives nobody more: someone since made a Member may no longer move it). */
-const mayState = (actor: User, t: Pick<Task, 'assignee_id'>) => can(actor, 'task.state', { ownTask: ownTask(actor, t) })
+ * gives nobody more: someone since made a Member may no longer move it). An unassigned subtask's state is its parent's
+ * assignee's to move (`parentAssignee`); nothing else about it is theirs. */
+const mayState = (actor: User, t: Pick<Task, 'assignee_id' | 'parent_id'>, parentAssignee: string | null = null) =>
+  can(actor, 'task.state', { ownTask: ownTask(actor, t) || (!!t.parent_id && t.assignee_id === null && parentAssignee === actor.id) })
+
+/** The assignee of a task's parent; null for a top-level task or an unassigned parent. */
+const parentAssigneeOf = async (t: Pick<Task, 'parent_id'>): Promise<string | null> =>
+  t.parent_id ? ((await get<{ assignee_id: string | null }>('SELECT assignee_id FROM tasks WHERE id = ?', t.parent_id))?.assignee_id ?? null) : null
 
 /** Found and visible first ("not found" for both), then allowed by `allowed`. */
 async function editable(actor: User, id: string, allowed: (t: Task, p: Project) => boolean | Promise<boolean>): Promise<Result<Found<Task>>> {
@@ -309,7 +318,7 @@ export async function listTasks(viewer: User, filter: TaskFilter = {}, on = toda
                LOWER(t.title), t.id`,
     ...params,
   )
-  return rows.map((r) => ({ ...r, blocked: r.blocked === 1, can: { edit: mayEdit(viewer, r), state: mayState(viewer, r) } }))
+  return rows.map((r) => ({ ...r, blocked: r.blocked === 1, can: { edit: mayEdit(viewer, r), state: mayState(viewer, r) } })) // a listed subtask has an assignee
 }
 
 /** What one task counts as blocking: unarchived and not Done. */
@@ -354,7 +363,7 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
     ...scope.params,
   )
   if (!task) return null
-  const [subtasks, checklist, comments, blockedBy, blocks, links] = await Promise.all([
+  const [subtasks, checklist, comments, blockedBy, blocks, links, history] = await Promise.all([
     all<Task & { assignee_name: string | null }>(
       `SELECT t.*, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
         WHERE t.parent_id = ? AND t.archived_at IS NULL ORDER BY t.sort, t.created_at, t.id`,
@@ -372,6 +381,7 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
       'SELECT id, kind, label, url, added_by, added_at FROM links WHERE task_id = ? AND archived_at IS NULL ORDER BY added_at, id',
       id,
     ),
+    taskHistory(id),
   ])
   const onProject = await isOnProject(viewer.id, found.project.id)
   // What createTask with this task as parent allows: a top-level, unarchived task on an unarchived Workstream, and
@@ -382,16 +392,17 @@ export async function taskDetail(viewer: User, id: string): Promise<TaskDetail |
     !!(await get('SELECT 1 AS one FROM workstreams WHERE id = ? AND archived_at IS NULL', found.row.workstream_id))
   return {
     task: { ...task, blocked: task.blocked === 1 },
-    subtasks: subtasks.map((s) => ({ ...s, can_state: mayState(viewer, s) })),
+    subtasks: subtasks.map((s) => ({ ...s, can_state: mayState(viewer, s, found.row.assignee_id) })),
     checklist,
     comments,
     blockedBy,
     blocks,
     links,
+    history,
     can: {
       edit: mayEdit(viewer, found.row),
       assign: can(viewer, 'task.assign'),
-      state: mayState(viewer, found.row),
+      state: mayState(viewer, found.row, await parentAssigneeOf(found.row)),
       comment: can(viewer, 'task.comment', { onProject }),
       subtask: parentOpen && can(viewer, 'task.create', { onProject, self: found.row.assignee_id === viewer.id }),
       checklist: !found.row.archived_at && mayChecklist(viewer, found.row),
@@ -405,6 +416,8 @@ export type TaskFormOptions = {
   project: { id: string; code: string; name: string; owner_id: string | null; owner_name: string | null }
   /** Unarchived, in order. `cycle_id` is the Cycle a new task would go into (null for Fixed-scope). */
   workstreams: { id: string; category: Category; kind: WorkstreamKind; retainer_status: RetainerStatus | null; cycle_id: string | null }[]
+  /** Each unarchived Workstream's Stages, in order. */
+  stages: { id: string; name: string; workstream_id: string }[]
   /** Unarchived and not Delivered. */
   deliverables: { id: string; name: string; workstream_id: string; cycle_id: string | null; state: DeliverableState }[]
   /** Who the viewer may assign: people on the Project first, then by name. */
@@ -418,8 +431,8 @@ export type TaskFormOptions = {
 /**
  * What the new-task dialog offers on one Project; null when `viewer` cannot see it, or when it is archived (an
  * archived Project takes no new task until it is restored). `people` follows createTask's rule for giving a task away
- * (`task.assign`): anyone else gets only themselves. A Retainer's Cycle is the one for the month of `on`, as
- * createTask picks it.
+ * (`task.assign`): anyone else gets only themselves. A Retainer's Cycle is its current one on `on` (lib/cycle-rule.ts),
+ * as createTask picks it.
  */
 export async function taskFormOptions(viewer: User, projectCode: string, on = today()): Promise<TaskFormOptions | null> {
   const scope = projectScope(viewer)
@@ -430,12 +443,17 @@ export async function taskFormOptions(viewer: User, projectCode: string, on = to
     ...scope.params,
   )
   if (!project) return null
-  const [workstreams, deliverables, people, reviewers, tasks] = await Promise.all([
+  const [workstreams, stages, deliverables, people, reviewers, tasks] = await Promise.all([
     all<TaskFormOptions['workstreams'][number]>(
       `SELECT w.id, w.category, w.kind, w.retainer_status,
-              (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id AND c.month = ? AND w.kind = 'retainer') AS cycle_id
+              (SELECT c.id FROM cycles c WHERE c.workstream_id = w.id AND w.kind = 'retainer' ORDER BY ${CURRENT_CYCLE_ORDER} LIMIT 1) AS cycle_id
          FROM workstreams w WHERE w.project_id = ? AND w.archived_at IS NULL ORDER BY w.sort, w.created_at, w.id`,
-      monthOf(on),
+      cycleMonthOf(on),
+      project.id,
+    ),
+    all<TaskFormOptions['stages'][number]>(
+      `SELECT s.id, s.name, s.workstream_id FROM workstream_stages s JOIN workstreams w ON w.id = s.workstream_id
+        WHERE w.project_id = ? AND w.archived_at IS NULL ORDER BY w.sort, w.created_at, w.id, s.sort, s.created_at, s.id`,
       project.id,
     ),
     all<TaskFormOptions['deliverables'][number]>(
@@ -461,7 +479,7 @@ export async function taskFormOptions(viewer: User, projectCode: string, on = to
       project.id,
     ),
   ])
-  return { project, workstreams, deliverables, people: people.map((u) => ({ ...u, on_project: u.on_project === 1 })), reviewers, tasks }
+  return { project, workstreams, stages, deliverables, people: people.map((u) => ({ ...u, on_project: u.on_project === 1 })), reviewers, tasks }
 }
 
 // ---- making and changing a task -------------------------------------------------------------------------------
@@ -472,7 +490,8 @@ export type CreateTaskInput = TaskFields & { workstreamId: string; title: string
 /**
  * Adds a task (or, with `parentId`, a subtask) to a Workstream. A Member adds only their own: assigned to themselves
  * or under their own task, on a Project they are on. On a Retainer with no `cycleId` it joins the parent's Cycle, else
- * the Cycle for the month of `on`. An assignee not yet on the Project is put on it.
+ * the Retainer's current Cycle on `on` (lib/cycle-rule.ts: the month's, else the latest). Only an Admin or a Manager
+ * sets `recurring`. An assignee not yet on the Project is put on it.
  */
 export async function createTask(actor: User, input: CreateTaskInput, on = today()): Promise<Result<{ id: string }>> {
   const ws = await workstreamFor(String(input?.workstreamId ?? ''), actor)
@@ -495,6 +514,8 @@ export async function createTask(actor: User, input: CreateTaskInput, on = today
     const fits = parentFits(parent, ws.row.id)
     if (!fits.ok) return fits
   }
+  // A repeating task is copied into every later Cycle: only an Admin or a Manager sets one.
+  if (input.recurring === true && !can(actor, 'task.assign')) return fail(NOT_ALLOWED)
 
   const parsed = CreateInput.safeParse(input)
   if (!parsed.success) return fail(fieldError(parsed.error))
@@ -509,7 +530,7 @@ export async function createTask(actor: User, input: CreateTaskInput, on = today
   if (!cycleId && ws.row.kind === 'retainer') {
     cycleId =
       parent?.cycle_id ??
-      (await get<{ id: string }>('SELECT id FROM cycles WHERE workstream_id = ? AND month = ?', ws.row.id, monthOf(on)))?.id ??
+      (await get<{ id: string }>(`SELECT c.id FROM cycles c WHERE c.workstream_id = ? ORDER BY ${CURRENT_CYCLE_ORDER} LIMIT 1`, ws.row.id, cycleMonthOf(on)))?.id ??
       null
   }
 
@@ -552,6 +573,7 @@ export async function updateTask(actor: User, id: string, fields: TaskFields): P
   if (!found.ok) return found
   const t = found.data.row
   if (t.archived_at) return fail(ARCHIVED)
+  if (fields?.recurring === true && !t.recurring && !can(actor, 'task.assign')) return fail(NOT_ALLOWED)
   const parsed = UpdateInput.safeParse(fields)
   if (!parsed.success) return fail(fieldError(parsed.error, 'Only the task’s own details change here; assigning is separate.'))
   const v = parsed.data
@@ -622,7 +644,7 @@ export async function assignTask(actor: User, id: string, assigneeId: string | n
  * (whoever may move it there may) and tells the new one; the same one, or none, changes nothing.
  */
 export async function setTaskState(actor: User, id: string, state: TaskState, opts: { reviewerId?: string | null } = {}): Promise<Result> {
-  const found = await editable(actor, id, (t) => mayState(actor, t))
+  const found = await editable(actor, id, async (t) => mayState(actor, t, await parentAssigneeOf(t)))
   if (!found.ok) return found
   const { row: t, project } = found.data
   if (t.archived_at) return fail(ARCHIVED)
@@ -656,7 +678,10 @@ export async function setTaskState(actor: User, id: string, state: TaskState, op
       id,
     )
   })
-  await audit(actor, 'Moved a task', `${t.title}: ${TASK_STATES_LABEL[t.state]} → ${TASK_STATES_LABEL[state]}`, project.id)
+  await record(actor, {
+    kind: 'other', what: 'Moved a task', subject: taskSubject(id), from: TASK_STATES_LABEL[t.state], to: TASK_STATES_LABEL[state],
+    detail: t.title, projectId: project.id, clientId: project.client_id,
+  })
   if (state === 'in_review') await taskForReview(id, actor.id)
   return ok(null)
 }
@@ -703,6 +728,8 @@ export async function addBlockedBy(actor: User, taskId: string, blockedById: str
   if (found.project.id !== other.project.id) return fail(SAME_PROJECT)
   if (taskId === blockedById) return fail(LOOP)
   const refused = await tx(async (): Promise<string | null> => {
+    // One link at a time per Project, so two opposite links added at once cannot both pass the check below.
+    await run('SELECT pg_advisory_xact_lock(hashtext(?::text))', `task_blocks:${found.project.id}`)
     // Everything blockedById waits for, directly or not: reaching taskId would close a loop.
     const loop = await get(
       `WITH RECURSIVE up(id) AS (

@@ -1,6 +1,7 @@
 'use client'
-// The rest of "New task" once the Project is chosen: Workstream, title, assignee, Deliverable, priority, dates and
-// estimated effort. Its choices come from taskFormOptions, so a Member is offered only themselves as the assignee.
+// The rest of "New task" once the Project is chosen: Workstream, title, assignee, Stage, Deliverable, priority, dates,
+// estimated effort and, on a Retainer for an Admin or a Manager, "Repeats every cycle". Its choices come from
+// taskFormOptions, so a Member is offered only themselves as the assignee.
 // On a save the dialog shuts and the new task's panel opens.
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -17,11 +18,14 @@ export function NewTaskForm({
   viewerId,
   category,
   after,
+  canRepeat,
 }: {
   options: TaskFormOptions
   viewerId: string
   category: string | null
   after: string
+  /** An Admin or a Manager: offered "Repeats every cycle" on a Retainer. */
+  canRepeat: boolean
 }) {
   const router = useRouter()
   const close = useDialogClose()
@@ -31,6 +35,8 @@ export function NewTaskForm({
   const ws = options.workstreams.find((w) => w.id === workstreamId)
   // A Retainer's Deliverables are its current Cycle's (and any with no Cycle).
   const deliverables = options.deliverables.filter((d) => d.workstream_id === workstreamId && (!ws?.cycle_id || !d.cycle_id || d.cycle_id === ws.cycle_id))
+  const stages = options.stages.filter((x) => x.workstream_id === workstreamId)
+  const repeatable = canRepeat && ws?.kind === 'retainer'
   const onlySelf = options.people.every((p) => p.id === viewerId)
 
   if (options.workstreams.length === 0) {
@@ -54,6 +60,8 @@ export function NewTaskForm({
               description: text('description') || null,
               assigneeId: text('assignee') || null,
               deliverableId: text('deliverable') || null,
+              stageId: text('stage') || null,
+              ...(repeatable ? { recurring: f.has('recurring') } : {}),
               priority: text('priority') as Priority,
               startOn: text('start') || null,
               dueOn: text('due') || null,
@@ -94,6 +102,15 @@ export function NewTaskForm({
           {onlySelf ? <span className="small">Members can give a new task only to themselves.</span> : null}
         </div>
         <div className="field">
+          <label htmlFor="nt-stage">Stage</label>
+          <select id="nt-stage" name="stage" key={workstreamId} defaultValue="">
+            <option value="">None</option>
+            {stages.map((x) => (
+              <option key={x.id} value={x.id}>{x.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
           <label htmlFor="nt-deliverable">Deliverable</label>
           <select id="nt-deliverable" name="deliverable" key={workstreamId} defaultValue="">
             <option value="">None</option>
@@ -127,6 +144,12 @@ export function NewTaskForm({
         <label htmlFor="nt-description">Description</label>
         <textarea id="nt-description" name="description" maxLength={5000} />
       </div>
+      {repeatable ? (
+        <label className="row" style={{ gap: 10, marginTop: 18 }}>
+          <input type="checkbox" name="recurring" key={workstreamId} />
+          Repeats every cycle
+        </label>
+      ) : null}
       <p className="small" style={{ marginTop: 12 }}>The person you give it to gets an email and a notice. Effort is optional: there is no time tracking.</p>
       <ActError error={error} />
       <p style={{ marginTop: 16 }}>
