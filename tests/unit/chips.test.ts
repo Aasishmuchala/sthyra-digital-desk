@@ -6,6 +6,7 @@ import {
   enquiryChipClass,
   kindChipClass,
   priorityChipClass,
+  projectPriorityLabel,
   projectStatusChipClass,
   retainerChipClass,
   stateChipClass,
@@ -57,6 +58,12 @@ describe('priorities', () => {
   })
   it('no priority is gold or red', () => {
     for (const p of PRIORITIES) expect(words(priorityChipClass(p)).filter((w) => w === 'gold' || w === 'risk'), p).toEqual([])
+  })
+  it("a Project's priority is a chip only when it is not Normal, and says it is a priority", () => {
+    expect(projectPriorityLabel('normal')).toBeNull()
+    expect(projectPriorityLabel('urgent')).toBe('Urgent')
+    expect(projectPriorityLabel('high')).toBe('High priority')
+    expect(projectPriorityLabel('low')).toBe('Low priority')
   })
 })
 

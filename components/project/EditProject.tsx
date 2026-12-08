@@ -1,13 +1,15 @@
 'use client'
-// "Edit project" (Admin and Manager): the name, the Manager, the dates, and the brief, objectives, scope and
+// "Edit project" (Admin and Manager): the name, the priority, the Manager, the dates, and the brief, objectives, scope and
 // assumptions. Only the fields that changed are sent, so an unchanged date is not recorded as a change.
 import { Dialog, useDialogClose } from '@/components/ui/Dialog'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { saveProject } from '@/app/projects/actions'
 import type { ProjectFields } from '@/lib/projects'
+import { PRIORITIES, PRIORITIES_LABEL, type Priority } from '@/lib/domain'
 
 export type ProjectText = {
   name: string
+  priority: Priority
   owner_id: string | null
   start_on: string | null
   due_on: string | null
@@ -43,6 +45,8 @@ function EditForm({ projectId, now, managers }: { projectId: string; now: Projec
         const text = (k: string) => String(f.get(k) ?? '')
         const fields: ProjectFields = {}
         if (text('name').trim() !== now.name) fields.name = text('name')
+        const priority = text('priority') as Priority
+        if (priority !== now.priority) fields.priority = priority
         const owner = text('owner_id') || null
         if (owner !== now.owner_id) fields.owner_id = owner
         for (const k of ['start_on', 'due_on'] as const) if ((text(k) || null) !== now[k]) fields[k] = text(k) || null
@@ -52,6 +56,12 @@ function EditForm({ projectId, now, managers }: { projectId: string; now: Projec
     >
       <div className="fields">
         <div className="field"><label htmlFor="e-name">Project name</label><input id="e-name" name="name" required maxLength={200} defaultValue={now.name} /></div>
+        <div className="field">
+          <label htmlFor="e-priority">Priority</label>
+          <select id="e-priority" name="priority" defaultValue={now.priority}>
+            {PRIORITIES.map((k) => <option key={k} value={k}>{PRIORITIES_LABEL[k]}</option>)}
+          </select>
+        </div>
         <div className="field">
           <label htmlFor="e-owner">Manager</label>
           <select id="e-owner" name="owner_id" defaultValue={now.owner_id ?? ''}>

@@ -7,7 +7,7 @@ import type { ProjectRow } from '@/lib/projects'
 import type { Value } from '@/lib/money'
 import { CATEGORIES_LABEL, type ProjectStatus } from '@/lib/domain'
 import { daysBetween, dayOf, fmtDate, fmtShort } from '@/lib/format'
-import { BlockedChip, DelayedChip, OutOfScopeChip, ProjectStatusChip, RetainerStatusChip } from '@/components/ui/Chips'
+import { BlockedChip, DelayedChip, OutOfScopeChip, ProjectPriorityChip, ProjectStatusChip, RetainerStatusChip } from '@/components/ui/Chips'
 import { Money } from '@/components/ui/Money'
 import { Progress } from '@/components/ui/Progress'
 import { cycleName, lateWhy } from './words'
@@ -76,6 +76,7 @@ function Row({ p, value, money, staff, on, quiet = false }: { p: ProjectRow; val
       </td>
       <td>
         <ProjectStatusChip status={p.status} />
+        {p.priority !== 'normal' ? <span className="sub" style={{ marginTop: 6 }}><ProjectPriorityChip priority={p.priority} /></span> : null}
         {p.status !== 'active' && p.status_changed_on ? (
           <span className="sub">{p.status === 'paused' ? `Since ${fmtShort(p.status_changed_on)}` : fmtDate(p.status_changed_on)}</span>
         ) : null}

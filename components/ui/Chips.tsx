@@ -28,6 +28,7 @@ import {
   enquiryChipClass,
   kindChipClass,
   priorityChipClass,
+  projectPriorityLabel,
   projectStatusChipClass,
   retainerChipClass,
   stateChipClass,
@@ -49,6 +50,12 @@ export function TaskStateChip({ state, style }: { state: TaskState } & Place) {
 /** Urgent (solid), High, Normal, Low. */
 export function PriorityChip({ priority, style }: { priority: Priority } & Place) {
   return <span className={priorityChipClass(priority)} style={style}>{PRIORITIES_LABEL[priority]}</span>
+}
+
+/** A Project's priority, in the Projects list and the Project's header: nothing for Normal. */
+export function ProjectPriorityChip({ priority, style }: { priority: Priority } & Place) {
+  const label = projectPriorityLabel(priority)
+  return label ? <span className={priorityChipClass(priority)} style={style}>{label}</span> : null
 }
 
 /** New (solid), Discovery, Proposal sent, Won (gold), Lost. With `on` ('YYYY-MM-DD'): 'Won 28 Nov', 'Lost 20 Nov'. */

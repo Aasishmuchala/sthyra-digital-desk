@@ -10,7 +10,7 @@ import { directory } from '@/lib/team'
 import { CATEGORIES, CATEGORIES_LABEL, DEPARTMENTS_LABEL } from '@/lib/domain'
 import { fmtDate, fmtShort, today } from '@/lib/format'
 import { DeskBar } from '@/components/shell/Bars'
-import { ProjectStatusChip } from '@/components/ui/Chips'
+import { ProjectPriorityChip, ProjectStatusChip } from '@/components/ui/Chips'
 import { Money } from '@/components/ui/Money'
 import { Empty } from '@/components/ui/Empty'
 import { ActivityLine, ActivityWhen } from '@/components/ui/ActivityLine'
@@ -99,6 +99,7 @@ export default async function ProjectPage({ params, searchParams }: {
           <div>
             <p className="eyebrow">
               {staff ? <Link href={`/clients/${client.id}`}>{client.name}</Link> : client.name} · <span className="code">{p.code}</span>
+              <ProjectPriorityChip priority={p.priority} style={{ marginLeft: 12, verticalAlign: 'middle' }} />
             </p>
             <h1 className="h1">{p.name}</h1>
             <p className="lead">
@@ -112,7 +113,7 @@ export default async function ProjectPage({ params, searchParams }: {
                 <EditProject
                   projectId={p.id}
                   managers={managers}
-                  now={{ name: p.name, owner_id: p.owner_id, start_on: p.start_on, due_on: p.due_on, brief: p.brief, objectives: p.objectives, scope: p.scope, assumptions: p.assumptions }}
+                  now={{ name: p.name, priority: p.priority, owner_id: p.owner_id, start_on: p.start_on, due_on: p.due_on, brief: p.brief, objectives: p.objectives, scope: p.scope, assumptions: p.assumptions }}
                 />
                 {can(user, 'workstream.edit') ? <AddWorkstream projectId={p.id} choices={CATEGORIES.filter((c) => !taken.has(c))} /> : null}
               </div>

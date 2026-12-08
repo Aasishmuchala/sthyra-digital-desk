@@ -35,6 +35,12 @@ export function priorityChipClass(p: Priority): string {
   return 'chip mute'
 }
 
+/** A Project's priority as its chip says it: null for Normal (no chip), 'Urgent', 'High priority', 'Low priority'. */
+export function projectPriorityLabel(p: Priority): string | null {
+  if (p === 'normal') return null
+  return p === 'urgent' ? 'Urgent' : p === 'high' ? 'High priority' : 'Low priority'
+}
+
 /** An Enquiry's Stage. New → 'chip solid'; Won → 'chip gold'; Lost → 'chip mute'; the rest → 'chip'. */
 export function enquiryChipClass(stage: EnquiryStage): string {
   if (stage === 'new') return 'chip solid'
