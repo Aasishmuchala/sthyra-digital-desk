@@ -45,7 +45,8 @@ describe('the nightly route', () => {
 
   beforeAll(async () => {
     nightly = (await import('@/app/api/health/nightly/route')).GET
-  })
+    await (await import('@/lib/db')).get('SELECT 1 AS one') // the tables are made here, not inside a test's time
+  }, 120_000)
 
   it('runs the deletes and the Cycle job before the outbox, so a slow mail server cannot keep them from running', async () => {
     const body = await call()
@@ -53,7 +54,7 @@ describe('the nightly route', () => {
     const names = Object.keys(body.results)
     expect(names.slice(-2)).toEqual(['outbox', 'outboxLinks'])
     expect(names).toContain('cycles')
-  })
+  }, 30_000)
 
   it('deletes sent emails and read notices older than 180 days and digest runs older than 7; keeps the rest', async () => {
     const { all } = await import('@/lib/db')
@@ -80,5 +81,5 @@ describe('the nightly route', () => {
     expect((await all<{ id: string }>('SELECT id FROM outbox ORDER BY id')).map((r) => r.id)).toEqual(['failed-old', 'held-old', 'sent-new'])
     expect((await all<{ id: string }>('SELECT id FROM notices ORDER BY id')).map((r) => r.id)).toEqual(['read-new', 'unread-old'])
     expect((await all<{ day: string }>('SELECT day FROM digest_runs ORDER BY day')).map((r) => r.day)).toEqual([addDays(today(), -7), today()])
-  })
+  }, 30_000)
 })
