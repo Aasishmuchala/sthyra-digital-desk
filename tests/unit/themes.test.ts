@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, THEMES, designCountWords, isTheme } from '@/lib/themes'
+import { DEFAULT_THEME, THEMES, designCountWords, isTheme, schemeOf } from '@/lib/themes'
 
 const css = readFileSync(fileURLToPath(new URL('../../app/globals.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -97,6 +97,12 @@ describe.each(THEMES.map((t) => [t.id]))('the %s design is readable', (id) => {
   it('text on the accent at least 4.5:1, and lateness red at least 3:1 on the room', () => {
     expect(pair('--on-accent', '--accent')).toBeGreaterThanOrEqual(4.5)
     expect(pair('--risk', '--room')).toBeGreaterThanOrEqual(3)
+  })
+  it('tells the browser whether it is a dark page or a light one, to match its room', () => {
+    // The browser draws some parts itself: the calendar button of a date field, an empty tick box, a drop-down list,
+    // the scroll bars. It draws them for a light page unless told otherwise, and on a dark room they do not show.
+    expect(room).not.toBeNull()
+    expect(schemeOf(id)).toBe(luminance(room!) < 0.18 ? 'dark' : 'light')
   })
   it('accent, gold (signed or approved) and red (late) are three clearly different colours', () => {
     const [a, g, r] = [hex(v['--accent'])!, hex(v['--gold'])!, hex(v['--risk'])!]

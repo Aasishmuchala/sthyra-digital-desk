@@ -174,6 +174,33 @@ test('the last Admin cannot be demoted or switched off, and only an Admin can ch
   expect(await studio()).toBe('lavender')
 })
 
+test("a person's Level drop-down wears the design, like the desk's other fields", async ({ as }) => {
+  const admin = await as(person('admin'))
+  await admin.goto('/settings', { waitUntil: 'networkidle' })
+  const drawn = await admin.getByLabel('Level for Ishaan Rao').evaluate((el) => {
+    // What the design's field colours come to on this page (a probe painted with the same theme variables), and a
+    // drop-down the stylesheet does not reach, to show that the browser's own control would not pass.
+    const probe = document.createElement('i')
+    probe.style.cssText = 'background: var(--well); border: 1px solid var(--edge); color: var(--ink)'
+    const plain = document.createElement('select')
+    document.body.append(probe, plain)
+    const [got, want] = [getComputedStyle(el), getComputedStyle(probe)]
+    const seen = {
+      fill: got.backgroundColor, wantFill: want.backgroundColor,
+      edge: got.borderTopColor, wantEdge: want.borderTopColor,
+      ink: got.color, wantInk: want.color,
+      plainFill: getComputedStyle(plain).backgroundColor,
+    }
+    probe.remove()
+    plain.remove()
+    return seen
+  })
+  expect(drawn.fill, "the drop-down's fill is the design's field fill").toBe(drawn.wantFill)
+  expect(drawn.edge, "its edge is the design's").toBe(drawn.wantEdge)
+  expect(drawn.ink, "its words are in the design's ink").toBe(drawn.wantInk)
+  expect(drawn.plainFill, "the browser's own drop-down is not drawn so").not.toBe(drawn.wantFill)
+})
+
 test("a person's own design changes only their own screens", async ({ as }) => {
   const isha = await as(ISHA)
   await isha.goto('/design', { waitUntil: 'networkidle' })
@@ -251,6 +278,14 @@ test('"one design for everyone" overrides each person\'s own, and turning it off
   expect(await themeOf(admin, '/dashboard')).toBe('lavender')
 })
 
+/** Whether a room colour (a plain hex value) is dark. */
+function darkRoom(hex: string): boolean {
+  const h = hex.replace('#', '')
+  const full = h.length === 3 ? [...h].map((ch) => ch + ch).join('') : h
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
+  return r * 299 + g * 587 + b * 114 < 127_500
+}
+
 test('every design in the picker can be chosen, and each one really restyles the page', async ({ as }) => {
   // Isha, added by this spec; whatever she wore before is put back at the end.
   const isha = await as(ISHA)
@@ -268,10 +303,16 @@ test('every design in the picker can be chosen, and each one really restyles the
       const seen = await frame(isha).evaluate((el) => {
         const css = getComputedStyle(el)
         const v = (name: string) => css.getPropertyValue(name).trim()
-        return { id: el.getAttribute('data-theme') ?? '', room: v('--room'), ink: v('--ink'), accent: v('--accent') }
+        return {
+          id: el.getAttribute('data-theme') ?? '', room: v('--room'), ink: v('--ink'), accent: v('--accent'),
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+        }
       })
       expect(seen.id, `design ${i + 1} has an id`).not.toBe('')
       expect(seen.room && seen.ink && seen.accent, `design ${seen.id} sets its colours`).toBeTruthy()
+      // The browser is told whether the page is dark or light, so the parts it draws itself (the calendar button of a
+      // date field, an empty tick box, a drop-down list) show on it.
+      expect(seen.scheme, `design ${seen.id} says whether it is a dark page or a light one`).toBe(darkRoom(seen.room) ? 'dark' : 'light')
       ids.add(seen.id)
       looks.add(`${seen.room}|${seen.ink}|${seen.accent}`)
     }

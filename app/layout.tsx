@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { currentUser } from '@/lib/auth'
-import { themeFor } from '@/lib/themes'
+import { schemeOf, themeFor } from '@/lib/themes'
 import './globals.css'
 import './additions.css'
 
@@ -16,7 +16,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = await themeFor(await currentUser())
   return (
-    <html lang="en">
+    <html lang="en" style={{ colorScheme: schemeOf(theme) }}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />

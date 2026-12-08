@@ -34,6 +34,17 @@ export const DEFAULT_THEME = 'lavender'
 export type ThemeId = (typeof THEMES)[number]['id']
 export const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && THEMES.some((t) => t.id === v)
 
+/**
+ * Whether a design is a dark page or a light one, read from its ink: light ink means a dark page. The root layout
+ * tells the browser, so the parts the browser draws itself show on the page: the calendar button of a date field,
+ * an empty tick box, a drop-down list, the scroll bars.
+ */
+export function schemeOf(id: string): 'dark' | 'light' {
+  const ink: string = THEMES.find((t) => t.id === id)?.ink ?? '#ffffff'
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16))
+  return r * 299 + g * 587 + b * 114 > 127_500 ? 'dark' : 'light'
+}
+
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 /** How many designs there are, in words with a capital: 'Twenty-two'. */
