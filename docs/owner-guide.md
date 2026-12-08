@@ -29,10 +29,11 @@ their Level allows in them.
 ## From Client to Project
 
 1. **Client.** Add the organisation you work for, or want to work for. A person is never a Client: people are Contacts
-   of a Client. A Client's status works itself out. It is a Prospect with no Project yet, Active while a Project is under
-   way, and Past when every Project is finished.
+   of a Client. A Contact can carry an organisation of their own when it is not the Client itself, such as an architect
+   working for the Client. A Client's status works itself out. It is a Prospect with no Project yet, Active while a
+   Project is under way, and Past when every Project is finished.
 2. **Enquiry.** A request for work that is not yet agreed. You say which Categories it covers and can note what it is
-   thought to be worth. It moves through New, Discovery and Proposal sent.
+   thought to be worth. It moves through New, Discovery and Proposal sent, and can be moved back.
 3. **Won or Lost.** When the work is agreed, mark the Enquiry Won. The Desk asks for the Project's name, whether each
    Category's work runs once or repeats every month, the Agreed value, who manages the Project and its dates. For a
    Lost Enquiry it asks for the reason, and the Enquiry stays on the Client's page.
@@ -50,12 +51,16 @@ own date, or the date of one of its Workstreams, Milestones or Deliverables, has
 a late Deliverable marks its Project Delayed too. A Milestone is a dated
 checkpoint on a Workstream. Nobody sets Delayed; the Desk works it out from the dates.
 
+A Project can also be given a priority in "Edit project". Urgent, High priority or Low priority shows as a mark beside
+the Project in the Projects list and at the top of its page; Normal shows nothing.
+
 ## Stages and Deliverables
 
 Each Workstream has its own **Stages**, for example a website goes Onboarding, Discovery, Wireframes, Design,
 Development, QA and Launch. The Stage says where the work itself stands. A Manager moves a Workstream on with "Move to
-next stage". A Workstream that cannot move until something outside the team happens is marked **Blocked**, and it
-always carries the reason. A Project's progress is worked out from its Workstreams.
+next stage". To put it at any other Stage, open "Edit stages" and press "Make current" beside that Stage. A Workstream
+that cannot move until something outside the team happens is marked **Blocked**, and it always carries the reason. A
+Project's progress is worked out from its Workstreams.
 
 A **Deliverable** is a named item the Client receives, such as "Logo options" or "Home page design". It has a state:
 
@@ -83,9 +88,29 @@ A Retainer works in **Cycles**. A Cycle is one calendar month, with its own task
 month's Cycle five days before that month begins, copying the repeating items of the month before. If a night is missed
 it catches up. The Project page lists earlier months, so you can look back.
 
+An item repeats when it is marked "Repeats every cycle": a task, a Milestone or a Deliverable. On a task only an Admin
+or a Manager sets that mark, and a subtask goes with its task. A Manager who wants next month's Cycle before the Desk
+makes it presses "Create it now" on the Retainer.
+
 A Manager can **pause** a Retainer: no new Cycle is made until it is resumed. A Manager can also **end** one: it
 stops for good, and its past Cycles stay to be read. While a Project is not Active, its Retainers make no new Cycle
 either.
+
+## Tasks
+
+A task belongs to one Project and one of its Workstreams, and can name the Stage and the Deliverable it is for. It is
+To do, In progress, In review or Done. A task can be split into **subtasks**. A subtask with nobody named on it is
+ticked off by the person who has the task.
+
+Each task shows its **History**: who moved it, who it was given to and how its dates changed, newest first. A move from
+one state to another is kept for 400 days; the rest of the History is kept for good. A person can remove their own
+comment on a task; an Admin or a Manager can remove anyone's.
+
+A task that came from a Template shows the Template's Department (Creative, Marketing or Development): a hint for who
+should take it.
+
+The Tasks page shows the work as a board or as a list. Both can be narrowed by Project, person, Category and priority;
+the list also by State, for example to see everything In review.
 
 ## Nothing is deleted
 
@@ -104,5 +129,7 @@ are due today and the ones that are overdue. If a person has nothing due, they g
 and on Projects that are not Active, are left out. Nobody is told twice in a day. Each person can switch it off under
 their own Account, in "Morning email".
 
-Emails also go out when someone is invited, when a password is reset and when a task is given to someone. If email is not
-connected yet, the Desk still works: notices show inside it, and the emails wait in Settings, under Outbox.
+Emails also go out when someone is invited, when a password is reset and when a task is given to someone. When an Admin
+sends someone a new set-password link from Settings, the link is shown once on the screen and is also emailed to that
+person. If email is not connected yet, the Desk still works: notices show inside it, and the emails wait in Settings,
+under "Emails".
