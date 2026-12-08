@@ -133,3 +133,21 @@ Emails also go out when someone is invited, when a password is reset and when a 
 sends someone a new set-password link from Settings, the link is shown once on the screen and is also emailed to that
 person. If email is not connected yet, the Desk still works: notices show inside it, and the emails wait in Settings,
 under "Emails".
+
+## The look of the Desk
+
+The Desk comes with twenty-two complete designs, under three headings: ten Classic, six Dark and six Light. A design
+changes the colours, the lettering and the shape of every screen. It changes nothing else: the pages, the buttons and
+the work stay where they are, so you can try any of them freely and go back.
+
+**For the studio.** An Admin opens Settings. "Design" is the first thing there: click any design and the Desk changes
+at once. The one in use is marked "In use". The design picked here is also the one on the sign-in page, and the one a
+new person starts with.
+
+**For each person.** Everyone can pick their own. Open the menu under your name, choose "Design" and click one. It
+changes only your own screens.
+
+**Who chooses.** In Settings, above the designs, an Admin picks one of two ways. With "Each person picks their own",
+the design picked in Settings changes the Admin's own screens, the sign-in page and what new people start with, and
+everyone else keeps the design they picked. With "One design for everyone", the design picked in Settings is what
+everyone sees, and nobody can pick another until an Admin switches back.

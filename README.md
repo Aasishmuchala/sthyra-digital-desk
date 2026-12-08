@@ -66,6 +66,10 @@ The setting names stay `DESK_*`; `.env.example` lists every one with a plain lin
   committed.
 - `app/` holds the screens, `components/` the parts they share, `lib/` the reads and operations and the database,
   `tests/unit/` and `tests/e2e/` the tests, `docs/templates.md` the seven Templates the desk starts with.
+- The desk has twenty-two designs. `lib/themes.ts` lists them and says which one a person sees. The styles of each are
+  in `app/globals.css`, a byte copy of `design/project/desk.css`; what the app adds is in `app/additions.css`, in
+  theme variables only, so it holds in every design. An Admin picks the studio's design at the top of Settings; each
+  person picks their own under the menu with their name ("Design").
 - The timed jobs are `app/api/health/nightly`, `flush` and `morning`; `vercel.json` sets when Vercel will call them.
   `/api/health` answers `{"ok":true}` when the database answers. By hand, send a `GET` with the header
   `x-desk-cron: <DESK_CRON_SECRET>` (a `POST` without the desk's own Origin is refused by the proxy); without a secret
