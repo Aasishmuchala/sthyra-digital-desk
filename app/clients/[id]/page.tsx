@@ -19,7 +19,7 @@ import { EditClient } from '@/components/clients/ClientForm'
 import { Contacts } from '@/components/clients/Contacts'
 import { Notes } from '@/components/clients/Notes'
 import { ArchiveClient } from '@/components/clients/ArchiveClient'
-import { statusSince, wsDetail } from '@/components/clients/words'
+import { statusSince, webLink, wsDetail } from '@/components/clients/words'
 import cs from '@/components/clients/clients.module.css'
 
 // One Client's page (design/project/Client.dc.html): the facts, its Projects, its Enquiries (Lost ones kept), the
@@ -60,6 +60,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const openCount = enquiries.filter((e) => OPEN.has(e.stage)).length
   const won = enquiries.filter((e) => e.stage === 'won').length
   const lost = enquiries.filter((e) => e.stage === 'lost').length
+  // What "Edit client" holds beyond the facts strip, the filled-in ones only. A website is a link only when it is a web address.
+  const site = webLink(client.website)
+  const details = ([
+    ['Website', client.website ? (site ? <a href={site.href} target="_blank" rel="noopener noreferrer">{site.shown}</a> : client.website) : null],
+    ['Legal name', client.legal_name],
+    ['GSTIN', client.gstin],
+    ['Billing address', client.billing_address],
+    ['How they found us', client.how_found],
+    ['About', client.about],
+  ] as const).filter(([, v]) => v)
   const enquiryCounts = [openCount ? `${openCount} open` : 'None open', won ? `${won} Won` : '', lost ? `${lost} Lost` : ''].filter(Boolean).join(' · ')
 
   return (
@@ -267,9 +277,18 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <section className="panel" aria-labelledby="contacts">
               <Contacts
                 clientId={client.id}
-                contacts={contacts.map((c) => ({ id: c.id, name: c.name, title: c.title, email: c.email, phone: c.phone, is_primary: c.is_primary }))}
+                contacts={contacts.map((c) => ({ id: c.id, name: c.name, title: c.title, organisation: c.organisation, email: c.email, phone: c.phone, is_primary: c.is_primary }))}
               />
             </section>
+
+            {details.length > 0 && (
+              <section className="panel" aria-labelledby="details">
+                <div className="panel-head"><h2 className="h2" id="details">Details</h2></div>
+                <dl className={cs.details}>
+                  {details.map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}
+                </dl>
+              </section>
+            )}
 
             <section className="panel" aria-labelledby="notes">
               <Notes

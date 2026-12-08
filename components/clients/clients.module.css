@@ -13,3 +13,9 @@
 .wsLine { display: flex; align-items: baseline; gap: 4px 10px; }
 .wsLine > span:first-child { flex: 0 1 auto; min-width: 0; }
 .wsChips { flex: none; display: inline-flex; gap: 6px; white-space: nowrap; }
+
+/* "Details" on a Client's page: what "Edit client" holds, one quiet fact under another (the facts strip's type). */
+.details { display: grid; gap: 16px; margin: 0; }
+.details div { min-width: 0; }
+.details dt { font-family: var(--label); font-size: 11px; font-weight: 500; letter-spacing: var(--label-track); text-transform: uppercase; color: var(--ink3); }
+.details dd { margin: 4px 0 0; font-size: 14px; color: var(--ink2); white-space: pre-line; overflow-wrap: anywhere; }

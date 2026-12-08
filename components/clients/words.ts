@@ -2,6 +2,7 @@
 // the browser.
 //   wsLine(w)    // 'Website · stage QA · Website launch was 3 Dec'
 //   monthName('2026-12')   // 'December'
+//   webLink('https://aranya.example/')   // { href: 'https://aranya.example/', shown: 'aranya.example' }
 import type { Late } from '@/lib/delayed'
 import type { ProjectRowWorkstream } from '@/lib/projects'
 import { CATEGORIES_LABEL, PROJECT_STATUSES_LABEL, type ProjectStatus } from '@/lib/domain'
@@ -41,4 +42,16 @@ export function wsLine(w: ProjectRowWorkstream): string {
 export function statusSince(status: ProjectStatus, on: string | null): string {
   const word = PROJECT_STATUSES_LABEL[status].toLowerCase()
   return on ? `${word} ${fmtShort(on)}` : word
+}
+
+/** A Client's website as a link: only an http or https address with a host is one; anything else is null (shown as words). */
+export function webLink(text: string | null | undefined): { href: string; shown: string } | null {
+  if (!text) return null
+  try {
+    const u = new URL(text.trim())
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname) return null
+    return { href: u.toString(), shown: `${u.host}${u.pathname === '/' ? '' : u.pathname}` }
+  } catch {
+    return null
+  }
 }

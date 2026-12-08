@@ -7,7 +7,7 @@ import { Empty } from '@/components/ui/Empty'
 import { ActError, useAct } from '@/components/ui/useAct'
 import { addContact, archiveContact, updateContact } from '@/app/clients/actions'
 
-export type ContactItem = { id: string; name: string; title: string | null; email: string | null; phone: string | null; is_primary: number }
+export type ContactItem = { id: string; name: string; title: string | null; organisation: string | null; email: string | null; phone: string | null; is_primary: number }
 
 export function Contacts({ clientId, contacts }: { clientId: string; contacts: ContactItem[] }) {
   return (
@@ -29,7 +29,7 @@ function ContactCard({ clientId, contact: c }: { clientId: string; contact: Cont
   return (
     <article className="note" aria-label={c.name}>
       <div className="row" style={{ gap: '8px 12px' }}><b>{c.name}</b>{c.is_primary ? <span className="chip">Primary</span> : null}</div>
-      {c.title && <p className="small" style={{ marginTop: 4 }}>{c.title}</p>}
+      {(c.title || c.organisation) && <p className="small" style={{ marginTop: 4 }}>{[c.title, c.organisation].filter(Boolean).join(' · ')}</p>}
       {(c.email || c.phone) && (
         <p style={{ margin: '10px 0 0', fontSize: 14 }}>
           {c.email}
@@ -64,7 +64,7 @@ function ContactForm({ clientId, contact, first = false }: { clientId: string; c
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const s = (k: string) => String(f.get(k) ?? '')
-        const fields = { name: s('name'), title: s('title'), email: s('email'), phone: s('phone') }
+        const fields = { name: s('name'), title: s('title'), organisation: s('organisation'), email: s('email'), phone: s('phone') }
         if (contact) act(() => updateContact(clientId, contact.id, fields), () => close())
         else act(() => addContact(clientId, { ...fields, isPrimary: f.get('primary') === 'on' }), () => close())
       }}
@@ -72,6 +72,7 @@ function ContactForm({ clientId, contact, first = false }: { clientId: string; c
       <div className="fields">
         <div className="field"><label htmlFor={`${pre}-name`}>Name</label><input id={`${pre}-name`} name="name" required maxLength={120} defaultValue={contact?.name ?? ''} /></div>
         <div className="field"><label htmlFor={`${pre}-title`}>Title</label><input id={`${pre}-title`} name="title" maxLength={120} defaultValue={contact?.title ?? ''} /></div>
+        <div className="field"><label htmlFor={`${pre}-org`}>Organisation</label><input id={`${pre}-org`} name="organisation" maxLength={160} defaultValue={contact?.organisation ?? ''} /></div>
         <div className="field"><label htmlFor={`${pre}-email`}>Email</label><input id={`${pre}-email`} name="email" type="email" maxLength={200} defaultValue={contact?.email ?? ''} /></div>
         <div className="field"><label htmlFor={`${pre}-phone`}>Phone</label><input id={`${pre}-phone`} name="phone" type="tel" maxLength={40} defaultValue={contact?.phone ?? ''} /></div>
       </div>
