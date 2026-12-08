@@ -116,6 +116,19 @@ describe('Levels and access', () => {
     expect(await sessions(w.memberB.id)).toBe(0)
     expect(await people.resetPassword(w.manager, w.memberB.id)).toEqual(NO)
   })
+
+  it('a new set-password link is emailed to the person as well as shown once', async () => {
+    const mine = async () => (await outbox()).filter((m) => m.to_email === w.memberB.email).length
+    const before = await mine()
+    const r = await people.resetPassword(w.admin, w.memberB.id)
+    expect(r.ok && r.data.link).toContain('/reset/')
+    expect(await mine()).toBe(before + 1)
+    // A person whose login is switched off is refused, and nothing is queued for them.
+    await people.setAccess(w.admin, w.memberB.id, false)
+    expect(await people.resetPassword(w.admin, w.memberB.id)).toEqual({ ok: false, error: 'Switch their access on first.' })
+    expect(await mine()).toBe(before + 1)
+    await people.setAccess(w.admin, w.memberB.id, true)
+  })
 })
 
 describe('Departments, invitations, profile', () => {

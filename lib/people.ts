@@ -122,7 +122,7 @@ export async function setAccess(actor: User, userId: string, on: boolean): Promi
   return { ok: true, data: null }
 }
 
-/** "Send a new set-password link": their old password stops working, their sessions end, and a fresh link is made. */
+/** "Send a new set-password link": their old password stops working, their sessions end, and a fresh link is made and emailed. */
 export async function resetPassword(actor: User, userId: string): Promise<Result<{ link: string }>> {
   if (!can(actor, 'settings.people')) return NO
   const row = await staffRow(userId)
@@ -133,6 +133,7 @@ export async function resetPassword(actor: User, userId: string): Promise<Result
     await endSessionsOf(row.id)
     return createInvite(row.id)
   })
+  await loginCreated(row.id, link)
   await audit(actor, 'Sent a new set-password link', row.name)
   return { ok: true, data: { link } }
 }
