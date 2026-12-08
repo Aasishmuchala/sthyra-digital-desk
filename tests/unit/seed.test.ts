@@ -214,6 +214,10 @@ describe('the demo desk never dates a row later than now', () => {
     deliverable_events: `SELECT d.name || ' | ' || e.to_state || ' | ' || coalesce(e.round::text, '') AS key, e.at
                            FROM deliverable_events e JOIN deliverables d ON d.id = e.deliverable_id`,
     task_comments: 'SELECT body AS key, created_at AS at FROM task_comments',
+    // When each task was made (ten days before it is due, never later than yesterday) and when the done ones were done.
+    tasks: "SELECT title || ' | ' || coalesce(due_on, '') AS key, created_at AS at FROM tasks",
+    tasks_done: "SELECT title || ' | ' || coalesce(due_on, '') AS key, done_at AS at FROM tasks WHERE done_at IS NOT NULL",
+    deliverables: "SELECT name || ' | ' || state AS key, state_changed_at AS at FROM deliverables WHERE state_changed_at IS NOT NULL",
   }
 
   /** Seeds a new scratch database (its own data folder) with the clock at `at`; answers each table's rows by time. */
@@ -244,7 +248,7 @@ describe('the demo desk never dates a row later than now', () => {
     }
   }
 
-  it('seeded at 4:00 am India time: no activity, Deliverable history or comment is after now, in the order of a noon seed', async () => {
+  it('seeded at 4:00 am India time: no activity, Deliverable history, comment, task or Deliverable is dated after now, in the order of a noon seed', async () => {
     const EARLY = '2026-12-08T04:00:00+05:30'
     const early = await seedAt('early', EARLY)
     const noon = await seedAt('noon', '2026-12-08T12:00:00+05:30')

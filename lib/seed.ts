@@ -409,13 +409,17 @@ export async function seed(sql: postgres.TransactionSql): Promise<void> {
     const state = o.state ?? 'todo'
     const tid = id()
     TK[key] = tid
+    // Made ten days before it is due unless `created` says when, and never later than yesterday: a task due far
+    // ahead was not made in the future.
+    const tenBefore = addDays(o.due ?? SPEC_TODAY, -10)
+    const made = o.created ?? (tenBefore < SPEC_TODAY ? tenBefore : addDays(SPEC_TODAY, -1))
     await put('tasks', {
       id: tid, project_id: w.projectId, workstream_id: w.id, cycle_id: w.cycle, stage_id: w.stage[w.cur],
       deliverable_id: o.del ? DEL[o.del] : null, parent_id: o.parent ? TK[o.parent] : null, title: o.title,
       assignee_id: o.who ? P[o.who] : null, reviewer_id: o.rev ? P[o.rev] : null, state, priority: o.pri ?? 'normal',
       due_on: o.due ? D(o.due) : null, estimate_hours: o.hours ?? null, recurring: o.repeats ? 1 : 0,
       done_at: state === 'done' ? T(o.done ?? o.due ?? SPEC_TODAY, '17:30') : null, sort: tsort++,
-      created_by: P[o.creator ?? MANAGER[w.project]], created_at: T(o.created ?? addDays(o.due ?? SPEC_TODAY, -10), '10:00'),
+      created_by: P[o.creator ?? MANAGER[w.project]], created_at: T(made, '10:00'),
     })
     return tid
   }
