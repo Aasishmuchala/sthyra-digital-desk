@@ -1,5 +1,6 @@
 // Search over Clients, Projects and tasks, limited to what the viewer may see. A task counts when it is top-level or
-// has an assignee; an unassigned subtask shows only inside its parent.
+// has an assignee; an unassigned subtask shows only inside its parent. Tasks come open ones of Active and Paused
+// Projects first, then the latest due date first and undated last, so a title that repeats every month finds this one.
 //   const { clients, projects, tasks } = await search(viewer, 'kaveri')
 import { all } from '@/lib/db'
 import { can, projectScope } from '@/lib/access'
@@ -51,7 +52,8 @@ export async function search(viewer: User, q: string): Promise<SearchResult> {
          FROM tasks t JOIN projects p ON p.id = t.project_id JOIN workstreams w ON w.id = t.workstream_id
         WHERE ${scope.sql} AND p.archived_at IS NULL AND w.archived_at IS NULL AND t.archived_at IS NULL
           AND ${COUNTED} AND t.title ILIKE ?
-        ORDER BY t.due_on IS NULL, t.due_on, LOWER(t.title), t.id LIMIT ${LIMIT}`,
+        ORDER BY (t.state <> 'done' AND p.status IN ('active', 'paused')) DESC, t.due_on IS NULL, t.due_on DESC, LOWER(t.title), t.id
+        LIMIT ${LIMIT}`,
       ...scope.params,
       pattern,
     )
