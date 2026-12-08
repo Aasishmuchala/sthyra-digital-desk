@@ -1,7 +1,8 @@
 // The Tasks screen's filters, all in the address. "Show", "Due" and "View" are links that keep every other filter;
-// Project, Person, Category, Priority and the words are one GET form, which keeps the others in hidden fields.
+// Project, Person, Category, Priority, State (in the List view) and the words are one GET form, which keeps the others
+// in hidden fields.
 import Link from 'next/link'
-import { CATEGORIES, CATEGORIES_LABEL, PRIORITIES_LABEL, type Priority } from '@/lib/domain'
+import { CATEGORIES, CATEGORIES_LABEL, PRIORITIES_LABEL, TASK_STATES, TASK_STATES_LABEL, type Priority } from '@/lib/domain'
 import { FilterTabs } from '@/components/ui/FilterTabs'
 import { tasksHref, type Due, type TaskQuery } from './query'
 import s from './tasks.module.css'
@@ -70,7 +71,7 @@ export function Filters({
       <form method="get" action="/tasks" aria-label="Filter tasks" className={s.filters} style={{ marginTop: 18 }}>
         {q.due ? <input type="hidden" name="due" value={q.due} /> : null}
         {q.view ? <input type="hidden" name="view" value={q.view} /> : null}
-        {q.state ? <input type="hidden" name="state" value={q.state} /> : null}
+        {q.state && view !== 'list' ? <input type="hidden" name="state" value={q.state} /> : null}
         {q.archived ? <input type="hidden" name="archived" value={q.archived} /> : null}
         <div className={`field ${s.wide}`}>
           <label htmlFor="f-project">Project</label>
@@ -108,6 +109,17 @@ export function Filters({
             ))}
           </select>
         </div>
+        {view === 'list' ? (
+          <div className={`field ${s.narrow}`}>
+            <label htmlFor="f-state">State</label>
+            <select id="f-state" name="state" defaultValue={q.state ?? ''}>
+              <option value="">All states</option>
+              {TASK_STATES.map((x) => (
+                <option key={x} value={x}>{TASK_STATES_LABEL[x]}</option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className={`field ${s.wide}`}>
           <label htmlFor="f-q">Words in the task</label>
           <input id="f-q" name="q" type="search" placeholder="Search tasks" defaultValue={q.q ?? ''} />
