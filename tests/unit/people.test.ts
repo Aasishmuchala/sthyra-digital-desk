@@ -47,6 +47,21 @@ describe('addPerson', () => {
     expect(await people.addPerson(w.admin, { ...input, email: w.manager.email })).toEqual({ ok: false, error: 'That email is already in use.' })
     expect(await people.addPerson(w.admin, { ...input, departments: ['sales' as never] })).toMatchObject({ ok: false })
   })
+
+  it('starts a new person with the design the studio has chosen', async () => {
+    const themes = await import('@/lib/themes')
+    const added = async (email: string) => {
+      const r = await people.addPerson(w.admin, { name: 'New Person', email, level: 'member', departments: [] })
+      expect(r.ok).toBe(true)
+      return (await db.get<{ theme: string }>('SELECT theme FROM users WHERE email = ?', email))?.theme
+    }
+    await themes.setSetting('studio_theme', 'marble')
+    expect(await added('marble@sthyra.test')).toBe('marble')
+    // A stored value that is not one of the designs: the new person gets the fallback design.
+    await themes.setSetting('studio_theme', 'no-such-design')
+    expect(await added('fallback@sthyra.test')).toBe(themes.DEFAULT_THEME)
+    await themes.setSetting('studio_theme', themes.DEFAULT_THEME)
+  })
 })
 
 describe('Levels and access', () => {

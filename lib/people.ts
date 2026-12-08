@@ -11,6 +11,7 @@ import { generatePassword } from '@/lib/password'
 import { createInvite } from '@/lib/notify'
 import { loginCreated } from '@/lib/notify/events'
 import { DEPARTMENTS, DEPARTMENTS_LABEL, LEVELS_LABEL, type Department, type Level } from '@/lib/domain'
+import { DEFAULT_THEME, getSetting, isTheme } from '@/lib/themes'
 import type { Result, User } from '@/lib/types'
 
 const NO: Result<never> = { ok: false, error: 'You cannot do that.' }
@@ -63,10 +64,13 @@ export async function addPerson(
   if (await get('SELECT 1 FROM users WHERE email = ?', v.email)) return { ok: false, error: 'That email is already in use.' }
   const id = newId()
   const departments = unique(v.departments)
+  // A new person starts with the design the studio has chosen, as Settings says; they can pick their own afterwards.
+  const studio = await getSetting('studio_theme', DEFAULT_THEME)
+  const theme = isTheme(studio) ? studio : DEFAULT_THEME
   const link = await tx(async () => {
     await run(
       'INSERT INTO users (id, email, name, level, job, phone, password_hash, theme, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
-      id, v.email, v.name, v.level, v.job || null, v.phone || null, unusable(), 'lavender', now(),
+      id, v.email, v.name, v.level, v.job || null, v.phone || null, unusable(), theme, now(),
     )
     for (const d of departments) await run('INSERT INTO user_departments (user_id, department) VALUES (?, ?)', id, d)
     return createInvite(id)
