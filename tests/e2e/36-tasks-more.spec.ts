@@ -8,7 +8,7 @@
 // Changes shared demo data: Zoya's subtask under "Icon set for the website" (Done, then archived; its activity rows).
 // Adds the Client "Tamarind Row", its Enquiry "Tamarind Row launch" (Won) and the Project made from it (Active, Branding
 // Fixed-scope, Social Media a Retainer with this month's Cycle and next month's), the task "Monthly content calendar" in
-// both Cycles, one archived comment, and their activity rows. Nothing else seeded is changed.
+// both Cycles, one archived comment, one archived subtask of it, and their activity rows. Nothing else seeded is changed.
 import { randomBytes } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, person, row, rows, test, until } from './fixtures'
@@ -257,4 +257,28 @@ test('"Create it now" copies the repeating task into the next Cycle', async ({ a
   const both = await until(inCycles, (r) => r.length === 2, 'the task in the next Cycle')
   expect(both.map((r) => r.recurring)).toEqual([1, 1])
   expect(both[1].month > both[0].month).toBe(true)
+
+  // A subtask goes into each Cycle with its task, so its own "Edit task" has no "Repeats every cycle" to tick.
+  const first = (await row<{ id: string }>(
+    `SELECT t.id FROM tasks t JOIN cycles c ON c.id = t.cycle_id JOIN projects p ON p.id = t.project_id
+      WHERE p.code = ? AND t.title = ? ORDER BY c.month LIMIT 1`,
+    code,
+    TASK,
+  ))!.id
+  const sub = 'Collect the festival dates'
+  await meera.goto(`/tasks?t=${first}`, { waitUntil: 'networkidle' })
+  const panel = main(meera).getByRole('region', { name: TASK, exact: true })
+  await panel.getByLabel('New subtask', { exact: true }).fill(sub)
+  await panel.getByRole('button', { name: 'Add subtask', exact: true }).click()
+  const made = await until(() => row<{ id: string }>('SELECT id FROM tasks WHERE title = ? AND parent_id = ?', sub, first), (r) => !!r, 'the subtask')
+  await meera.goto(`/tasks?t=${made!.id}`, { waitUntil: 'networkidle' })
+  const subPanel = main(meera).getByRole('region', { name: sub, exact: true })
+  await subPanel.getByRole('button', { name: 'Edit task', exact: true }).click()
+  const edit = meera.getByRole('dialog', { name: 'Edit task' })
+  await expect(edit.getByLabel('Stage', { exact: true })).toBeVisible()
+  await expect(edit.getByLabel('Repeats every cycle')).toHaveCount(0)
+  await meera.keyboard.press('Escape')
+  await expect(edit).toBeHidden()
+  await subPanel.getByRole('button', { name: 'Archive task', exact: true }).click()
+  await until(() => row<{ archived_at: string | null }>('SELECT archived_at FROM tasks WHERE id = ?', made!.id), (r) => !!r?.archived_at, 'the subtask archived')
 })

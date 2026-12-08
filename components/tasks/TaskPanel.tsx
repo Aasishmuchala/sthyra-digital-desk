@@ -90,7 +90,7 @@ export function TaskPanel({
               taskId={t.id}
               deliverables={deliverables}
               stages={stages}
-              canRepeat={retainer && may.assign}
+              canRepeat={retainer && may.assign && !t.parent_id}
               values={{
                 title: t.title,
                 description: t.description ?? '',
